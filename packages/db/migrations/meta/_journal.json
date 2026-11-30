@@ -2829,6 +2829,13 @@
       "when": 1796699037533,
       "tag": "0408_routine_event_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1796699071201,
+      "tag": "0409_multi_bot_connections",
+      "breakpoints": true
     }
   ]
 }

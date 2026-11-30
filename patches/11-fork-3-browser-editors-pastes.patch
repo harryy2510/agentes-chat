@@ -1,0 +1,1300 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 19:17:14 +0000
+Subject: [PATCH] feat(browser): focus editors and support long pastes
+
+Source: harryy2510/agentes-chat#3 at 6531974980
+---
+ apps/mobile/src/features/browser/logic.ts     |   2 +
+ .../src/components/browser/BrowserCard.tsx    |   2 +
+ docs/adr/0054-fast-browser.md                 |  12 ++
+ packages/engine/src/browser/surface.ts        | 108 +++++++++++++++++-
+ packages/engine/src/browser/tools.ts          |  68 +++++++++--
+ packages/engine/src/browser/types.ts          |   2 +
+ packages/engine/src/desktop/surface.ts        |   2 +
+ packages/engine/src/screen/plan.ts            |  21 +++-
+ packages/engine/test/browser-tools.test.ts    | 105 ++++++++++++++++-
+ packages/engine/test/screen-desktop.test.ts   |   2 -
+ packages/i18n/src/en.ts                       |   6 +
+ packages/i18n/src/locales/de.json             |   6 +
+ packages/i18n/src/locales/de.source.json      |  12 ++
+ packages/i18n/src/locales/es.json             |   6 +
+ packages/i18n/src/locales/es.source.json      |  12 ++
+ packages/i18n/src/locales/fr.json             |   6 +
+ packages/i18n/src/locales/fr.source.json      |  12 ++
+ packages/i18n/src/locales/id.json             |   6 +
+ packages/i18n/src/locales/id.source.json      |  12 ++
+ packages/i18n/src/locales/it.json             |   6 +
+ packages/i18n/src/locales/it.source.json      |  12 ++
+ packages/i18n/src/locales/ja.json             |   6 +
+ packages/i18n/src/locales/ja.source.json      |  12 ++
+ packages/i18n/src/locales/ko.json             |   6 +
+ packages/i18n/src/locales/ko.source.json      |  12 ++
+ packages/i18n/src/locales/nl.json             |   6 +
+ packages/i18n/src/locales/nl.source.json      |  12 ++
+ packages/i18n/src/locales/pl.json             |   6 +
+ packages/i18n/src/locales/pl.source.json      |  12 ++
+ packages/i18n/src/locales/ru.json             |   6 +
+ packages/i18n/src/locales/ru.source.json      |  12 ++
+ packages/i18n/src/locales/tr.json             |   6 +
+ packages/i18n/src/locales/tr.source.json      |  12 ++
+ packages/i18n/src/locales/zh-Hans.json        |   6 +
+ packages/i18n/src/locales/zh-Hans.source.json |  12 ++
+ packages/i18n/src/pt-BR.ts                    |   6 +
+ 36 files changed, 533 insertions(+), 19 deletions(-)
+
+diff --git a/apps/mobile/src/features/browser/logic.ts b/apps/mobile/src/features/browser/logic.ts
+index 927867825619890893dfc7b8cddc0b31a39f0352..240db3429f6f0d83bafd3f4714d7fe2d8d402152 100644
+--- a/apps/mobile/src/features/browser/logic.ts
++++ b/apps/mobile/src/features/browser/logic.ts
+@@ -54,6 +54,8 @@ const STEP_ICON: Record<string, IconName> = {
+   browser_read: "doc",
+   browser_click: "right",
+   browser_fill: "pen",
++  browser_focus: "pen",
++  browser_type: "pen",
+   browser_select: "list",
+   browser_check: "check",
+   browser_press: "right",
+diff --git a/apps/web/src/components/browser/BrowserCard.tsx b/apps/web/src/components/browser/BrowserCard.tsx
+index 45208b42d0026f9004d9ab3c0e9fb3b7bbe6ce36..5b687734e466ccd9ccc1beefe04f886c9e21f347 100644
+--- a/apps/web/src/components/browser/BrowserCard.tsx
++++ b/apps/web/src/components/browser/BrowserCard.tsx
+@@ -135,6 +135,8 @@ const STEP_ICON = {
+   browser_read: "document",
+   browser_click: "arrowRight",
+   browser_fill: "edit",
++  browser_focus: "edit",
++  browser_type: "edit",
+   browser_select: "list",
+   browser_check: "check",
+   browser_press: "arrowRight",
+diff --git a/docs/adr/0054-fast-browser.md b/docs/adr/0054-fast-browser.md
+index c1564a13c7cfe5231b8ce20910f207d2bec4df6d..2ce89afb49ebf8e0901d3c6c673d5c4a64c90465 100644
+--- a/docs/adr/0054-fast-browser.md
++++ b/docs/adr/0054-fast-browser.md
+@@ -217,3 +217,15 @@ Also worth trying, each when measured:
+ - Vision depends on a preview feature of Jev. It is off when the runner is older or Jev isn't configured, and everything else works without it.
+ - Runner protocol 17: the Mac app needs a release for the one-round-trip path and images.
+ - The same layer is the base for desktop computer use.
++
++### Typing into editors
++
++`browser_type` and a `type` step in `browser_do` insert text at the current selection. An optional
++target focuses a field first. For editors with no numbered element, use `css:<selector>`. To replace
++existing contents in one plan, use a `focus` step, `press` with the editor’s select-all shortcut, then
++`type`. CSS focus uses no click or target judge. Use a numbered element to submit or perform an
++irreversible action.
++
++Typing accepts up to 100,000 UTF-16 code units and 120,000 UTF-8 bytes per step. The server can
++split the text at a Unicode character boundary to fit the existing runner's per-command limit.
++The 10,000-character limits on `fill` and text-based waits are unchanged.
+diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
+index 8d86767ec10bcf7c61e2f858d8c24baae2d91a8d..7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5 100644
+--- a/packages/engine/src/browser/surface.ts
++++ b/packages/engine/src/browser/surface.ts
+@@ -1,4 +1,4 @@
+-import type { BrowserBatchCommand } from "@agenteschat/adapters";
++import { BROWSER_LIMITS, type BrowserBatchCommand } from "@agenteschat/adapters";
+ import {
+   type ActTarget,
+   observeSnapshot,
+@@ -89,7 +89,7 @@ const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
+ const px = (n: number) => String(Math.max(0, Math.round(n)));
+ 
+ /** A point on the page, clicked like a person: move there, press, release. */
+-const clickAt = (at: { x: number; y: number }): BrowserBatchCommand[] => [
++const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBatchCommand, BrowserBatchCommand] => [
+   { command: "mouse", args: ["move", px(at.x), px(at.y)], timeoutSeconds: COMMAND_SECONDS },
+   { command: "mouse", args: ["down", "left"], timeoutSeconds: COMMAND_SECONDS },
+   { command: "mouse", args: ["up", "left"], timeoutSeconds: COMMAND_SECONDS },
+@@ -98,6 +98,102 @@ const clickAt = (at: { x: number; y: number }): BrowserBatchCommand[] => [
+ /** Selects what the focused field holds, so typing replaces it (a fill on a point). */
+ const SELECT_FOCUSED = "document.activeElement && document.activeElement.select && document.activeElement.select()";
+ 
++export const BROWSER_PASTE_CHARS = 100_000;
++
++const FOCUS_ERROR = "that element can't take focus: target its [contenteditable], textarea or .cm-content";
++const takesText = (node: string) =>
++  `(${node} && (${node}.isContentEditable || ${node}.tagName === "TEXTAREA" || (${node}.tagName === "INPUT" && /^(text|search|email|url|tel|password|number)$/.test(${node}.type))) && !${node}.disabled && !${node}.readOnly)`;
++
++const script = (body: string): BrowserBatchCommand => ({
++  command: "eval",
++  args: ["-b", b64(`(() => { ${body} return true; })()`)],
++  timeoutSeconds: COMMAND_SECONDS,
++});
++
++const assertFocus = (test: string) => `if (!(${test})) throw new Error(${JSON.stringify(FOCUS_ERROR)});`;
++const focusedText = takesText("document.activeElement");
++
++function selectorFocus(selector: string): BrowserBatchCommand {
++  return script(
++    `const matches = document.querySelectorAll(${JSON.stringify(selector)});
++     if (matches.length !== 1) throw new Error("the CSS selector must match one element");
++     const target = matches[0];
++     if (typeof target.focus === "function") target.focus();
++     ${assertFocus(`target.contains(document.activeElement) && ${focusedText}`)}`,
++  );
++}
++
++function targetFocus(at: ActTarget): BrowserBatchCommand[] {
++  if (isPoint(at)) {
++    const [move, down, up] = clickAt(at);
++    const point = `document.elementFromPoint(${px(at.x)}, ${px(at.y)})`;
++    return [
++      move,
++      script(
++        `const hit = ${point};
++         ${assertFocus(`${takesText("hit")} && !hit.closest("a, button, [role=button]")`)}`,
++      ),
++      down,
++      up,
++      script(assertFocus(`${focusedText} && document.activeElement.contains(${point})`)),
++    ];
++  }
++  return [
++    // The ref is resolved in the runner. Clear a previous field's focus so a no-op cannot leave it as the paste target.
++    script(`if (${focusedText}) document.activeElement.blur(); ${assertFocus(`!${focusedText}`)}`),
++    { command: "focus", args: [ref(at)], timeoutSeconds: COMMAND_SECONDS },
++    script(assertFocus(focusedText)),
++  ];
++}
++
++/** Leave room for base64 expansion and the script, without splitting Unicode surrogate pairs. */
++function pasteParts(text: string): string[] {
++  const maxBytes = (BROWSER_LIMITS.args / 2) * (3 / 4) - 1024;
++  const literal = JSON.stringify(text);
++  if (Buffer.byteLength(literal) <= maxBytes) return [literal];
++  const parts: string[] = [];
++  let chunk = "";
++  let bytes = 2; // JSON quotes.
++  for (const char of text) {
++    const size = Buffer.byteLength(JSON.stringify(char)) - 2;
++    if (bytes + size > maxBytes) {
++      parts.push(JSON.stringify(chunk));
++      chunk = "";
++      bytes = 2;
++    }
++    chunk += char;
++    bytes += size;
++  }
++  parts.push(JSON.stringify(chunk));
++  return parts;
++}
++
++/** Transport long text in parts, but apply it as one edit so an editor can't change the selection between parts. */
++function pasteCommands(text: string): BrowserBatchCommand[] {
++  const [first = '""', ...rest] = pasteParts(text);
++  const insert = (value: string) =>
++    `if (!document.execCommand("insertText", false, ${value})) throw new Error("Couldn't insert text at the current focus");`;
++  if (!rest.length) return [script(`${assertFocus(focusedText)} ${insert(first)}`)];
++
++  const key = 'const key = Symbol.for("agentes.paste");';
++  return [
++    script(
++      `${key} ${assertFocus(focusedText)}
++       const paste = { field: document.activeElement, value: ${first} };
++       window[key] = paste;
++       setTimeout(() => { if (window[key] === paste) delete window[key]; }, 600000);`,
++    ),
++    ...rest.map((part, i) =>
++      script(
++        `${key} const paste = window[key];
++         if (!paste) throw new Error("The browser lost the pending paste");
++         paste.value += ${part};
++         ${i === rest.length - 1 ? `delete window[key]; ${assertFocus(`paste.field === document.activeElement && ${focusedText}`)} ${insert("paste.value")}` : ""}`,
++      ),
++    ),
++  ];
++}
++
+ /**
+  * The commands for one action (`secretSite`: where a `type_secret`'s secret may be typed). A Vault login isn't one
+  * of them: it is sealed for its one use at its step (`BrowserSurfaceOptions.vaultLogin`).
+@@ -139,6 +235,14 @@ export function actionCommands(
+             c("keyboard", "inserttext", action.text),
+           ]
+         : [c("fill", ref(action.at), action.text)];
++    case "focus_selector":
++      return [selectorFocus(action.selector), ...(action.text ? pasteCommands(action.text) : [])];
++    case "focus":
++      return targetFocus(action.at);
++    case "type": {
++      const into = "at" in action ? targetFocus(action.at) : [];
++      return [...into, ...pasteCommands(action.text)];
++    }
+     case "select":
+       if (isPoint(action.at)) throw new Error("a list is picked by its element, not a point on the page");
+       return [c("select", ref(action.at), action.value)];
+diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
+index ea69ec09610093b088f7a7bac190139fbca8cb84..9cf737a4d3d64afce009f77e7db26bff0aaa737f 100644
+--- a/packages/engine/src/browser/tools.ts
++++ b/packages/engine/src/browser/tools.ts
+@@ -116,6 +116,7 @@ import {
+ } from "./profiles";
+ import { type AgentBrowserStatus, agentBrowserStatus, browserUnavailableText } from "./status";
+ import {
++  BROWSER_PASTE_CHARS,
+   type BrowserLink,
+   type BrowserReply,
+   browserSurface,
+@@ -597,7 +598,7 @@ function judgeImage(shot: MachineReplies["browser.capture"]): ScreenImage | null
+ }
+ 
+ /** The chat's trail of where it browsed (`meta.browser.steps`): each step as the tool it stands for. */
+-const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName> = {
++const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
+   open: "browser_open",
+   click: "browser_click",
+   hover: "browser_click",
+@@ -611,12 +612,12 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName> = {
+   wait: "browser_wait",
+   back: "browser_back",
+   read: "browser_read",
++  focus: "browser_focus",
+   // Desktop verbs: `browser_do` takes none of them (`VERBS`).
+-  focus: "browser_click",
+   double_click: "browser_click",
+   right_click: "browser_click",
+   drag: "browser_click",
+-  type: "browser_fill",
++  type: "browser_type",
+ };
+ 
+ function trailOf(report: PlanReport) {
+@@ -628,9 +629,11 @@ function trailOf(report: PlanReport) {
+       const detail =
+         tool === "browser_open"
+           ? toolDetail(tool, { url: s.step.url ?? s.step.target })
+-          : s.typed
+-            ? s.typed.slice(0, 120)
+-            : undefined;
++          : s.via === "selector"
++            ? s.note?.slice(0, 120)
++            : s.typed
++              ? s.typed.slice(0, 120)
++              : undefined;
+       return {
+         tool,
+         ...(detail ? { detail } : {}),
+@@ -653,10 +656,18 @@ const targetProp = {
+   maxLength: 500,
+ } as const;
+ 
++const TYPE_TARGET = {
++  ...targetProp,
++  description:
++    "Optional field or editor to focus: its element number, exact name, or a CSS selector prefixed with css: that must match one element. Omit it to type at the current focus.",
++} as const;
++
+ const VERBS: readonly ScreenVerb[] = [
+   "open",
+   "click",
+   "fill",
++  "focus",
++  "type",
+   "select",
+   "check",
+   "uncheck",
+@@ -674,15 +685,23 @@ const STEP_SCHEMA: JsonSchema = {
+   type: "object",
+   properties: {
+     do: { type: "string", enum: [...VERBS] },
+-    target: targetProp,
++    target: {
++      ...targetProp,
++      description: `${targetProp.description} For a \`focus\` or \`type\` step, you can also focus a field or editor with a selector prefixed with css: that must match one element.`,
++    },
+     url: { type: "string", description: "`open`: the full address (https://…).", maxLength: 2048 },
+     text: {
+       type: "string",
+-      description: "`fill`: what to write. `wait`: wait until this text shows.",
+-      maxLength: 10_000,
++      description:
++        "`fill`: field text (up to 10,000 characters). `type`: editor text (up to 100,000 characters). `wait`: look for this text (up to 10,000 characters).",
++      maxLength: BROWSER_PASTE_CHARS,
+     },
+     value: { type: "string", description: "`select`: the option's value or visible text.", maxLength: 1000 },
+-    key: { type: "string", description: "`press`: `Enter`, `Tab`, `Escape`, `Control+a`…", maxLength: 64 },
++    key: {
++      type: "string",
++      description: "`press`: `Enter`, `Tab`, `Escape`, `Control+a` (`Meta+a` on a Mac runner)…",
++      maxLength: 64,
++    },
+     secret: {
+       type: "string",
+       description: "`type_secret`: the secret's name, asked with request_secret for this site.",
+@@ -1173,6 +1192,15 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+     options: { trail?: boolean; made?: boolean; onReport?: (report: PlanReport) => void } = {},
+   ): Promise<ToolOutput> {
+     for (const s of steps) {
++      if (s.do === "type" && s.text) {
++        if (s.text.length > BROWSER_PASTE_CHARS) {
++          return { content: "A paste takes up to 100,000 characters.", isError: true };
++        }
++        if (s.text.includes("\0")) return { content: "A paste cannot contain NUL characters.", isError: true };
++      }
++      if ((s.do === "fill" || s.do === "wait") && (s.text?.length ?? 0) > 10_000) {
++        return { content: `Text in a ${s.do} step takes up to 10,000 characters.`, isError: true };
++      }
+       const refused = s.do === "open" && s.url ? await outboundRefusal(ctx, s.url) : null;
+       if (refused) return refused;
+     }
+@@ -1705,6 +1733,20 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       targetSchema({ text: { type: "string", maxLength: 10_000 } }, ["text"]),
+       (input) => ({ do: "fill", target: str(input.target), text: str(input.text) }),
+     ),
++    step(
++      "browser_type",
++      `${BROWSER_TOOL_INFO.browser_type.description} Give a target to focus it first. It inserts at the current selection. Never put passwords or codes here: use browser_type_secret. ${changes}`,
++      {
++        type: "object",
++        properties: {
++          target: TYPE_TARGET,
++          text: { type: "string", minLength: 1, maxLength: BROWSER_PASTE_CHARS },
++        },
++        required: ["text"],
++        additionalProperties: false,
++      },
++      (input) => ({ do: "type", target: str(input.target), text: str(input.text) }),
++    ),
+     step(
+       "browser_select",
+       `${BROWSER_TOOL_INFO.browser_select.description} ${changes}`,
+@@ -1725,7 +1767,11 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       {
+         type: "object",
+         properties: {
+-          key: { type: "string", description: "`Enter`, `Tab`, `Escape`, `Control+a`…", maxLength: 64 },
++          key: {
++            type: "string",
++            description: "`Enter`, `Tab`, `Escape`, `Control+a` (`Meta+a` on a Mac runner)…",
++            maxLength: 64,
++          },
+         },
+         required: ["key"],
+         additionalProperties: false,
+diff --git a/packages/engine/src/browser/types.ts b/packages/engine/src/browser/types.ts
+index 685a0f50de2122d7c2591a08bfc7eeb84848bcfb..7e1bb93667036cefed49f429af3585882f789cb9 100644
+--- a/packages/engine/src/browser/types.ts
++++ b/packages/engine/src/browser/types.ts
+@@ -19,6 +19,7 @@ export const BROWSER_TOOLS = [
+   "browser_read",
+   "browser_click",
+   "browser_fill",
++  "browser_type",
+   "browser_select",
+   "browser_check",
+   "browser_press",
+@@ -50,6 +51,7 @@ export const BROWSER_TOOL_INFO: Record<BrowserToolName, { label: string; descrip
+   },
+   browser_click: { label: "Click", description: "Clicks a button or link on the page." },
+   browser_fill: { label: "Fill in a field", description: "Writes text into a field on the page." },
++  browser_type: { label: "Type text", description: "Inserts text into the focused field or editor." },
+   browser_select: { label: "Choose an option", description: "Picks an option in a list on the page." },
+   browser_check: { label: "Tick a box", description: "Ticks or unticks a checkbox on the page." },
+   browser_press: { label: "Press a key", description: "Presses a key (Enter, Tab, Escape…)." },
+diff --git a/packages/engine/src/desktop/surface.ts b/packages/engine/src/desktop/surface.ts
+index 4b157c415b8ae32c869ade4c9ea55482c442ae7e..dfea771c0d71c3af2eece231deae24cbb7147bb0 100644
+--- a/packages/engine/src/desktop/surface.ts
++++ b/packages/engine/src/desktop/surface.ts
+@@ -96,6 +96,8 @@ function desktopAction(action: Exclude<ScreenAction, { kind: "launch" | "pause"
+       return BROWSER_HINT;
+     case "back":
+       return "a desktop has no back: press the app's own keys (alt+Left) or click its Back button";
++    case "focus_selector":
++      return "CSS selectors are only available in the browser";
+     case "type_secret":
+       return "passwords aren't typed into desktop apps: a person signs in (desktop_ask_person)";
+     case "select":
+diff --git a/packages/engine/src/screen/plan.ts b/packages/engine/src/screen/plan.ts
+index 295e80eed486066f9a876bc05cf4042e6a456fdb..436674b6ab37aea1f4635c288a13e44bc4cd7138 100644
+--- a/packages/engine/src/screen/plan.ts
++++ b/packages/engine/src/screen/plan.ts
+@@ -143,6 +143,7 @@ export type ScreenAction =
+   | { kind: "fill"; at: ActTarget; text: string }
+   | { kind: "type"; text: string }
+   | { kind: "type"; text: string; at: ActTarget }
++  | { kind: "focus_selector"; selector: string; text?: string }
+   | { kind: "select"; at: ActTarget; value: string }
+   /** A named secret; `more`: the other boxes of a code split in one box per character, in order (ADR 0144). */
+   | { kind: "type_secret"; at: { ref: string }; secret: string; more?: { ref: string }[] }
+@@ -220,7 +221,7 @@ export interface StepReport {
+   /** The element acted on (for a drag, the one dragged). */
+   element?: Pick<ScreenElement, "ref" | "role" | "name"> | null;
+   /** How the target was found. */
+-  via?: "ref" | "exact" | "cache" | "judge" | "image";
++  via?: "ref" | "exact" | "cache" | "judge" | "image" | "selector";
+   /** Another element closed first (a banner in the way). */
+   dismissed?: string;
+   /** The step's `expect`, as checked. */
+@@ -416,9 +417,23 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+         if (!step.key?.trim()) throw new Stop("say which key");
+         await settleOn({ kind: "press", key: step.key.trim() });
+         return;
++      case "focus":
++      case "type": {
++        const target = step.target?.trim();
++        if (kind === "browser" && target?.startsWith("css:")) {
++          const selector = target.slice(4).trim();
++          if (!selector) throw new Stop("give a CSS selector after css:");
++          if (step.do === "type" && !step.text) throw new Stop("say what to type (`text`)");
++          report.note = `CSS selector ${JSON.stringify(selector)}`;
++          report.via = "selector";
++          await settleOn({ kind: "focus_selector", selector, text: step.do === "type" ? step.text : undefined });
++          return;
++        }
++        if (target || step.do === "focus") await targeted(step, report);
++        else await settleOn(untargeted(step));
++        return;
++      }
+       case "scroll":
+-      case "type":
+-        // Over or into an element when one is named; else wherever the screen is.
+         if (step.target?.trim()) await targeted(step, report);
+         else await settleOn(untargeted(step));
+         return;
+diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
+index e1bb53b33bf08afad4efc184af4fc9fde459ce95..32e53538c010c0d28bb204e7a26cd4e8170c48d0 100644
+--- a/packages/engine/test/browser-tools.test.ts
++++ b/packages/engine/test/browser-tools.test.ts
+@@ -1,8 +1,10 @@
+ import { afterEach, expect, test } from "bun:test";
+ import {
+   BROWSER_FAST_PROTOCOL,
++  BROWSER_LIMITS,
+   BROWSER_VIEWPORT_PROTOCOL,
+   BROWSER_WARM_PROTOCOL,
++  type BrowserBatchCommand,
+   CHROME_FAILURES,
+   createFakeErrorReporter,
+   DESKTOP_PROTOCOL,
+@@ -39,7 +41,7 @@ import {
+   warmAgentBrowser,
+   wrapPage,
+ } from "../src";
+-import { actionCommands } from "../src/browser/surface";
++import { actionCommands, BROWSER_PASTE_CHARS, browserSurface } from "../src/browser/surface";
+ import { addMember, type Fixture, setup } from "./fixtures";
+ import { pairMachine, pushFromFolder } from "./machine-fixtures";
+ import { runContext } from "./mail-fixtures";
+@@ -406,6 +408,107 @@ test("browser_do takes the fields a model guesses: `value` on a fill, `text` on
+   expect(empty.content).toContain("do");
+ });
+ 
++test("browser typing focuses a CSS editor without a judge and carries a long Unicode paste", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  const sent = b.since();
++  const text = 'é🙂"\n'.repeat(14_000);
++  const result = await b.call("browser_do", {
++    steps: [{ do: "type", target: "css:#head-editor [contenteditable]", text }, { do: "read" }],
++  });
++  expect(result.isError).toBeUndefined();
++  expect(result.content).toContain("Done: all 2 steps.");
++  expect(result.data?.browserTrail).toMatchObject([
++    { tool: "browser_type", detail: 'CSS selector "#head-editor [contenteditable]"' },
++    { tool: "browser_read" },
++  ]);
++  expect(
++    sent()
++      .map(evalText)
++      .some((js) => js?.includes('document.querySelectorAll("#head-editor [contenteditable]")')),
++  ).toBe(true);
++  const inputs = chunksOf(sent());
++  expect(inputs.length).toBeGreaterThan(1);
++  expect(inputs.join("")).toBe(text);
++
++  expect(
++    (await b.call("browser_do", { steps: [{ do: "focus", target: "css:#head-editor" }] })).data?.browserTrail,
++  ).toMatchObject([{ tool: "browser_focus", detail: 'CSS selector "#head-editor"' }]);
++
++  const refused = b.since();
++  expect((await b.call("browser_type", { text: "🙂".repeat(50_001) })).isError).toBe(true);
++  expect((await b.call("browser_do", { steps: [{ do: "wait", text: "x".repeat(10_001) }] })).isError).toBe(true);
++  expect(refused()).toEqual([]);
++});
++
++function evalText({ command, args }: Pick<BrowserBatchCommand, "command" | "args">): string | null {
++  return command === "eval" && args[0] === "-b" && args[1] ? Buffer.from(args[1], "base64").toString("utf8") : null;
++}
++
++function chunksOf(commands: BrowserBatchCommand[]): string[] {
++  return commands.flatMap((command) => {
++    const literal = evalText(command)?.match(
++      /(?:value: |paste\.value \+= |document\.execCommand\("insertText", false, )("(?:[^"\\]|\\.)*")/,
++    );
++    return literal?.[1] ? [JSON.parse(literal[1]) as string] : [];
++  });
++}
++
++test("failed CSS focus stops the plan before any paste can reach the previous field", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  const error = "that element can't take focus: target its [contenteditable], textarea or .cm-content";
++  b.s.respond = (request) => {
++    if (request.op === "browser.act" && evalText(request)?.includes("target.contains(document.activeElement)")) {
++      return { success: false, data: null, error };
++    }
++    return page('- textbox "Title" [ref=e1]');
++  };
++  const sent = b.since();
++  const result = await b.call("browser_type", { target: "css:#head-editor", text: "long snippet ".repeat(100) });
++  expect(result.isError).toBe(true);
++  expect(result.content).toContain(error);
++  expect(chunksOf(sent())).toEqual([]);
++});
++
++test("a 150-character editor snippet goes in as one insert at a screenshot point", () => {
++  const text = '<p>"x"</p>'.repeat(15);
++  expect(text).toHaveLength(150);
++  const commands = actionCommands({ kind: "type", at: { x: 10, y: 20 }, text }, () => null);
++  expect(commands.map(({ command, args }) => (command === "mouse" ? [command, ...args] : [command]))).toEqual([
++    ["mouse", "move", "10", "20"],
++    ["eval"],
++    ["mouse", "down", "left"],
++    ["mouse", "up", "left"],
++    ["eval"],
++    ["eval"],
++  ]);
++  expect(chunksOf(commands.slice(5))).toEqual([text]);
++});
++
++test("worst-case escaping fits the runner command and batch limits, including screenshot focus and settling", async () => {
++  const text = "\u0001".repeat(BROWSER_PASTE_CHARS);
++  let batch: BrowserBatchCommand[] = [];
++  const surface = browserSurface({
++    link: {
++      act: async () => ({ ok: true, data: null }),
++      batch: async (commands) => {
++        batch = commands;
++        return commands.map(() => ({ ok: true, data: null }));
++      },
++      capture: async () => null,
++    },
++  });
++  const result = await surface.perform({ kind: "type", at: { x: 10, y: 20 }, text }, { settle: true });
++  expect(result.ok).toBe(true);
++  expect(batch.length).toBeLessThanOrEqual(BROWSER_LIMITS.batchCommands);
++  for (const { args } of batch) {
++    expect(Buffer.byteLength(JSON.stringify(args))).toBeLessThanOrEqual(BROWSER_LIMITS.args / 2);
++  }
++  expect(chunksOf(batch).join("")).toBe(text);
++  expect(batch.filter((c) => evalText(c)?.includes("document.execCommand"))).toHaveLength(1);
++});
++
+ test("a person who takes the browser and gives it back within a step stops the plan, and reading comes first", async () => {
+   const b = await browserSetup();
+   await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
+diff --git a/packages/engine/test/screen-desktop.test.ts b/packages/engine/test/screen-desktop.test.ts
+index 05b491be028ba4d122f4a8fa6d8b1a02fbe8b93f..ffdcf6d26fec3f12cad79954d3a557cdf9695408 100644
+--- a/packages/engine/test/screen-desktop.test.ts
++++ b/packages/engine/test/screen-desktop.test.ts
+@@ -114,11 +114,9 @@ describe("desktop verbs", () => {
+     const desktopOnly: ScreenAction[] = [
+       { kind: "launch", app: "Files" },
+       { kind: "open_file", path: "a.txt" },
+-      { kind: "focus", at: { ref: "e1" } },
+       { kind: "double_click", at: { ref: "e1" } },
+       { kind: "right_click", at: { x: 10, y: 10 } },
+       { kind: "drag", from: { ref: "e1" }, to: { ref: "e2" } },
+-      { kind: "type", text: "x" },
+     ];
+     for (const action of desktopOnly) {
+       const out = await surface.perform(action, { settle: true });
+diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
+index 3bb9a931ae65e5bd021538199d171ad7316dbebe..b7dba3982fd4c2f54aa92f09437ce155dcba516c 100644
+--- a/packages/i18n/src/en.ts
++++ b/packages/i18n/src/en.ts
+@@ -21501,6 +21501,10 @@ export const en = {
+       label: "Fill in a field",
+       description: "Writes text into a field on the page.",
+     },
++    browser_type: {
++      label: "Type text",
++      description: "Inserts text into the focused field or editor.",
++    },
+     browser_select: {
+       label: "Choose an option",
+       description: "Picks an option in a list on the page.",
+@@ -21883,6 +21887,8 @@ export const en = {
+         browser_read: "Read the page",
+         browser_click: "Clicked",
+         browser_fill: "Filled in a field",
++        browser_focus: "Focused a field",
++        browser_type: "Typed text",
+         browser_select: "Picked an option",
+         browser_check: "Checked an option",
+         browser_press: "Pressed a key",
+diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
+index 7aef3bd9d05580ee8380da096ab7da4077c2cfe0..d071e9719807338d74dae23bde2a0bd7ce0e34ea 100644
+--- a/packages/i18n/src/locales/de.json
++++ b/packages/i18n/src/locales/de.json
+@@ -20535,6 +20535,10 @@
+       "label": "Feld ausfüllen",
+       "description": "Schreibt Text in ein Feld auf der Seite."
+     },
++    "browser_type": {
++      "label": "Text eingeben",
++      "description": "Fügt Text in das fokussierte Feld oder den Editor ein."
++    },
+     "browser_select": {
+       "label": "Option wählen",
+       "description": "Wählt eine Option aus einer Liste auf der Seite."
+@@ -20912,6 +20916,8 @@
+         "browser_read": "Die Seite gelesen",
+         "browser_click": "Geklickt",
+         "browser_fill": "Ein Feld ausgefüllt",
++        "browser_focus": "Feld fokussiert",
++        "browser_type": "Text eingegeben",
+         "browser_select": "Eine Option gewählt",
+         "browser_check": "Eine Option angehakt",
+         "browser_press": "Eine Taste gedrückt",
+diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/de.source.json
++++ b/packages/i18n/src/locales/de.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
+index a97a89d5d1b8be4f839239aec3b4fa797fb24801..ae072c0a5aab41757497055e769473e2e30e86e9 100644
+--- a/packages/i18n/src/locales/es.json
++++ b/packages/i18n/src/locales/es.json
+@@ -21080,6 +21080,10 @@
+       "label": "Completar un campo",
+       "description": "Escribe texto en un campo de la página."
+     },
++    "browser_type": {
++      "label": "Escribir texto",
++      "description": "Inserta texto en el campo o editor que tiene el foco."
++    },
+     "browser_select": {
+       "label": "Elegir una opción",
+       "description": "Elige una opción de una lista de la página."
+@@ -21461,6 +21465,8 @@
+         "browser_read": "Leyó la página",
+         "browser_click": "Hizo clic",
+         "browser_fill": "Completó un campo",
++        "browser_focus": "Puso el foco en un campo",
++        "browser_type": "Escribió texto",
+         "browser_select": "Eligió una opción",
+         "browser_check": "Marcó una opción",
+         "browser_press": "Presionó una tecla",
+diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/es.source.json
++++ b/packages/i18n/src/locales/es.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
+index 05ba276bb01afc5eb4b67f747982be5a31aedf2b..cc13308c7eb389d7ace00ba6883c7393bc064468 100644
+--- a/packages/i18n/src/locales/fr.json
++++ b/packages/i18n/src/locales/fr.json
+@@ -21172,6 +21172,10 @@
+       "label": "Remplir un champ",
+       "description": "Écrit du texte dans un champ de la page."
+     },
++    "browser_type": {
++      "label": "Saisir du texte",
++      "description": "Insère du texte dans le champ ou l’éditeur actif."
++    },
+     "browser_select": {
+       "label": "Choisir une option",
+       "description": "Choisit une option dans une liste de la page."
+@@ -21600,6 +21604,8 @@
+         "browser_read": "A lu la page",
+         "browser_click": "A cliqué",
+         "browser_fill": "A rempli un champ",
++        "browser_focus": "A placé le focus sur un champ",
++        "browser_type": "A saisi du texte",
+         "browser_select": "A choisi une option",
+         "browser_check": "A coché une option",
+         "browser_press": "A appuyé sur une touche",
+diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/fr.source.json
++++ b/packages/i18n/src/locales/fr.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
+index 92be9b14bf5f43caf99b94ab5e660324caa5c4e4..68f5992f2ed3040b07f2fe12c664d8c1046553f7 100644
+--- a/packages/i18n/src/locales/id.json
++++ b/packages/i18n/src/locales/id.json
+@@ -19908,6 +19908,10 @@
+       "label": "Isi kolom",
+       "description": "Menulis teks ke sebuah kolom di halaman."
+     },
++    "browser_type": {
++      "label": "Ketik teks",
++      "description": "Menyisipkan teks ke kolom atau editor yang sedang aktif."
++    },
+     "browser_select": {
+       "label": "Pilih opsi",
+       "description": "Memilih opsi dari daftar di halaman."
+@@ -20281,6 +20285,8 @@
+         "browser_read": "Membaca halaman",
+         "browser_click": "Mengklik",
+         "browser_fill": "Mengisi kolom",
++        "browser_focus": "Memfokuskan kolom",
++        "browser_type": "Mengetik teks",
+         "browser_select": "Memilih opsi",
+         "browser_check": "Mencentang opsi",
+         "browser_press": "Menekan tombol",
+diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/id.source.json
++++ b/packages/i18n/src/locales/id.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
+index 15f2a42ac629a26a5267c8ac3cfa1c1bd8286c1c..77529c4e6cbcb5cac2c49ec6a991608d8094044b 100644
+--- a/packages/i18n/src/locales/it.json
++++ b/packages/i18n/src/locales/it.json
+@@ -21186,6 +21186,10 @@
+       "label": "Compila un campo",
+       "description": "Scrive del testo in un campo della pagina."
+     },
++    "browser_type": {
++      "label": "Digitare testo",
++      "description": "Inserisce testo nel campo o nell’editor attivo."
++    },
+     "browser_select": {
+       "label": "Scegli un'opzione",
+       "description": "Sceglie un'opzione in un elenco della pagina."
+@@ -21614,6 +21618,8 @@
+         "browser_read": "Ha letto la pagina",
+         "browser_click": "Ha fatto clic",
+         "browser_fill": "Ha compilato un campo",
++        "browser_focus": "Ha attivato un campo",
++        "browser_type": "Ha digitato del testo",
+         "browser_select": "Ha scelto un'opzione",
+         "browser_check": "Ha selezionato un'opzione",
+         "browser_press": "Ha premuto un tasto",
+diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/it.source.json
++++ b/packages/i18n/src/locales/it.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
+index 6215df7654c833368e08b8c1fa728446fa17e7d4..c3c12b5e9e90138fd415a0b0612148c8708e5748 100644
+--- a/packages/i18n/src/locales/ja.json
++++ b/packages/i18n/src/locales/ja.json
+@@ -19848,6 +19848,10 @@
+       "label": "入力欄に入力",
+       "description": "ページ上の入力欄にテキストを書き込みます。"
+     },
++    "browser_type": {
++      "label": "テキストを入力",
++      "description": "フォーカスされている欄やエディターにテキストを挿入します。"
++    },
+     "browser_select": {
+       "label": "選択肢を選ぶ",
+       "description": "ページ上のリストから選択肢を選びます。"
+@@ -20221,6 +20225,8 @@
+         "browser_read": "ページを読みました",
+         "browser_click": "クリックしました",
+         "browser_fill": "欄に入力しました",
++        "browser_focus": "入力欄にフォーカスしました",
++        "browser_type": "テキストを入力しました",
+         "browser_select": "選択肢を選びました",
+         "browser_check": "項目にチェックしました",
+         "browser_press": "キーを押しました",
+diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/ja.source.json
++++ b/packages/i18n/src/locales/ja.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
+index 3867343565463b13baf17f43d0d2f9ec31691e59..08ec89198b2ab80a6ce0e05449b2c6c478cf2be6 100644
+--- a/packages/i18n/src/locales/ko.json
++++ b/packages/i18n/src/locales/ko.json
+@@ -19840,6 +19840,10 @@
+       "label": "필드 작성",
+       "description": "페이지의 필드에 텍스트를 입력해요."
+     },
++    "browser_type": {
++      "label": "텍스트 입력",
++      "description": "포커스가 있는 입력란이나 편집기에 텍스트를 삽입합니다."
++    },
+     "browser_select": {
+       "label": "옵션 선택",
+       "description": "페이지의 목록에서 옵션을 골라요."
+@@ -20213,6 +20217,8 @@
+         "browser_read": "페이지를 읽었어요",
+         "browser_click": "클릭했어요",
+         "browser_fill": "필드를 작성했어요",
++        "browser_focus": "입력란에 포커스를 맞췄어요",
++        "browser_type": "텍스트를 입력했어요",
+         "browser_select": "옵션을 골랐어요",
+         "browser_check": "옵션을 체크했어요",
+         "browser_press": "키를 눌렀어요",
+diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/ko.source.json
++++ b/packages/i18n/src/locales/ko.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
+index a9b398a5608649d414ed0d4b1345e1a7e3793438..4a9a6188879dff1d9102cf6ac0668c2e8f2f7b56 100644
+--- a/packages/i18n/src/locales/nl.json
++++ b/packages/i18n/src/locales/nl.json
+@@ -20607,6 +20607,10 @@
+       "label": "Veld invullen",
+       "description": "Schrijft tekst in een veld op de pagina."
+     },
++    "browser_type": {
++      "label": "Tekst typen",
++      "description": "Voegt tekst in het actieve veld of de actieve editor in."
++    },
+     "browser_select": {
+       "label": "Optie kiezen",
+       "description": "Kiest een optie uit een lijst op de pagina."
+@@ -21031,6 +21035,8 @@
+         "browser_read": "De pagina gelezen",
+         "browser_click": "Geklikt",
+         "browser_fill": "Een veld ingevuld",
++        "browser_focus": "Heeft een veld gefocust",
++        "browser_type": "Heeft tekst getypt",
+         "browser_select": "Een optie gekozen",
+         "browser_check": "Een optie aangevinkt",
+         "browser_press": "Een toets ingedrukt",
+diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/nl.source.json
++++ b/packages/i18n/src/locales/nl.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
+index 4528f76f87c196ea035865eb741b38aa640fd47c..6421397944c68f4ee135e682e7016d88e933e3a1 100644
+--- a/packages/i18n/src/locales/pl.json
++++ b/packages/i18n/src/locales/pl.json
+@@ -21814,6 +21814,10 @@
+       "label": "Wypełnij pole",
+       "description": "Wpisuje tekst w pole na stronie."
+     },
++    "browser_type": {
++      "label": "Wpisz tekst",
++      "description": "Wstawia tekst w aktywnym polu lub edytorze."
++    },
+     "browser_select": {
+       "label": "Wybierz opcję",
+       "description": "Wybiera opcję z listy na stronie."
+@@ -22245,6 +22249,8 @@
+         "browser_read": "Przeczytano stronę",
+         "browser_click": "Kliknięto",
+         "browser_fill": "Wypełniono pole",
++        "browser_focus": "Ustawiono fokus na polu",
++        "browser_type": "Wpisano tekst",
+         "browser_select": "Wybrano opcję",
+         "browser_check": "Zaznaczono opcję",
+         "browser_press": "Naciśnięto klawisz",
+diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/pl.source.json
++++ b/packages/i18n/src/locales/pl.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
+index f3e0e8b15f06f05811d8e122bd18a935578de7b7..b950d087f2ae7f9162a8976ff7618f8391eb7066 100644
+--- a/packages/i18n/src/locales/ru.json
++++ b/packages/i18n/src/locales/ru.json
+@@ -21745,6 +21745,10 @@
+       "label": "Заполнить поле",
+       "description": "Вписывает текст в поле на странице."
+     },
++    "browser_type": {
++      "label": "Ввести текст",
++      "description": "Вставляет текст в активное поле или редактор."
++    },
+     "browser_select": {
+       "label": "Выбрать вариант",
+       "description": "Выбирает вариант в списке на странице."
+@@ -22130,6 +22134,8 @@
+         "browser_read": "Прочитал страницу",
+         "browser_click": "Нажал",
+         "browser_fill": "Заполнил поле",
++        "browser_focus": "Перевёл фокус на поле",
++        "browser_type": "Ввёл текст",
+         "browser_select": "Выбрал вариант",
+         "browser_check": "Отметил вариант",
+         "browser_press": "Нажал клавишу",
+diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/ru.source.json
++++ b/packages/i18n/src/locales/ru.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
+index 84125b499623ae724c9facb5a251d803f510fe63..d5183a191fc183e6850ead6c659a4cf6936b363d 100644
+--- a/packages/i18n/src/locales/tr.json
++++ b/packages/i18n/src/locales/tr.json
+@@ -20449,6 +20449,10 @@
+       "label": "Alan doldur",
+       "description": "Sayfadaki bir alana metin yazar."
+     },
++    "browser_type": {
++      "label": "Metin yaz",
++      "description": "Odaktaki alana veya düzenleyiciye metin ekler."
++    },
+     "browser_select": {
+       "label": "Seçenek seç",
+       "description": "Sayfadaki bir listeden bir seçenek seçer."
+@@ -20826,6 +20830,8 @@
+         "browser_read": "Sayfayı okudu",
+         "browser_click": "Tıkladı",
+         "browser_fill": "Bir alanı doldurdu",
++        "browser_focus": "Bir alana odaklandı",
++        "browser_type": "Metin yazdı",
+         "browser_select": "Bir seçenek seçti",
+         "browser_check": "Bir seçeneği işaretledi",
+         "browser_press": "Bir tuşa bastı",
+diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/tr.source.json
++++ b/packages/i18n/src/locales/tr.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
+index 9016a8ae5825fb7c92516e369d6bc051385d08fa..4dd7277365b085674f34421f06540658d312edd6 100644
+--- a/packages/i18n/src/locales/zh-Hans.json
++++ b/packages/i18n/src/locales/zh-Hans.json
+@@ -19924,6 +19924,10 @@
+       "label": "填写字段",
+       "description": "在页面的字段中输入文本。"
+     },
++    "browser_type": {
++      "label": "输入文本",
++      "description": "在当前聚焦的字段或编辑器中插入文本。"
++    },
+     "browser_select": {
+       "label": "选择选项",
+       "description": "在页面的列表中选择一个选项。"
+@@ -20344,6 +20348,8 @@
+         "browser_read": "阅读了页面",
+         "browser_click": "点击了",
+         "browser_fill": "填写了一个字段",
++        "browser_focus": "将焦点移到了字段",
++        "browser_type": "输入了文本",
+         "browser_select": "选择了一个选项",
+         "browser_check": "勾选了一个选项",
+         "browser_press": "按下了一个键",
+diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
+index 7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de..e3e611bdc2561a5533638d9dcbdcf144317b3bc3 100644
+--- a/packages/i18n/src/locales/zh-Hans.source.json
++++ b/packages/i18n/src/locales/zh-Hans.source.json
+@@ -50311,6 +50311,12 @@
+   "builtinTools.browser_fill.description": {
+     "value": "Writes text into a field on the page."
+   },
++  "builtinTools.browser_type.label": {
++    "value": "Type text"
++  },
++  "builtinTools.browser_type.description": {
++    "value": "Inserts text into the focused field or editor."
++  },
+   "builtinTools.browser_select.label": {
+     "value": "Choose an option"
+   },
+@@ -51260,6 +51266,12 @@
+   "browser.watch.step.browser_fill": {
+     "value": "Filled in a field"
+   },
++  "browser.watch.step.browser_focus": {
++    "value": "Focused a field"
++  },
++  "browser.watch.step.browser_type": {
++    "value": "Typed text"
++  },
+   "browser.watch.step.browser_select": {
+     "value": "Picked an option"
+   },
+diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
+index a83cd3507e9969a945c14d7ea768a86118acf022..99ff58eb434c227bc3e249d4b9526a3ec0fa9a43 100644
+--- a/packages/i18n/src/pt-BR.ts
++++ b/packages/i18n/src/pt-BR.ts
+@@ -21281,6 +21281,10 @@ export const ptBR = {
+       label: "Preencher um campo",
+       description: "Escreve um texto num campo da página.",
+     },
++    browser_type: {
++      label: "Digitar texto",
++      description: "Insere texto no campo ou editor em foco.",
++    },
+     browser_select: {
+       label: "Escolher uma opção",
+       description: "Escolhe uma opção numa lista da página.",
+@@ -21710,6 +21714,8 @@ export const ptBR = {
+         browser_read: "Leu a página",
+         browser_click: "Clicou",
+         browser_fill: "Preencheu um campo",
++        browser_focus: "Colocou o foco em um campo",
++        browser_type: "Digitou texto",
+         browser_select: "Escolheu uma opção",
+         browser_check: "Marcou uma opção",
+         browser_press: "Apertou uma tecla",

@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 18:54:28 +0000
+Subject: [PATCH] fix(runner): a child killed at the service's memory limit no
+ longer leaves the runner stopped
+
+Source: agentes-chat/agentes-chat#686 at 750ff8e59e, refreshed onto main 0dc3ba1bb0 (kept main's `resources` lines and new slot sizing text)
+---
+ apps/server/runner/service.ts                  | 9 +++++++--
+ apps/server/test/runner/install-script.test.ts | 2 ++
+ apps/server/test/runner/system-mode.test.ts    | 2 ++
+ docs/adr/0025-connected-computers.md           | 2 +-
+ 4 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/apps/server/runner/service.ts b/apps/server/runner/service.ts
+index bcaf770df8a880a1797ee33e53f58709c42d3293..39984f1a1ec73c0488148bdf4417597ef7b46aaa 100644
+--- a/apps/server/runner/service.ts
++++ b/apps/server/runner/service.ts
+@@ -177,7 +177,12 @@ export interface ServiceDefinition {
+   resources?: string[];
+ }
+ 
+-/** The systemd unit of a service. `KillMode=process` keeps its children, which are in the unit's cgroup. */
++/**
++ * The systemd unit of a service. `KillMode=process` keeps its children, which are in the unit's cgroup. With them
++ * comes `OOMPolicy=continue`: when the kernel kills one child at the unit's memory limit (a command an agent ran),
++ * the default `stop` would stop the whole unit, the runner exits 0 on that SIGTERM, and `RestartPreventExitStatus=0`
++ * keeps it down: the computer stays offline until someone starts it by hand.
++ */
+ export function systemdUnitText(d: ServiceDefinition, wantedBy: string): string {
+   // Plain words (a command, a URL, a path) as they are; anything else quoted.
+   const args = d.args.map((a) => (/^[\w./:-]+$/.test(a) ? a : systemdQuote(a)));
+@@ -193,7 +198,7 @@ export function systemdUnitText(d: ServiceDefinition, wantedBy: string): string
+     "Restart=always",
+     "RestartSec=5",
+     `RestartPreventExitStatus=${d.finalExits.join(" ")}`,
+-    ...(d.keepChildren ? ["KillMode=process"] : []),
++    ...(d.keepChildren ? ["KillMode=process", "OOMPolicy=continue"] : []),
+     ...(d.resources ?? []),
+     "",
+     "[Install]",
+diff --git a/apps/server/test/runner/install-script.test.ts b/apps/server/test/runner/install-script.test.ts
+index 902ce425a28ce8b3f8b5e55bcbdc5d460ba22e1d..ebc0e413186085cac97e61ec645d14eb16d3996b 100644
+--- a/apps/server/test/runner/install-script.test.ts
++++ b/apps/server/test/runner/install-script.test.ts
+@@ -1104,6 +1104,8 @@ test("service files: systemd unit, launchd plist and the Windows task command",
+   expect(unit).toContain("RestartPreventExitStatus=0 2 3");
+   // Restarting the runner (an update) leaves background tasks running.
+   expect(unit).toContain("KillMode=process");
++  // A child killed at the unit's memory limit doesn't stop the runner, which would then never restart (exit 0).
++  expect(unit).toContain("OOMPolicy=continue");
+   expect(unit).toContain('Environment="AGENTES_RUNNER_HOME=/home/me/.agentes-runner"');
+   expect(unit).toContain("Description=agentes.chat runner (connected computer)");
+   // The server's own computer as a user unit: the setup's simple mode (ADR 0153 §5).
+diff --git a/apps/server/test/runner/system-mode.test.ts b/apps/server/test/runner/system-mode.test.ts
+index cf45cdab09390c3f1bf025807333ad48ce62f0cb..b56e4bc459cd6297b09bf6e4748f21058dbf0364 100644
+--- a/apps/server/test/runner/system-mode.test.ts
++++ b/apps/server/test/runner/system-mode.test.ts
+@@ -75,6 +75,8 @@ test("the system unit: root, from boot, a PATH root owns, and tasks outlive a re
+   expect(unit).toContain("Restart=always");
+   expect(unit).toContain("RestartPreventExitStatus=0 2 3");
+   expect(unit).toContain("KillMode=process");
++  // A child killed at the unit's memory limit doesn't stop the runner, which would then never restart (exit 0).
++  expect(unit).toContain("OOMPolicy=continue");
+   expect(unit).toContain("WantedBy=multi-user.target");
+   // No User=: systemd runs a system unit as root.
+   expect(unit).not.toContain("User=");
+diff --git a/docs/adr/0025-connected-computers.md b/docs/adr/0025-connected-computers.md
+index 25658ff44f83e0efe2fc7401bdb30d7fb39adc58..f138d87650cb26b71c4c02518586620b75db71b3 100644
+--- a/docs/adr/0025-connected-computers.md
++++ b/docs/adr/0025-connected-computers.md
+@@ -108,7 +108,7 @@ Runner protocol 4 (`TASKS_PROTOCOL`, runner 0.4.0) adds work that outlives a req
+ - **Executors.** `claude -p --output-format stream-json --verbose --permission-mode acceptEdits` plus `--session-id <s>` or `--resume <s>`: the runner resumes when Claude Code has that session in the task's folder (`~/.claude/projects/<folder with every non-alphanumeric as ->/<s>.jsonl`, or `$CLAUDE_CONFIG_DIR`), and uses the server's hint when it can't tell. The watcher turns its events into a human last line ("Editing src/app.ts", "Running: npm test", the first line of a message), the files its edit tools touched, and the final `result`. Codex runs as `codex exec --json` (see ADR 0029, "Codex"); its JSONL events become the same lines, files and result. `shell` sends its last plain lines. Everything that leaves the machine is redacted like exec output.
+ - **Worktrees.** With `branch`, the folder must be a git repository: `git worktree add -b <branch> <agent folder>/.worktrees/<taskId>`, with `.worktrees/` added to the repository's `info/exclude`.
+ - **Slots and sleep.** At most `maxConcurrentTasks` running per machine: beyond that `no_slot` (the tool says `task.no_slot`). The default is sized to the computer (added 2026-11-20, `sizedTaskLimit`): one task per 1.5 GiB of memory past 4 GiB kept for the system and the person's apps, at least 3 (the fixed default before, chosen with protocol 4 to fit a small laptop) and at most 20; a container's or slice's limit counts. CPUs stopped counting on 2026-11-22: the first rule (also one per 2 CPUs, 2 GiB a task) gave a 4-CPU 12 GB computer 3, while a busy one measured at most 14% of its memory and a load of 1.3 of 4, since a task mostly waits on its model; it now gets 5. A task is a coding CLI with its tools, 0.5 to 1 GB, so 1.5 GiB each still fits. The runner never writes its default to the config, so a computer gets the new size when its runner updates and a number a person picked stays. Background tasks are counted, never admitted by free memory (a mission item refused for room would wait for a task to end, not for room); brain turns are, so tasks filling the memory make turns wait instead of overcommitting. In system mode each agent's worker counts its own tasks against this limit. Protocol 75 (`TASK_LIMIT_PROTOCOL`) says the limit in `hello.size.maxTasks` and `runner.state.maxTasks`, and `limits.set` changes it from the apps: the computer's owner (an admin on one nobody connected) picks it on the computer's page, which also says it under a busy computer's pill. The config file and the desktop app's Advanced settings change it too. On macOS a `caffeinate -i -w <runner pid>` child holds off idle sleep while at least one task runs.
+-- **Services.** The systemd unit has `KillMode=process` and the launchd agent `AbandonProcessGroup`, so `agentes-runner update` (a service restart) doesn't kill running tasks.
++- **Services.** The systemd unit has `KillMode=process` and the launchd agent `AbandonProcessGroup`, so `agentes-runner update` (a service restart) doesn't kill running tasks. With it, `OOMPolicy=continue`: a task the kernel kills at the unit's memory limit doesn't stop the runner, which exits 0 on that stop and would never be restarted (`RestartPreventExitStatus=0`).
+ 
+ ### 5b. Protocol 5: the `agentes` MCP server of mission tasks
+ 

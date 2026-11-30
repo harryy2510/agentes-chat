@@ -1,0 +1,260 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 18:55:00 +0000
+Subject: [PATCH] feat: WORKSPACE_CREATION=owner keeps workspaces to the owner
+ (ADR 0263)
+
+Source: agentes-chat/agentes-chat#1668 at bf97a00650, refreshed onto main 0dc3ba1bb0 (ADR index row placed between 0262 and 0264)
+---
+ .env.example                              |  4 ++
+ SELF_HOSTING.md                           |  1 +
+ apps/server/src/auth.ts                   |  6 ++-
+ apps/server/test/early-access.test.ts     | 31 +++++++++++++++
+ docs/adr/0078-early-access.md             |  1 +
+ docs/adr/0263-workspace-creation-owner.md | 23 +++++++++++
+ docs/adr/README.md                        |  1 +
+ packages/config/src/schema.ts             |  6 +++
+ packages/engine/src/organizations.ts      |  8 +++-
+ packages/engine/test/early-access.test.ts | 48 +++++++++++++++++++++++
+ 10 files changed, 126 insertions(+), 3 deletions(-)
+ create mode 100644 docs/adr/0263-workspace-creation-owner.md
+
+diff --git a/.env.example b/.env.example
+index 9b530d54e4a06318d1b73323bb8cbe64ef72a0c4..b8f48ff8c14ec3b731be870a1f1b606dd46fec11 100644
+--- a/.env.example
++++ b/.env.example
+@@ -120,6 +120,10 @@ AGENTES_SECRET=
+ # Default: false
+ # ALLOW_SIGNUP=false
+ 
++# Who may create workspaces on this server (ADR 0263). anyone (default): every account. owner: only the installation's owner (its first account), whatever ALLOW_SIGNUP or the sign-up mode say; people they invite join their workspaces but make none of their own, unless the operator API's early-access invitations allow their address (which needs email). Once the owner deletes their account, nobody makes new workspaces.
++# Default: anyone
++# WORKSPACE_CREATION=anyone
++
+ # SHA-256 (hex) of the token in an owner link (<PUBLIC_URL>/owner#claim=<token>). While no account exists, only that link creates the first account, the installation's owner; every other sign-up waits. Unset: the first account to sign up owns the installation.
+ # Optional.
+ # OWNER_CLAIM_SHA256=
+diff --git a/SELF_HOSTING.md b/SELF_HOSTING.md
+index 6ef6002a295b8ee693dac7f41da44cd18e5dcc00..92d6db8422a4efad04ff9f161ad1194224daa6fd 100644
+--- a/SELF_HOSTING.md
++++ b/SELF_HOSTING.md
+@@ -914,6 +914,7 @@ ones a self-hosted instance usually touches:
+ | `TS_EXTRA_ARGS` | | More `tailscale up` flags. The setup puts `--advertise-tags` here for an OAuth client secret. |
+ | `TAILSCALE_FUNNEL` | `false` | `true` opens the instance to the internet at the same address (What needs a public URL). Only `true` or `false`. |
+ | `ALLOW_SIGNUP` | `false` | `true` lets anyone create an account. |
++| `WORKSPACE_CREATION` | `anyone` | `owner`: only the installation's owner (its first account) creates workspaces. People they invite join their workspaces but make none of their own, unless the operator API's early-access invitations allow their address, which needs `OPERATOR_API_TOKEN` and email. |
+ | `OWNER_CLAIM_SHA256` | | While no account exists, only the owner link made with it creates the first one (Sign-up, below). `OWNER_KEY_SHA256` is the desktop app's. |
+ | `TRUSTED_PROXIES` | | Public proxies in front of your proxy, or of the app, such as Cloudflare's ranges (see nginx above). `X-Forwarded-For` counts only from these, loopback and private networks. |
+ | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | "Sign in with Google", redirect URI `{PUBLIC_URL}/api/auth/callback/google`. `GITHUB_*` and `APPLE_*` work the same way. |
+diff --git a/apps/server/src/auth.ts b/apps/server/src/auth.ts
+index bc5e66c6bfee48393e7ec15100f5553d509610b6..48ba333bbc5584a5a71affa17743e6030c3076fd 100644
+--- a/apps/server/src/auth.ts
++++ b/apps/server/src/auth.ts
+@@ -1254,10 +1254,14 @@ export async function signupOpen(db: Database, config: Config, users: number) {
+   return users === 0 ? !policy.ownerByLink : signupOpenToAll(db, policy);
+ }
+ 
+-/** Whether making a workspace needs an account early access allowed (ADR 0078 §4): only on agentes.chat Cloud. */
++/**
++ * Whether making a workspace needs an account early access allowed: on agentes.chat Cloud (ADR 0078 §4), and on any
++ * server whose operator keeps new workspaces to its owner (`WORKSPACE_CREATION=owner`, ADR 0263).
++ */
+ export const workspacePolicy = (config: Config): WorkspacePolicy => ({
+   paidMachines: config.MACHINE_PROVISIONING === "external" && isAgentesCloud(config.PUBLIC_URL),
+   allowSignup: config.ALLOW_SIGNUP,
++  ownerOnly: config.WORKSPACE_CREATION === "owner",
+ });
+ 
+ /**
+diff --git a/apps/server/test/early-access.test.ts b/apps/server/test/early-access.test.ts
+index ec0ee47077d9d6d7219c1b7eb7717c32a4db471b..97e646174a05d916cf3371dcee2f0bda9c3bc78f 100644
+--- a/apps/server/test/early-access.test.ts
++++ b/apps/server/test/early-access.test.ts
+@@ -339,6 +339,37 @@ test("sign-ups that don't carry the link leave the invitation alone, and a self-
+   expect((await ana("/api/app/organizations", { json: { name: "Ana's" } })).status).toBe(201);
+ });
+ 
++test("WORKSPACE_CREATION=owner: only the owner makes workspaces, an invited member none until early access allows them (ADR 0263)", async () => {
++  const t = await server({ WORKSPACE_CREATION: "owner" });
++  const owner = browser(t);
++  await signUp(owner, "owner@acme.test");
++  expect((await me(owner)).canCreateWorkspace).toBe(true);
++  const created = await owner("/api/app/organizations", { json: { name: "Acme" } });
++  expect(created.status).toBe(201);
++  const { organization } = (await created.json()) as { organization: { id: string } };
++  const asked = await owner(`/api/app/organizations/${organization.id}/invitations`, {
++    json: { email: "bia@acme.test", role: "member" },
++  });
++  expect(asked.status).toBe(201);
++  const token = ((await asked.json()) as { url: string }).url.split("/invite/")[1] ?? "";
++  const bia = browser(t);
++  expect((await signUpWith(bia, "bia@acme.test")).status).toBe(200);
++  await unconfirm(t, "bia@acme.test");
++  expect((await bia(`/api/app/invitations/${token}/accept`, { json: {} })).status).toBe(200);
++  expect((await me(bia)).canCreateWorkspace).toBe(false);
++  const refused = await bia("/api/app/organizations", { json: { name: "Bia's" } });
++  expect(refused.status).toBe(403);
++  expect(((await refused.json()) as { error: { code: string } }).error.code).toBe("org.create_invite_only");
++
++  // The operator allows her address; once it is confirmed she makes workspaces.
++  const res = await operator(t)("POST", "/early-access/invitations", { emails: ["bia@acme.test"] });
++  expect(((await res.json()) as { results: { outcome: string }[] }).results[0]?.outcome).toBe("allowed");
++  expect((await me(bia)).canCreateWorkspace).toBe(false);
++  expect((await bia(await confirmationLink(t, "bia@acme.test"))).status).toBe(302);
++  expect((await me(bia)).canCreateWorkspace).toBe(true);
++  expect((await makeWorkspace(bia, "Bia's")).status).toBe(201);
++});
++
+ /** GitHub as the provider: its token and its user, with the address `email`, verified or not. */
+ function fakeGithub(email: string, verified: boolean): typeof fetch {
+   const answer = (body: unknown) =>
+diff --git a/docs/adr/0078-early-access.md b/docs/adr/0078-early-access.md
+index 13e9e73e0f108babf5b9820b107928d28c3e6736..a70239326288cb11cbca9ec123b2ce8b63d19239 100644
+--- a/docs/adr/0078-early-access.md
++++ b/docs/adr/0078-early-access.md
+@@ -2,6 +2,7 @@
+ 
+ - Status: Accepted (built: the server, the operator API, the email, the web's sign-up page and the shared client; an operator's console calls it)
+ - Date: 2026-10-29
++- Amended by: ADR 0263 (§4: `WORKSPACE_CREATION=owner` holds a self-hosted server to the rule, for everyone but its owner)
+ - Amends: ADR 0006 (the sign-up policy), ADR 0056 (the operator API gains sign-up, the waiting list and invitations), ADR 0068 (only an email invitation opens sign-up: an early-access link does too, for the address it was sent to)
+ - Code: `packages/engine/src/early-access.ts`, `packages/engine/src/organizations.ts` (`signupAdmission`, `needsWorkspaceAllowance`, `canCreateWorkspace`, `createOrganization`), `packages/db/src/schema/early-access.ts`, `apps/server/src/auth.ts` (the hooks), `apps/server/src/operator/access.ts`, `apps/server/src/routes/app/account.ts`, `apps/web/src/pages/AuthPage.tsx`, `apps/web/src/routes/signup.tsx`
+ 
+diff --git a/docs/adr/0263-workspace-creation-owner.md b/docs/adr/0263-workspace-creation-owner.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..48f3a969f75011673bc0496102980bd9211509dd
+--- /dev/null
++++ b/docs/adr/0263-workspace-creation-owner.md
+@@ -0,0 +1,23 @@
++# 0263. `WORKSPACE_CREATION=owner`: a self-hosted server can keep new workspaces to its owner
++
++- Status: Accepted
++- Date: 2026-11-27
++- Amends: ADR 0078 §4 (a self-hosted server was never held to the rule on who makes workspaces)
++- Code: `packages/config/src/schema.ts` (`WORKSPACE_CREATION`), `apps/server/src/auth.ts` (`workspacePolicy`), `packages/engine/src/organizations.ts` (`WorkspacePolicy.ownerOnly`, `needsWorkspaceAllowance`)
++
++## Context
++
++On a self-hosted server any account may create workspaces: `needsWorkspaceAllowance` asks for an allowance only on agentes.chat Cloud (ADR 0078 §4). An operator who runs a server for their own team invites people into their workspace by email, and each of those accounts can then make workspaces of its own on the same server (`GET /api/app/me` says `canCreateWorkspace: true`), spending the server's resources and the model keys added to them, with nothing but the per-day cap in the way. The operator has no switch for it: closing sign-up (`ALLOW_SIGNUP=false`, the default) bounds who gets an account, not what an account may do once it has joined.
++
++## Decision
++
++1. **A setting.** `WORKSPACE_CREATION` takes `anyone` (the default: nothing changes) or `owner`. It lives in `packages/config/src/schema.ts` like every other one, and `.env.example` is regenerated from it.
++2. **The rule.** With `owner`, `workspacePolicy` sets `ownerOnly`, and `needsWorkspaceAllowance` answers, before anything else, that every account but the installation's pinned owner (ADR 0073) needs an allowance. It holds whatever `ALLOW_SIGNUP`, the live sign-up mode or the Cloud's own rule say: an operator who set it asked for exactly this.
++3. **The allowance is early access's.** No new mechanism: an account the operator API's early-access invitations allowed, with its address confirmed (`hasWorkspaceAllowance`, ADR 0078 §2 and §4), makes workspaces, and revoking the invitation stops it. Those invitations need the operator API (`OPERATOR_API_TOKEN`) and email (409 `early_access.no_email` otherwise), so on a server with neither, `owner` means the owner alone.
++4. **The same answers as the Cloud's.** `canCreateWorkspace` on `GET /api/app/me` follows the rule, so the apps hide New workspace and the onboarding says new workspaces need an invitation; `createOrganization` refuses with 403 `org.create_invite_only` before anything is made. No new error code and no new text.
++
++## Consequences
++
++- Invited people work in the workspaces they were invited to and make none of their own, until the operator allows their address.
++- `pinnedOwner` never passes to another account: once the owner deletes theirs, nobody makes new workspaces with `owner` until the setting goes back to `anyone`.
++- An account that already made workspaces keeps them; the rule only refuses new ones.
+diff --git a/docs/adr/README.md b/docs/adr/README.md
+index 32ad9eb181ed96f15a5b0db786b428db648f8205..898b0d663a59c51746445dcb03e8b14ce1a3b769 100644
+--- a/docs/adr/README.md
++++ b/docs/adr/README.md
+@@ -241,6 +241,7 @@ Short records of decisions that shape the backend. One file per decision, number
+ | [0260](0260-sidebar-column-and-own-sections.md) | The sidebar: a 64px tool column (Ir para…, Início, the tools in sight, Mais; Agora and the collapse at its foot; dots for unread and for you) and the familiar list: Não lidas, Threads, Favoritos (`view.favorites`, from the old pins), Canais with each person's own sections (`view.sections`, made by dragging a channel onto another, migration 0366 starts them from sectors holding channels), Mensagens diretas with people and agents together (an IA tag, invitations shown); sectors and the inbox's tool leave the sidebar; Não lidas (`/unreads`) holds the inbox's waiting items and every unread conversation; the phone's pinned strip becomes Favoritos (accepted) |
+ | [0261](0261-turn-replies-in-thread.md) | In a channel that answers in its main timeline, an agent's first words of a turn stay there and the rest of the turn (answer, lines, files, cards, live events) goes in that message's thread: the run moves under it (`thread_root_id`, `reply_in_thread`), the asker keeps the run (`meta.turnThread.askedBy`) and follows the thread; a turn whose one message was its answer ends as before (accepted) |
+ | [0262](0262-proxies-for-agents.md) | Proxies for agents: one for the workspace and one per computer (its own wins there), HTTP, HTTPS or SOCKS5 with an optional sign-in, sealed and never returned; before a lent internet ("only" included) and the usual way, with no fallback; set in Settings, on a computer's page or from the chat (`offer_proxy`, the password hidden in every stored copy once saved); a test shows the exit address and country (accepted) |
++| [0263](0263-workspace-creation-owner.md) | `WORKSPACE_CREATION=owner`: a self-hosted server keeps new workspaces to its pinned owner, others need early access's allowance (amends ADR 0078 §4) |
+ | [0264](0264-first-agents-from-the-persons-own-ai.md) | First agents from the person's own AI: the onboarding's prompt asks the AI the person already uses for the three repetitive tasks that take most of their time, each as an agent like a job opening; it sends them through the MCP tool `propose_first_agents` (any access, and the one tool open while the workspace waits for its first plan, which now takes the app's sign-in and personal tokens) or the person pastes its JSON; kept per person (`first_agent_proposals`, normalized: free handles, apps by the catalog, the routine's cron read, a color each), nothing created until one is picked, which makes one agent through the right hand's team card as a template's (its channel or DM, routine, AI, Undo, plan-waiting emails, a checklist row per app to connect); the workspace's empty context becomes the AI's summary (proposed) |
+ | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
+ | [0268](0268-workspace-first-screen-in-one-read.md) | A workspace's first screen in one read (`GET …/boot`: each part through its own route, seeding the lists' own keys; a list kept from before waits for it on mounting), a return that reads only what shows (everything marked, the shared lists in one read, the open conversations, `me` and the inbox now), a conversation kept current reads only what is new (`after`), a page brings its files' details and approval cards, `/api/app` JSON gzipped, and an app's start step by step in its speed report (accepted) |
+diff --git a/packages/config/src/schema.ts b/packages/config/src/schema.ts
+index bf08962e8d29c39ca92de6f232c7404d680fee9b..dc6eab33c3630ec16ae1af4da6a5409e21cd8b02 100644
+--- a/packages/config/src/schema.ts
++++ b/packages/config/src/schema.ts
+@@ -261,6 +261,12 @@ export const envVars = {
+       "Forces sign-up open: anyone can create an account. When off (default), the **first** account can sign up (it becomes owner of the installation), and after it sign-up is by invitation only until the operator API's sign-up mode is set to open, live, with no restart (ADR 0078). Keep it off on a self-hosted instance reachable from the internet.",
+     section: "Sign-in",
+   },
++  WORKSPACE_CREATION: {
++    schema: z.enum(["anyone", "owner"]).default("anyone"),
++    description:
++      "Who may create workspaces on this server (ADR 0263). `anyone` (default): every account. `owner`: only the installation's owner (its first account), whatever `ALLOW_SIGNUP` or the sign-up mode say; people they invite join their workspaces but make none of their own, unless the operator API's early-access invitations allow their address (which needs email). Once the owner deletes their account, nobody makes new workspaces.",
++    section: "Sign-in",
++  },
+   OWNER_CLAIM_SHA256: {
+     schema: z
+       .string()
+diff --git a/packages/engine/src/organizations.ts b/packages/engine/src/organizations.ts
+index fd9cf2c895a82672247be949f7475d919195fbf3..92e3da3e119fe7b02384c6bcc046047d1f451176 100644
+--- a/packages/engine/src/organizations.ts
++++ b/packages/engine/src/organizations.ts
+@@ -584,13 +584,17 @@ export interface WorkspacePolicy {
+   paidMachines: boolean;
+   /** `ALLOW_SIGNUP`. */
+   allowSignup: boolean;
++  /** `WORKSPACE_CREATION=owner` (ADR 0263): only the installation's owner makes workspaces, whatever sign-up says. */
++  ownerOnly?: boolean;
+ }
+ 
+ /**
+- * Whether making a workspace needs the account allowed by early access (ADR 0078 §4): on agentes.chat Cloud, where
+- * every workspace gets a paid computer, while sign-up is by invitation only, for everyone but the installation's owner.
++ * Whether making a workspace needs the account allowed by early access, for everyone but the installation's owner:
++ * always when the operator keeps new workspaces to the owner (ADR 0263); else on agentes.chat Cloud, where every
++ * workspace gets a paid computer, while sign-up is by invitation only (ADR 0078 §4).
+  */
+ export async function needsWorkspaceAllowance(db: Database, userId: string, policy: WorkspacePolicy) {
++  if (policy.ownerOnly) return userId !== (await pinnedOwner(db));
+   if (!policy.paidMachines || policy.allowSignup) return false;
+   if ((await signupMode(db)).mode === "open") return false;
+   return userId !== (await pinnedOwner(db));
+diff --git a/packages/engine/test/early-access.test.ts b/packages/engine/test/early-access.test.ts
+index a0c97c93d549eedb3ebac662a7e021608df902d8..fa959c20833816f65d5d2d734bb66a6e00d8d762 100644
+--- a/packages/engine/test/early-access.test.ts
++++ b/packages/engine/test/early-access.test.ts
+@@ -823,3 +823,51 @@ describe("the list", () => {
+     await expect(listEarlyAccess(db, { limit: 2, cursor: "nope" })).rejects.toMatchObject({ code: "invalid_cursor" });
+   });
+ });
++
++describe("workspaces kept to the installation's owner (WORKSPACE_CREATION=owner, ADR 0263)", () => {
++  const SELF_HOSTED = { paidMachines: false, allowSignup: false };
++  const OWNER_ONLY = { ...SELF_HOSTED, ownerOnly: true };
++
++  test("by default a self-hosted server lets every account make workspaces", async () => {
++    const owner = await account("owner@acme.com");
++    const acme = await createOrganization(db, owner, { name: "Acme" });
++    const bia = await member("bia@acme.com", acme.organization.id);
++    expect(await needsWorkspaceAllowance(db, bia, SELF_HOSTED)).toBe(false);
++    expect(await canCreateWorkspace(db, bia, SELF_HOSTED)).toBe(true);
++    expect(await canCreateWorkspace(db, bia, { ...SELF_HOSTED, ownerOnly: false })).toBe(true);
++  });
++
++  test("the owner makes workspaces; an invited member is refused, leaving nothing, until early access allows them", async () => {
++    const owner = await account("owner@acme.com");
++    expect(await needsWorkspaceAllowance(db, owner, OWNER_ONLY)).toBe(false);
++    expect(await canCreateWorkspace(db, owner, OWNER_ONLY)).toBe(true);
++    const acme = await createOrganization(db, owner, { name: "Acme" });
++    await createOrganization(db, owner, { name: "Acme Labs" });
++    const bia = await member("bia@acme.com", acme.organization.id);
++    await confirm(bia);
++    expect(await needsWorkspaceAllowance(db, bia, OWNER_ONLY)).toBe(true);
++    expect(await canCreateWorkspace(db, bia, OWNER_ONLY)).toBe(false);
++    await expect(createOrganization(db, bia, { name: "Bia" }, { needsAllowance: true })).rejects.toMatchObject({
++      code: "org.create_invite_only",
++    });
++    expect(await db.select().from(schema.organizations)).toHaveLength(2);
++
++    const { invitationId, outcome } = await invite("bia@acme.com");
++    expect(outcome).toBe("allowed");
++    expect(await canCreateWorkspace(db, bia, OWNER_ONLY)).toBe(true);
++    await createOrganization(db, bia, { name: "Bia" }, { needsAllowance: true });
++    await revokeEarlyAccess(db, invitationId ?? "");
++    expect(await canCreateWorkspace(db, bia, OWNER_ONLY)).toBe(false);
++  });
++
++  test("holds with ALLOW_SIGNUP, in open mode and on agentes.chat Cloud", async () => {
++    const owner = await account("owner@acme.com");
++    const acme = await createOrganization(db, owner, { name: "Acme" });
++    const bia = await member("bia@acme.com", acme.organization.id);
++    await setSignupMode(db, "open");
++    for (const policy of [OWNER_ONLY, { ...OWNER_ONLY, allowSignup: true }, { ...CLOUD, ownerOnly: true }]) {
++      expect(await canCreateWorkspace(db, owner, policy)).toBe(true);
++      expect(await canCreateWorkspace(db, bia, policy)).toBe(false);
++    }
++  });
++});

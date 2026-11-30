@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 18:53:52 +0000
+Subject: [PATCH] fix(engine): the GitHub App takes a pull request out of draft
+ and reads its diff
+
+Source: agentes-chat/agentes-chat#1720 at dc4dfa48e0, as is
+---
+ packages/engine/src/git/github-call.ts   | 10 +++++++---
+ packages/engine/test/github-call.test.ts |  6 +++++-
+ 2 files changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/packages/engine/src/git/github-call.ts b/packages/engine/src/git/github-call.ts
+index 33a96c848f00c4c5578de8c43c106d3e4a08cf08..a1c86723afcc0911001d3f2b16381b39c921e317 100644
+--- a/packages/engine/src/git/github-call.ts
++++ b/packages/engine/src/git/github-call.ts
+@@ -34,7 +34,9 @@ const SCOPE_PERMISSIONS: Record<string, AppPermissions[]> = {
+   "repo.write": [{ contents: "write", workflows: "write" }, { contents: "write" }],
+   "git.write": [{ contents: "write", workflows: "write" }, { contents: "write" }],
+   "repo.admin": [{ administration: "write" }],
+-  "pr.read": [{ pull_requests: "read", checks: "read", statuses: "read" }],
++  // A pull request's diff and files are the repository's contents: without `contents`, GitHub refuses them to an app
++  // token ("Resource not accessible by integration").
++  "pr.read": [{ pull_requests: "read", checks: "read", statuses: "read", contents: "read" }],
+   "pr.write": [{ pull_requests: "write", contents: "read" }],
+   "pr.merge": [{ contents: "write", pull_requests: "write" }],
+   // A pull request's number goes through the issues endpoints too (comments, labels, assignees), and GitHub refuses
+@@ -59,10 +61,12 @@ const SCOPE_PERMISSIONS: Record<string, AppPermissions[]> = {
+ };
+ 
+ /**
+- * Tools that need other permissions than their scope's: updating a pull request's branch writes to it, each kind of
+- * security alert has its own permission, and a ruleset's evaluations (rule suites) are administration's.
++ * Tools that need other permissions than their scope's: updating a pull request's branch writes to it, taking one out
++ * of draft (GraphQL's `markPullRequestReadyForReview`) is refused to an app token that can't write contents, each kind
++ * of security alert has its own permission, and a ruleset's evaluations (rule suites) are administration's.
+  */
+ const TOOL_PERMISSIONS: Record<string, AppPermissions[]> = {
++  update_pull_request: [{ pull_requests: "write", contents: "write" }],
+   update_pull_request_branch: [{ pull_requests: "write", contents: "write" }],
+   repository_ruleset_read: [{ administration: "read" }, { metadata: "read" }],
+   list_code_scanning_alerts: [{ security_events: "read" }],
+diff --git a/packages/engine/test/github-call.test.ts b/packages/engine/test/github-call.test.ts
+index 0104966b6a4910665682b41d1418baee6b34f483..eab7e6be62bef3fd8526b91b5b2e1f3202252482 100644
+--- a/packages/engine/test/github-call.test.ts
++++ b/packages/engine/test/github-call.test.ts
+@@ -101,11 +101,15 @@ describe("GitHub's tools act as the app where it is installed (ADR 0156)", () =>
+       { contents: "write" },
+     ]);
+     expect(appPermissionsFor("pull_request_read", "pr.read")).toEqual([
+-      { pull_requests: "read", checks: "read", statuses: "read" },
++      { pull_requests: "read", checks: "read", statuses: "read", contents: "read" },
+     ]);
+     expect(appPermissionsFor("merge_pull_request", "pr.merge")).toEqual([
+       { contents: "write", pull_requests: "write" },
+     ]);
++    // Out of draft: GitHub refuses it to a token that only reads contents.
++    expect(appPermissionsFor("update_pull_request", "pr.write")).toEqual([
++      { pull_requests: "write", contents: "write" },
++    ]);
+     expect(appPermissionsFor("update_pull_request_branch", "pr.write")).toEqual([
+       { pull_requests: "write", contents: "write" },
+     ]);

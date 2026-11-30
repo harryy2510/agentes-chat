@@ -1,0 +1,1947 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 18:55:47 +0000
+Subject: [PATCH] feat(slack): more triggers (DM, mention, channel message,
+ reaction) and templates
+
+Source: harryy2510/agentes-chat#2 at f3e1fb4019 (its own commits on top of the Slack connector)
+---
+ apps/mobile/src/features/routines/logic.ts    |   4 +
+ apps/web/src/pages/RoutinesPage.tsx           |   4 +
+ packages/client/src/api/types.ts              |   6 +-
+ packages/client/src/lib/routine-templates.ts  |  10 ++
+ .../engine/src/connectors/native/index.ts     |  56 ++++++---
+ .../engine/src/connectors/native/slack.ts     | 106 ++++++++++++++----
+ packages/engine/src/routines.ts               |   8 ++
+ packages/engine/src/schedule-tools.ts         |   5 +
+ packages/engine/test/native-slack.test.ts     |  62 +++++++++-
+ packages/i18n/src/en.ts                       |  30 ++++-
+ packages/i18n/src/locales/de.json             |  26 ++++-
+ packages/i18n/src/locales/de.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/es.json             |  26 ++++-
+ packages/i18n/src/locales/es.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/fr.json             |  26 ++++-
+ packages/i18n/src/locales/fr.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/id.json             |  26 ++++-
+ packages/i18n/src/locales/id.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/it.json             |  26 ++++-
+ packages/i18n/src/locales/it.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/ja.json             |  26 ++++-
+ packages/i18n/src/locales/ja.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/ko.json             |  26 ++++-
+ packages/i18n/src/locales/ko.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/nl.json             |  26 ++++-
+ packages/i18n/src/locales/nl.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/pl.json             |  26 ++++-
+ packages/i18n/src/locales/pl.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/ru.json             |  26 ++++-
+ packages/i18n/src/locales/ru.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/tr.json             |  26 ++++-
+ packages/i18n/src/locales/tr.source.json      |  50 ++++++++-
+ packages/i18n/src/locales/zh-Hans.json        |  26 ++++-
+ packages/i18n/src/locales/zh-Hans.source.json |  50 ++++++++-
+ packages/i18n/src/pt-BR.ts                    |  30 ++++-
+ 35 files changed, 1166 insertions(+), 67 deletions(-)
+
+diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
+index 6f6543099273dfb8e387e6ffd63c383e7e5c4bbd..e35e52a09818a31f1fef3e09cb697e336e448ecb 100644
+--- a/apps/mobile/src/features/routines/logic.ts
++++ b/apps/mobile/src/features/routines/logic.ts
+@@ -30,6 +30,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+   "deploy.succeeded",
+   "telegram.message",
+   "slack.message",
++  "slack.dm",
++  "slack.mention",
++  "slack.channel_message",
++  "slack.reaction",
+ ];
+ 
+ /** Started by something happening (an event, an email, a webhook call), not by the clock. */
+diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
+index a422b09e4355133890fef3467713f9181ba9deca..ebd29da4e29983182d524a0b67ec5223a74594b4 100644
+--- a/apps/web/src/pages/RoutinesPage.tsx
++++ b/apps/web/src/pages/RoutinesPage.tsx
+@@ -186,6 +186,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+   "deploy.succeeded",
+   "telegram.message",
+   "slack.message",
++  "slack.dm",
++  "slack.mention",
++  "slack.channel_message",
++  "slack.reaction",
+ ];
+ 
+ /** Started by something happening (an event, an email, a webhook call), not by the clock. */
+diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
+index 85dea415170e6ab6aae4ad08fd1f49baf6772173..82f4785670f19469bed9435bc889c8540582e8c9 100644
+--- a/packages/client/src/api/types.ts
++++ b/packages/client/src/api/types.ts
+@@ -4840,7 +4840,11 @@ export type RoutineEvent =
+   | "issue.created"
+   | "deploy.succeeded"
+   | "telegram.message"
+-  | "slack.message";
++  | "slack.message"
++  | "slack.dm"
++  | "slack.mention"
++  | "slack.channel_message"
++  | "slack.reaction";
+ 
+ /**
+  * The rule as the API sends it: monthly/yearly positions are in `byWeekday`
+diff --git a/packages/client/src/lib/routine-templates.ts b/packages/client/src/lib/routine-templates.ts
+index 04776722c9db8d2974673d23095595ddffd707b3..7ed45b19ecbb268157bec742a158010af642e9cb 100644
+--- a/packages/client/src/lib/routine-templates.ts
++++ b/packages/client/src/lib/routine-templates.ts
+@@ -76,10 +76,19 @@ export const ROUTINE_TEMPLATES = [
+   { key: "late", area: "team", kind: "schedule", rule: weekdays("10:00") },
+   { key: "unanswered", area: "team", kind: "schedule", rule: weekdays("16:00") },
+   { key: "week", area: "team", kind: "schedule", rule: weekly("FR", "17:00"), report: "always" },
++  { key: "slackMention", area: "team", kind: "event", event: "slack.mention", report: "always", apps: ["slack-app"] },
+   { key: "leads", area: "sales", kind: "schedule", rule: weekdays("09:00"), apps: CRM },
+   { key: "stalled", area: "sales", kind: "schedule", rule: weekly("MO", "09:00"), apps: CRM },
+   { key: "prospects", area: "sales", kind: "schedule", rule: weekly("MO", "08:00"), report: "always" },
+   { key: "newEmail", area: "support", kind: "email", report: "always" },
++  { key: "slackDm", area: "support", kind: "event", event: "slack.dm", report: "always", apps: ["slack-app"] },
++  {
++    key: "slackQuestions",
++    area: "support",
++    kind: "event",
++    event: "slack.channel_message",
++    apps: ["slack-app"],
++  },
+   { key: "inbox", area: "support", kind: "schedule", rule: weekdays("09:00", "14:00"), mailbox: true },
+   { key: "tickets", area: "support", kind: "schedule", rule: weekdays("09:00", "14:00"), apps: HELP_DESK },
+   { key: "themes", area: "support", kind: "schedule", rule: weekly("FR", "16:00"), report: "always", apps: HELP_DESK },
+@@ -106,6 +115,7 @@ export const ROUTINE_TEMPLATES = [
+   },
+   { key: "sheet", area: "ops", kind: "schedule", rule: weekdays("11:00"), apps: SHEETS, blank: true },
+   { key: "page", area: "ops", kind: "schedule", rule: everyDay("09:00"), blank: true },
++  { key: "slackReaction", area: "ops", kind: "event", event: "slack.reaction", apps: ["slack-app"] },
+   { key: "newTask", area: "ops", kind: "event", event: "issue.created", report: "always" },
+   { key: "pulse", area: "people", kind: "schedule", rule: weekly("TH", "16:00"), report: "always" },
+   { key: "away", area: "people", kind: "schedule", rule: weekly("MO", "08:30"), apps: ["google-calendar"] },
+diff --git a/packages/engine/src/connectors/native/index.ts b/packages/engine/src/connectors/native/index.ts
+index 764cc76dae61db1d6b9ed6c6b1f70e7eabf23cbe..925d506ab7206ea04da4c19a812b7550eae858e8 100644
+--- a/packages/engine/src/connectors/native/index.ts
++++ b/packages/engine/src/connectors/native/index.ts
+@@ -4,7 +4,7 @@ import { type ArtifactDeps, fileBytesOf } from "../../artifacts";
+ import { UUID } from "../../authority";
+ import { NotFoundError } from "../../errors";
+ import { connectorBudgetLeft } from "../../limits";
+-import { fireRoutineEvent } from "../../routines";
++import { fireRoutineEvent, type RoutineEvent } from "../../routines";
+ import { replyThreadOf } from "../../runs";
+ import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "../../tools/types";
+ import { CONNECTOR_CATALOG, connectorScope, fillTitle } from "../catalog";
+@@ -21,7 +21,7 @@ import {
+ import { exposedToolName } from "../mcp";
+ import { auditLabel, personalTool, usableConnections } from "../personal";
+ import { NATIVE_SERVICES } from "./services";
+-import { ingestSlackEvent, type SlackEnvelope, setSlackThinking, slackSignatureOk } from "./slack";
++import { ingestSlackEvent, type SlackEnvelope, setSlackThinking, slackMessageText, slackSignatureOk } from "./slack";
+ import { ingestTelegramUpdates, pollTelegram, type TgUpdate } from "./telegram";
+ import { type NativeCall, NativeError } from "./types";
+ 
+@@ -315,22 +315,42 @@ export async function handleSlackWebhook(
+   // The "is thinking…" of a direct message: not waited for (Slack wants its answer within 3 seconds).
+   const secret = await openConnectionSecret(deps.keyWrappers, connection).catch(() => null);
+   if (secret) void setSlackThinking(deps.http ?? fetch, secret, heard);
+-  const fired = await fireRoutineEvent(
+-    { db: deps.db },
+-    connection.orgId,
+-    "slack.message",
+-    {
+-      summary: `${heard.sender ?? "Someone"} wrote to ${connection.accountLabel ?? "the app"} on Slack: ${heard.text.slice(0, 200)}`,
+-      channel: heard.channelId,
+-      from: heard.sender,
+-      text: heard.text,
+-      ts: heard.ts,
+-      thread_ts: heard.threadTs,
+-      // Where to answer: in the thread of the message (a direct message's own thread for a first message).
+-      reply_thread_ts: heard.threadTs ?? heard.ts,
+-    },
+-    { dedupeKey: `slack:${connection.id}:${heard.channelId}:${heard.ts}` },
+-  );
++  // A reaction carries only its name: the message it was put on is what a routine reads.
++  if (heard.kind === "reaction" && secret) {
++    heard.text = (await slackMessageText(deps.http ?? fetch, secret, heard.channelId, heard.ts)) || heard.text;
++  }
++  const events: RoutineEvent[] =
++    heard.kind === "dm"
++      ? ["slack.dm", "slack.message"]
++      : heard.kind === "mention"
++        ? ["slack.mention", "slack.message"]
++        : heard.kind === "reaction"
++          ? ["slack.reaction"]
++          : ["slack.channel_message"];
++  const wrote =
++    heard.kind === "reaction" ? `reacted :${heard.reaction}: in` : heard.kind === "dm" ? "wrote to" : "wrote in";
++  let fired = 0;
++  for (const event of events) {
++    fired += await fireRoutineEvent(
++      { db: deps.db },
++      connection.orgId,
++      event,
++      {
++        summary: `${heard.sender ?? "Someone"} ${wrote} ${connection.accountLabel ?? "the app"} on Slack: ${heard.text.slice(0, 200)}`,
++        channel: heard.channelId,
++        from: heard.sender,
++        text: heard.text,
++        ts: heard.ts,
++        thread_ts: heard.threadTs,
++        ...(heard.reaction ? { reaction: heard.reaction } : {}),
++        // Where to answer: in the thread of the message (a direct message's own thread for a first message).
++        reply_thread_ts: heard.threadTs ?? heard.ts,
++      },
++      {
++        dedupeKey: `slack:${connection.id}:${heard.kind}:${heard.channelId}:${heard.ts}:${heard.sender ?? ""}:${heard.reaction ?? ""}`,
++      },
++    );
++  }
+   return { fired };
+ }
+ 
+diff --git a/packages/engine/src/connectors/native/slack.ts b/packages/engine/src/connectors/native/slack.ts
+index 9c258d1ba38a3c066ddb7db5bfa2e89b8223e36e..79261d20a12ba77489401bf87462d994e4274e2b 100644
+--- a/packages/engine/src/connectors/native/slack.ts
++++ b/packages/engine/src/connectors/native/slack.ts
+@@ -106,8 +106,12 @@ export interface SlackEnvelope {
+   challenge?: string;
+   team_id?: string;
+   event_id?: string;
++  /** Who the event was for: the first one is the app's bot user (`is_bot`). */
++  authorizations?: { user_id?: string; is_bot?: boolean }[];
+   event?: {
+     type?: string;
++    reaction?: string;
++    item?: { type?: string; channel?: string; ts?: string };
+     subtype?: string;
+     bot_id?: string;
+     channel?: string;
+@@ -119,7 +123,13 @@ export interface SlackEnvelope {
+   };
+ }
+ 
++/** What the app heard: a direct message, a mention, any other message of a channel it is in, or a reaction. */
++export type SlackKind = "dm" | "mention" | "channel_message" | "reaction";
++
+ export interface SlackHeard {
++  kind: SlackKind;
++  /** The reaction's name (`white_check_mark`), for a reaction: `ts` is then the reacted message's. */
++  reaction?: string;
+   channelId: string;
+   channelType: string;
+   ts: string;
+@@ -129,8 +139,9 @@ export interface SlackHeard {
+ }
+ 
+ /**
+- * Keeps what the bot heard: a direct message to it, or a mention in a channel (each once, by channel and `ts`). The
+- * bot's own messages and edits are not kept. Returns the new one, for the routines listening to the app.
++ * What the bot heard. A direct message to it and a mention in a channel are kept (each once, by channel and `ts`), so
++ * a channel reads as a conversation. Other messages of a channel it is in, and reactions, are only passed on to the
++ * routines listening: nothing is kept. The bot's own messages and edits are ignored. Returns the new one.
+  */
+ export async function ingestSlackEvent(
+   db: Database,
+@@ -138,30 +149,56 @@ export async function ingestSlackEvent(
+   envelope: SlackEnvelope,
+ ): Promise<SlackHeard | null> {
+   const e = envelope.event;
+-  if (envelope.type !== "event_callback" || !e || e.subtype || e.bot_id || !e.channel || !e.ts) return null;
++  if (envelope.type !== "event_callback" || !e) return null;
++  const botId = envelope.authorizations?.find((a) => a.is_bot !== false)?.user_id;
++  if (e.type === "reaction_added") {
++    // Never the bot's own (its `react` tool), and only on a message.
++    if (!botId || !e.user || e.user === botId || e.item?.type !== "message" || !e.item.channel || !e.item.ts)
++      return null;
++    if (!e.reaction) return null;
++    return {
++      kind: "reaction",
++      reaction: e.reaction,
++      channelId: e.item.channel,
++      channelType: "channel",
++      ts: e.item.ts,
++      threadTs: null,
++      sender: e.user,
++      text: `:${e.reaction}:`,
++    };
++  }
++  if (e.subtype || e.bot_id || !e.channel || !e.ts) return null;
+   const direct = e.type === "message" && e.channel_type === "im";
+-  if (!direct && e.type !== "app_mention") return null;
+-  const row = {
+-    orgId: connection.orgId,
+-    connectionId: connection.id,
++  const inChannel = e.type === "message" && (e.channel_type === "channel" || e.channel_type === "group");
++  if (!direct && !inChannel && e.type !== "app_mention") return null;
++  // A mention reaches us twice (as a message and as `app_mention`): the message is left to `app_mention`.
++  if (inChannel && (!botId || (e.text ?? "").includes(`<@${botId}>`))) return null;
++  const heard: SlackHeard = {
++    kind: direct ? "dm" : inChannel ? "channel_message" : "mention",
+     channelId: e.channel,
+     channelType: direct ? "im" : "channel",
+     ts: e.ts,
+     threadTs: e.thread_ts ?? null,
+-    senderId: e.user ?? null,
++    sender: e.user ?? null,
+     text: (e.text ?? "").slice(0, MESSAGE_MAX),
+-    kind: "message",
+-  };
+-  const added = await db.insert(slackMessages).values(row).onConflictDoNothing().returning({ id: slackMessages.id });
+-  if (added.length === 0) return null;
+-  return {
+-    channelId: row.channelId,
+-    channelType: row.channelType,
+-    ts: row.ts,
+-    threadTs: row.threadTs,
+-    sender: row.senderId,
+-    text: row.text,
+   };
++  if (inChannel) return heard;
++  const added = await db
++    .insert(slackMessages)
++    .values({
++      orgId: connection.orgId,
++      connectionId: connection.id,
++      channelId: heard.channelId,
++      channelType: heard.channelType,
++      ts: heard.ts,
++      threadTs: heard.threadTs,
++      senderId: heard.sender,
++      text: heard.text,
++      kind: "message",
++    })
++    .onConflictDoNothing()
++    .returning({ id: slackMessages.id });
++  return added.length === 0 ? null : heard;
+ }
+ 
+ /** Drops what the app heard more than `SLACK_KEEP_DAYS` ago. */
+@@ -174,7 +211,7 @@ export async function purgeSlackMessages(db: Database) {
+ /** Where Slack sends the Events API requests on this server (one address for every Slack app connected). */
+ export const SLACK_WEBHOOK_PATH = "/api/webhooks/slack";
+ 
+-/** The bot scopes the app needs (`reactions:write` only for the agents that react; `assistant:write` for the "is thinking…" status). */
++/** The bot scopes the app needs (`reactions:write` only for the agents that react; the `*:history` and `reactions:read` ones for the routines on channel messages and reactions; `assistant:write` for the "is thinking…" status). */
+ export const SLACK_BOT_SCOPES = [
+   "app_mentions:read",
+   "im:history",
+@@ -184,6 +221,9 @@ export const SLACK_BOT_SCOPES = [
+   "groups:read",
+   "reactions:write",
+   "assistant:write",
++  "channels:history",
++  "groups:history",
++  "reactions:read",
+ ] as const;
+ 
+ /**
+@@ -212,7 +252,14 @@ export function slackAppManifest(publicUrl: string, name = "Agentes") {
+     settings: {
+       event_subscriptions: {
+         request_url: `${publicUrl.replace(/\/$/, "")}${SLACK_WEBHOOK_PATH}`,
+-        bot_events: ["app_mention", "message.im", "app_home_opened"],
++        bot_events: [
++          "app_mention",
++          "message.im",
++          "message.channels",
++          "message.groups",
++          "reaction_added",
++          "app_home_opened",
++        ],
+       },
+       org_deploy_enabled: false,
+       socket_mode_enabled: false,
+@@ -443,6 +490,23 @@ export async function setSlackThinking(http: typeof fetch, secret: ConnectionSec
+   }).catch(() => {});
+ }
+ 
++/** The text of one message (what a reaction was put on), or "" when Slack won't say. Best effort. */
++export async function slackMessageText(http: typeof fetch, secret: ConnectionSecret, channel: string, ts: string) {
++  const answer = await slackCall<SlackAnswer & { messages?: { text?: string }[] }>(
++    http,
++    secret,
++    "conversations.history",
++    {
++      channel,
++      latest: ts,
++      oldest: ts,
++      inclusive: true,
++      limit: 1,
++    },
++  ).catch(() => null);
++  return (answer?.messages?.[0]?.text ?? "").slice(0, MESSAGE_MAX);
++}
++
+ /** A message the bot sent, kept beside what it heard. */
+ async function keepSent(
+   call: NativeCall,
+diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
+index 79db76ee36bb463574a543e2f41c04ee3c4eb2a1..de46abc0f1c99c33eb246b7962d09af294905608 100644
+--- a/packages/engine/src/routines.ts
++++ b/packages/engine/src/routines.ts
+@@ -175,6 +175,14 @@ export const ROUTINE_EVENTS = [
+   "telegram.message",
+   /** A direct message to the workspace's Slack app, or a mention of it in a channel (ADR 0170). */
+   "slack.message",
++  /** Only a direct message to the Slack app. */
++  "slack.dm",
++  /** Only a mention of the Slack app in a channel. */
++  "slack.mention",
++  /** Any other message in a channel the Slack app is in (nothing is kept of it). */
++  "slack.channel_message",
++  /** Someone reacts to a message in a channel the Slack app is in. */
++  "slack.reaction",
+ ] as const;
+ export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
+ /**
+diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
+index 2a06855c93b2ff689f3d84e54d17607ab6578496..d05e63700d0e0fa9915aeb92da6e178e2488e755 100644
+--- a/packages/engine/src/schedule-tools.ts
++++ b/packages/engine/src/schedule-tools.ts
+@@ -188,6 +188,11 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+   "telegram.message":
+     "someone writes to the workspace's Telegram bot (a private chat, or a mention or reply in a group)",
+   "slack.message": "someone writes to the workspace's Slack app (a direct message, or a mention in a channel)",
++  "slack.dm": "someone sends a direct message to the workspace's Slack app",
++  "slack.mention": "someone mentions the workspace's Slack app in a channel",
++  "slack.channel_message":
++    "someone writes in a Slack channel the workspace's Slack app is in (not a mention of it, which is slack.mention)",
++  "slack.reaction": "someone reacts with an emoji to a message in a Slack channel the workspace's Slack app is in",
+ };
+ 
+ /** The zone a routine's times are read in (schedules and one-offs have their own). */
+diff --git a/packages/engine/test/native-slack.test.ts b/packages/engine/test/native-slack.test.ts
+index 9d8f027f0918f152cb075b1a570bc71ca56803bc..a5fbb45d284ec94f8da83b663e5f75fb64590496 100644
+--- a/packages/engine/test/native-slack.test.ts
++++ b/packages/engine/test/native-slack.test.ts
+@@ -36,6 +36,7 @@ function fakeSlack() {
+       return Response.json({ ok: true, channel: body.channel, ts: "1700000001.000100" });
+     if (method === "chat.startStream")
+       return Response.json({ ok: true, channel: body.channel, ts: "1700000009.000100" });
++    if (method === "conversations.history") return Response.json({ ok: true, messages: [{ text: "Ship it" }] });
+     if (method === "users.conversations") {
+       return Response.json({ ok: true, channels: [{ id: "C1", name: "support", is_private: false }] });
+     }
+@@ -148,6 +149,56 @@ test("Slack's events are kept, a message to the app fires its routines once, a w
+   expect(await hook(signed(mention))).toEqual({ fired: 1 });
+ });
+ 
++test("a routine picks what it hears: a direct message, a mention, a channel message or a reaction", async () => {
++  const slack = fakeSlack();
++  await world(slack.http);
++  await createApiKeyConnection(deps(slack.http), f.owner.id, f.org.id, {
++    connector: "slack-app",
++    apiKey: TOKEN,
++    signingSecret: SIGNING,
++  });
++  for (const e of ["slack.dm", "slack.mention", "slack.channel_message", "slack.reaction"] as const) {
++    await createRoutine(routineDeps(f), f.owner.id, f.org.id, {
++      agentId: f.agent.id,
++      prompt: `On ${e}`,
++      target: { type: "channel", channelId: f.general.id },
++      trigger: { type: "event", event: e },
++    });
++  }
++  const hook = (payload: unknown) => {
++    const s = signed(payload);
++    return handleSlackWebhook(deps(slack.http), s.headers, s.raw);
++  };
++  const withBot = (e: Record<string, unknown>) => ({
++    type: "event_callback",
++    team_id: "T1",
++    event_id: `Ev${Math.random()}`,
++    authorizations: [{ user_id: "UBOT", is_bot: true }],
++    event: e,
++  });
++  const message = { type: "message", channel_type: "channel", channel: "C1", user: "U1", text: "Anyone know?" };
++
++  // Only the routine on direct messages fires for a DM; a mention only its own.
++  expect(await hook(withBot({ ...message, channel_type: "im", channel: "D1", ts: "1.1" }))).toEqual({ fired: 1 });
++  const mention = { type: "app_mention", channel: "C1", user: "U1", text: "<@UBOT> hi", ts: "2.1" };
++  expect(await hook(withBot(mention))).toEqual({ fired: 1 });
++  // Slack also sends a mention as a plain message: it is left to the mention.
++  expect(await hook(withBot({ ...message, text: "<@UBOT> hi", ts: "2.1" }))).toEqual({ fired: 0 });
++  // Any other message of a channel fires the channel routine, once.
++  expect(await hook(withBot({ ...message, ts: "3.1" }))).toEqual({ fired: 1 });
++  expect(await hook(withBot({ ...message, ts: "3.1" }))).toEqual({ fired: 0 });
++  // A reaction fires its routine; the bot's own reaction does not.
++  const react = {
++    type: "reaction_added",
++    user: "U1",
++    reaction: "white_check_mark",
++    item: { type: "message", channel: "C1", ts: "3.1" },
++  };
++  expect(await hook(withBot(react))).toEqual({ fired: 1 });
++  expect(await hook(withBot({ ...react, user: "UBOT" }))).toEqual({ fired: 0 });
++  expect(slack.calls.some((c) => c.method === "conversations.history")).toBe(true);
++});
++
+ test("agents list the bot's channels, read what it heard and answer in a thread", async () => {
+   const slack = fakeSlack();
+   const ctx = await world(slack.http);
+@@ -230,11 +281,20 @@ test("the manifest points Slack at this server's events address with the scopes
+   const m = slackAppManifest("https://chat.example.com/", "Acme agents");
+   expect(m.settings.event_subscriptions).toEqual({
+     request_url: "https://chat.example.com/api/webhooks/slack",
+-    bot_events: ["app_mention", "message.im", "app_home_opened"],
++    bot_events: [
++      "app_mention",
++      "message.im",
++      "message.channels",
++      "message.groups",
++      "reaction_added",
++      "app_home_opened",
++    ],
+   });
+   expect(m.display_information.name).toBe("Acme agents");
+   expect(m.oauth_config.scopes.bot).toContain("chat:write");
+   expect(m.oauth_config.scopes.bot).toContain("reactions:write");
+   expect(m.oauth_config.scopes.bot).toContain("assistant:write");
++  expect(m.oauth_config.scopes.bot).toContain("channels:history");
++  expect(m.oauth_config.scopes.bot).toContain("reactions:read");
+   expect(m.features.agent_view.suggested_prompts.length).toBeLessThanOrEqual(4);
+ });
+diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
+index 177317f6df32bea3325b0efb8b9e82b5c5089cb8..3bb9a931ae65e5bd021538199d171ad7316dbebe 100644
+--- a/packages/i18n/src/en.ts
++++ b/packages/i18n/src/en.ts
+@@ -10105,6 +10105,30 @@ export const en = {
+         prompt:
+           "Open this page: (paste the address here). If something important changed since last time, say what changed.",
+       },
++      slackDm: {
++        name: "Answer Slack direct messages",
++        text: "When someone writes to the Slack app, the agent answers in the same conversation.",
++        prompt:
++          "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful.",
++      },
++      slackQuestions: {
++        name: "Answer questions in a Slack channel",
++        text: "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with.",
++        prompt:
++          "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post.",
++      },
++      slackMention: {
++        name: "Answer when mentioned in Slack",
++        text: "When someone mentions the Slack app in a channel, the agent answers in that thread.",
++        prompt:
++          "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful.",
++      },
++      slackReaction: {
++        name: "Act on a Slack reaction",
++        text: "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do.",
++        prompt:
++          "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing.",
++      },
+       newTask: {
+         name: "Sort new tasks",
+         text: "When a task is created, the agent reviews it.",
+@@ -10157,7 +10181,11 @@ export const en = {
+       "issue.created": "Task created in agentes",
+       "deploy.succeeded": "Deploy finished",
+       "telegram.message": "Message to the Telegram bot",
+-      "slack.message": "Message to Slack",
++      "slack.message": "Message to Slack (direct or mention)",
++      "slack.dm": "Direct message to Slack",
++      "slack.mention": "Mentioned in Slack",
++      "slack.channel_message": "Message in a Slack channel",
++      "slack.reaction": "Reaction in Slack",
+     },
+     when: { event: "When: {{event}}" },
+     form: {
+diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
+index e68efa0516d47811cb6fad35bef46bf3903b5d9a..7aef3bd9d05580ee8380da096ab7da4077c2cfe0 100644
+--- a/packages/i18n/src/locales/de.json
++++ b/packages/i18n/src/locales/de.json
+@@ -9492,6 +9492,26 @@
+         "name": "Wochenrückblick",
+         "text": "Freitag um 17 Uhr: Entscheidungen und offene Punkte.",
+         "prompt": "Fasse die Woche zusammen: Entscheidungen, abgeschlossene Aufgaben und was noch offen ist."
++      },
++      "slackDm": {
++        "name": "Slack-Direktnachrichten beantworten",
++        "text": "Wenn jemand der Slack-App schreibt, antwortet der Agent im selben Gespräch.",
++        "prompt": "Jemand hat der Slack-App eine Direktnachricht geschickt. Antworte mit dem Slack-Tool send_message in dem Kanal und Thread, aus dem das Ereignis kam (nutze reply_thread_ts des Ereignisses). Halte dich kurz und hilfreich."
++      },
++      "slackQuestions": {
++        "name": "Fragen in einem Slack-Kanal beantworten",
++        "text": "Wenn jemand in einem Kanal schreibt, in dem die Slack-App ist, antwortet der Agent, falls es eine Frage ist, bei der er helfen kann.",
++        "prompt": "Lies die neue Nachricht im Slack-Kanal. Ist es eine Frage, die du beantworten kannst, antworte in ihrem Thread mit dem Slack-Tool send_message (nutze channel und ts des Ereignisses als thread_ts). Ist es keine Frage oder kannst du nicht helfen, tu nichts und poste nichts."
++      },
++      "slackMention": {
++        "name": "Antworten, wenn man in Slack erwähnt wird",
++        "text": "Wenn jemand die Slack-App in einem Kanal erwähnt, antwortet der Agent in diesem Thread.",
++        "prompt": "Jemand hat die Slack-App in einem Kanal erwähnt. Antworte mit dem Slack-Tool send_message in dem Thread, aus dem das Ereignis kam (nutze channel und reply_thread_ts des Ereignisses). Halte dich kurz und hilfreich."
++      },
++      "slackReaction": {
++        "name": "Auf eine Slack-Reaktion reagieren",
++        "text": "Wenn jemand auf eine Nachricht in einem Kanal reagiert, in dem die Slack-App ist, entscheidet der Agent, was zu tun ist.",
++        "prompt": "Jemand hat auf eine Slack-Nachricht reagiert (das Ereignis enthält den Namen der Reaktion, den Text der Nachricht sowie channel und ts). Ist die Reaktion white_check_mark, erstelle hier eine Aufgabe aus dieser Nachricht. Bei jeder anderen Reaktion tu nichts."
+       }
+     },
+     "close": "Schließen",
+@@ -9512,7 +9532,11 @@
+         "message": "Nachricht an den Telegram-Bot"
+       },
+       "slack": {
+-        "message": "Nachricht an die Slack-App"
++        "message": "Nachricht an Slack (direkt oder Erwähnung)",
++        "dm": "Direktnachricht an Slack",
++        "mention": "In Slack erwähnt",
++        "channel_message": "Nachricht in einem Slack-Kanal",
++        "reaction": "Reaktion in Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/de.source.json
++++ b/packages/i18n/src/locales/de.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
+index cb47a9c132fb557b917140653e779050e4a5f6b5..a97a89d5d1b8be4f839239aec3b4fa797fb24801 100644
+--- a/packages/i18n/src/locales/es.json
++++ b/packages/i18n/src/locales/es.json
+@@ -9768,6 +9768,26 @@
+         "name": "Cierre de la semana",
+         "text": "Viernes a las 17: decisiones y pendientes.",
+         "prompt": "Resume la semana: decisiones, tareas cerradas y lo que sigue abierto."
++      },
++      "slackDm": {
++        "name": "Responder mensajes directos de Slack",
++        "text": "Cuando alguien escribe a la app de Slack, el agente responde en la misma conversación.",
++        "prompt": "Alguien envió un mensaje directo a la app de Slack. Respóndele con la herramienta send_message de Slack, en el canal y el hilo de donde vino el evento (usa el reply_thread_ts del evento). Sé breve y útil."
++      },
++      "slackQuestions": {
++        "name": "Responder preguntas en un canal de Slack",
++        "text": "Cuando alguien escribe en un canal donde está la app de Slack, el agente responde si es una pregunta en la que puede ayudar.",
++        "prompt": "Lee el nuevo mensaje del canal de Slack. Si es una pregunta que puedes responder, responde en su hilo con la herramienta send_message de Slack (usa el channel y el ts del evento como thread_ts). Si no es una pregunta, o no puedes ayudar, no hagas nada y no publiques."
++      },
++      "slackMention": {
++        "name": "Responder cuando te mencionan en Slack",
++        "text": "Cuando alguien menciona la app de Slack en un canal, el agente responde en ese hilo.",
++        "prompt": "Alguien mencionó la app de Slack en un canal. Respóndele con la herramienta send_message de Slack, en el hilo de donde vino el evento (usa el channel y el reply_thread_ts del evento). Sé breve y útil."
++      },
++      "slackReaction": {
++        "name": "Actuar ante una reacción de Slack",
++        "text": "Cuando alguien reacciona a un mensaje en un canal donde está la app de Slack, el agente decide qué hacer.",
++        "prompt": "Alguien reaccionó a un mensaje de Slack (el evento trae el nombre de la reacción, el texto del mensaje y su channel y ts). Si la reacción es white_check_mark, crea aquí una tarea a partir de ese mensaje. Con cualquier otra reacción, no hagas nada."
+       }
+     },
+     "close": "Cerrar",
+@@ -9788,7 +9808,11 @@
+         "message": "Mensaje al bot de Telegram"
+       },
+       "slack": {
+-        "message": "Mensaje a la app de Slack"
++        "message": "Mensaje a Slack (directo o mención)",
++        "dm": "Mensaje directo en Slack",
++        "mention": "Mencionado en Slack",
++        "channel_message": "Mensaje en un canal de Slack",
++        "reaction": "Reacción en Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/es.source.json
++++ b/packages/i18n/src/locales/es.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
+index d06a5286b6421d5d9fa2cf67c69ebeb1d9bc077f..05ba276bb01afc5eb4b67f747982be5a31aedf2b 100644
+--- a/packages/i18n/src/locales/fr.json
++++ b/packages/i18n/src/locales/fr.json
+@@ -9821,6 +9821,26 @@
+         "name": "Bilan de la semaine",
+         "text": "Le vendredi à 17 h : décisions et points ouverts.",
+         "prompt": "Résume la semaine : décisions, tâches terminées et ce qui reste ouvert."
++      },
++      "slackDm": {
++        "name": "Répondre aux messages privés Slack",
++        "text": "Quand quelqu'un écrit à l'app Slack, l'agent répond dans la même conversation.",
++        "prompt": "Quelqu'un a envoyé un message privé à l'app Slack. Réponds-lui avec l'outil send_message de Slack, dans le canal et le fil d'où vient l'événement (utilise le reply_thread_ts de l'événement). Sois bref et utile."
++      },
++      "slackQuestions": {
++        "name": "Répondre aux questions dans un canal Slack",
++        "text": "Quand quelqu'un écrit dans un canal où se trouve l'app Slack, l'agent répond si c'est une question à laquelle il peut aider.",
++        "prompt": "Lis le nouveau message du canal Slack. Si c'est une question à laquelle tu peux répondre, réponds dans son fil avec l'outil send_message de Slack (utilise le channel et le ts de l'événement comme thread_ts). Si ce n'est pas une question, ou si tu ne peux pas aider, ne fais rien et ne publie rien."
++      },
++      "slackMention": {
++        "name": "Répondre quand on est mentionné dans Slack",
++        "text": "Quand quelqu'un mentionne l'app Slack dans un canal, l'agent répond dans ce fil.",
++        "prompt": "Quelqu'un a mentionné l'app Slack dans un canal. Réponds-lui avec l'outil send_message de Slack, dans le fil d'où vient l'événement (utilise le channel et le reply_thread_ts de l'événement). Sois bref et utile."
++      },
++      "slackReaction": {
++        "name": "Agir sur une réaction Slack",
++        "text": "Quand quelqu'un réagit à un message dans un canal où se trouve l'app Slack, l'agent décide quoi faire.",
++        "prompt": "Quelqu'un a réagi à un message Slack (l'événement contient le nom de la réaction, le texte du message, son channel et son ts). Si la réaction est white_check_mark, crée ici une tâche à partir de ce message. Pour toute autre réaction, ne fais rien."
+       }
+     },
+     "close": "Fermer",
+@@ -9841,7 +9861,11 @@
+         "message": "Message au bot Telegram"
+       },
+       "slack": {
+-        "message": "Message à l'app Slack"
++        "message": "Message à Slack (privé ou mention)",
++        "dm": "Message privé sur Slack",
++        "mention": "Mentionné dans Slack",
++        "channel_message": "Message dans un canal Slack",
++        "reaction": "Réaction dans Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/fr.source.json
++++ b/packages/i18n/src/locales/fr.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
+index 8a80cb73280d3f52b86b58363c88cdfd2f739459..92be9b14bf5f43caf99b94ab5e660324caa5c4e4 100644
+--- a/packages/i18n/src/locales/id.json
++++ b/packages/i18n/src/locales/id.json
+@@ -9176,6 +9176,26 @@
+         "name": "Rangkuman minggu ini",
+         "text": "Jumat pukul 5 sore: keputusan dan hal yang masih terbuka.",
+         "prompt": "Ringkas minggu ini: keputusan, tugas yang selesai, dan apa yang masih terbuka."
++      },
++      "slackDm": {
++        "name": "Balas pesan langsung Slack",
++        "text": "Saat seseorang menulis ke aplikasi Slack, agen membalas di percakapan yang sama.",
++        "prompt": "Seseorang mengirim pesan langsung ke aplikasi Slack. Balas dengan alat send_message Slack, di kanal dan thread asal event (gunakan reply_thread_ts dari event). Singkat dan membantu."
++      },
++      "slackQuestions": {
++        "name": "Jawab pertanyaan di kanal Slack",
++        "text": "Saat seseorang menulis di kanal tempat aplikasi Slack berada, agen menjawab jika itu pertanyaan yang bisa dibantu.",
++        "prompt": "Baca pesan baru di kanal Slack. Jika itu pertanyaan yang bisa kamu jawab, balas di thread-nya dengan alat send_message Slack (gunakan channel dan ts dari event sebagai thread_ts). Jika bukan pertanyaan, atau kamu tidak bisa membantu, jangan lakukan apa pun dan jangan posting."
++      },
++      "slackMention": {
++        "name": "Balas saat disebut di Slack",
++        "text": "Saat seseorang menyebut aplikasi Slack di sebuah kanal, agen membalas di thread itu.",
++        "prompt": "Seseorang menyebut aplikasi Slack di sebuah kanal. Balas dengan alat send_message Slack, di thread asal event (gunakan channel dan reply_thread_ts dari event). Singkat dan membantu."
++      },
++      "slackReaction": {
++        "name": "Bertindak atas reaksi Slack",
++        "text": "Saat seseorang memberi reaksi pada pesan di kanal tempat aplikasi Slack berada, agen memutuskan apa yang dilakukan.",
++        "prompt": "Seseorang memberi reaksi pada pesan Slack (event berisi nama reaksi, teks pesan, serta channel dan ts-nya). Jika reaksinya white_check_mark, buat tugas di sini dari pesan itu. Untuk reaksi lain, jangan lakukan apa pun."
+       }
+     },
+     "close": "Tutup",
+@@ -9196,7 +9216,11 @@
+         "message": "Pesan ke bot Telegram"
+       },
+       "slack": {
+-        "message": "Pesan ke aplikasi Slack"
++        "message": "Pesan ke Slack (langsung atau sebutan)",
++        "dm": "Pesan langsung ke Slack",
++        "mention": "Disebut di Slack",
++        "channel_message": "Pesan di kanal Slack",
++        "reaction": "Reaksi di Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/id.source.json
++++ b/packages/i18n/src/locales/id.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
+index 62c4a79ecbca380d7440c3c01c6292aecd2179d8..15f2a42ac629a26a5267c8ac3cfa1c1bd8286c1c 100644
+--- a/packages/i18n/src/locales/it.json
++++ b/packages/i18n/src/locales/it.json
+@@ -9833,6 +9833,26 @@
+         "name": "Bilancio della settimana",
+         "text": "Venerdì alle 17: decisioni e punti aperti.",
+         "prompt": "Riassumi la settimana: decisioni, attività chiuse e cosa è ancora aperto."
++      },
++      "slackDm": {
++        "name": "Rispondere ai messaggi diretti di Slack",
++        "text": "Quando qualcuno scrive all'app Slack, l'agente risponde nella stessa conversazione.",
++        "prompt": "Qualcuno ha inviato un messaggio diretto all'app Slack. Rispondigli con lo strumento send_message di Slack, nel canale e nel thread da cui viene l'evento (usa il reply_thread_ts dell'evento). Sii breve e utile."
++      },
++      "slackQuestions": {
++        "name": "Rispondere alle domande in un canale Slack",
++        "text": "Quando qualcuno scrive in un canale in cui c'è l'app Slack, l'agente risponde se è una domanda a cui può aiutare.",
++        "prompt": "Leggi il nuovo messaggio del canale Slack. Se è una domanda a cui puoi rispondere, rispondi nel suo thread con lo strumento send_message di Slack (usa channel e ts dell'evento come thread_ts). Se non è una domanda, o non puoi aiutare, non fare nulla e non pubblicare."
++      },
++      "slackMention": {
++        "name": "Rispondere quando si viene menzionati su Slack",
++        "text": "Quando qualcuno menziona l'app Slack in un canale, l'agente risponde in quel thread.",
++        "prompt": "Qualcuno ha menzionato l'app Slack in un canale. Rispondigli con lo strumento send_message di Slack, nel thread da cui viene l'evento (usa channel e reply_thread_ts dell'evento). Sii breve e utile."
++      },
++      "slackReaction": {
++        "name": "Agire su una reazione di Slack",
++        "text": "Quando qualcuno reagisce a un messaggio in un canale in cui c'è l'app Slack, l'agente decide cosa fare.",
++        "prompt": "Qualcuno ha reagito a un messaggio Slack (l'evento contiene il nome della reazione, il testo del messaggio e il suo channel e ts). Se la reazione è white_check_mark, crea qui un'attività da quel messaggio. Per qualsiasi altra reazione, non fare nulla."
+       }
+     },
+     "close": "Chiudi",
+@@ -9853,7 +9873,11 @@
+         "message": "Messaggio al bot di Telegram"
+       },
+       "slack": {
+-        "message": "Messaggio all'app Slack"
++        "message": "Messaggio a Slack (diretto o menzione)",
++        "dm": "Messaggio diretto su Slack",
++        "mention": "Menzionato su Slack",
++        "channel_message": "Messaggio in un canale Slack",
++        "reaction": "Reazione su Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/it.source.json
++++ b/packages/i18n/src/locales/it.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
+index 75754552391e59792f0847ce060083e632b7a97e..6215df7654c833368e08b8c1fa728446fa17e7d4 100644
+--- a/packages/i18n/src/locales/ja.json
++++ b/packages/i18n/src/locales/ja.json
+@@ -9132,6 +9132,26 @@
+         "name": "週のまとめ",
+         "text": "金曜の17時に、決定事項と未完了の項目をまとめます。",
+         "prompt": "今週をまとめてください。決定事項、完了したタスク、まだ未完了のものを挙げてください。"
++      },
++      "slackDm": {
++        "name": "Slackのダイレクトメッセージに返信",
++        "text": "誰かがSlackアプリにメッセージを送ると、エージェントが同じ会話で返信します。",
++        "prompt": "誰かがSlackアプリにダイレクトメッセージを送りました。Slackのsend_messageツールで、イベントが来たチャンネルとスレッドに返信してください(イベントのreply_thread_tsを使用)。短く、役に立つ内容にしてください。"
++      },
++      "slackQuestions": {
++        "name": "Slackチャンネルの質問に回答",
++        "text": "Slackアプリがいるチャンネルで誰かが書き込むと、手助けできる質問であればエージェントが回答します。",
++        "prompt": "Slackチャンネルの新しいメッセージを読んでください。答えられる質問なら、Slackのsend_messageツールでそのスレッドに返信してください(イベントのchannelとtsをthread_tsとして使用)。質問でない場合や手助けできない場合は、何もせず投稿もしないでください。"
++      },
++      "slackMention": {
++        "name": "Slackでメンションされたら返信",
++        "text": "誰かがチャンネルでSlackアプリをメンションすると、エージェントがそのスレッドで返信します。",
++        "prompt": "誰かがチャンネルでSlackアプリをメンションしました。Slackのsend_messageツールで、イベントが来たスレッドに返信してください(イベントのchannelとreply_thread_tsを使用)。短く、役に立つ内容にしてください。"
++      },
++      "slackReaction": {
++        "name": "Slackのリアクションに対応",
++        "text": "Slackアプリがいるチャンネルで誰かがメッセージにリアクションすると、エージェントが対応を判断します。",
++        "prompt": "誰かがSlackのメッセージにリアクションしました(イベントにはリアクション名、メッセージの本文、そのchannelとtsが含まれます)。リアクションがwhite_check_markなら、そのメッセージからここにタスクを作成してください。他のリアクションなら何もしないでください。"
+       }
+     },
+     "close": "閉じる",
+@@ -9152,7 +9172,11 @@
+         "message": "Telegramボットへのメッセージ"
+       },
+       "slack": {
+-        "message": "Slack アプリへのメッセージ"
++        "message": "Slackへのメッセージ(ダイレクトまたはメンション)",
++        "dm": "Slackのダイレクトメッセージ",
++        "mention": "Slackでメンションされた",
++        "channel_message": "Slackチャンネルのメッセージ",
++        "reaction": "Slackのリアクション"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/ja.source.json
++++ b/packages/i18n/src/locales/ja.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
+index 2e40011ee8df6dd2ec3f68e7b0bde9ddff740d60..3867343565463b13baf17f43d0d2f9ec31691e59 100644
+--- a/packages/i18n/src/locales/ko.json
++++ b/packages/i18n/src/locales/ko.json
+@@ -9129,6 +9129,26 @@
+         "name": "주간 정리",
+         "text": "금요일 오후 5시: 결정 사항과 남은 일.",
+         "prompt": "이번 주를 요약하세요. 결정 사항, 완료된 작업, 아직 남은 일을 정리하세요."
++      },
++      "slackDm": {
++        "name": "Slack 다이렉트 메시지에 답하기",
++        "text": "누군가 Slack 앱에 메시지를 보내면 에이전트가 같은 대화에서 답합니다.",
++        "prompt": "누군가 Slack 앱에 다이렉트 메시지를 보냈습니다. Slack의 send_message 도구로 이벤트가 온 채널과 스레드에 답하세요(이벤트의 reply_thread_ts 사용). 짧고 도움이 되게 답하세요."
++      },
++      "slackQuestions": {
++        "name": "Slack 채널의 질문에 답하기",
++        "text": "Slack 앱이 있는 채널에 누군가 글을 쓰면, 도울 수 있는 질문일 때 에이전트가 답합니다.",
++        "prompt": "Slack 채널의 새 메시지를 읽으세요. 답할 수 있는 질문이면 Slack의 send_message 도구로 그 스레드에 답하세요(이벤트의 channel과 ts를 thread_ts로 사용). 질문이 아니거나 도울 수 없으면 아무것도 하지 말고 게시하지 마세요."
++      },
++      "slackMention": {
++        "name": "Slack에서 멘션되면 답하기",
++        "text": "누군가 채널에서 Slack 앱을 멘션하면 에이전트가 그 스레드에서 답합니다.",
++        "prompt": "누군가 채널에서 Slack 앱을 멘션했습니다. Slack의 send_message 도구로 이벤트가 온 스레드에 답하세요(이벤트의 channel과 reply_thread_ts 사용). 짧고 도움이 되게 답하세요."
++      },
++      "slackReaction": {
++        "name": "Slack 반응에 대응하기",
++        "text": "Slack 앱이 있는 채널에서 누군가 메시지에 반응하면 에이전트가 할 일을 판단합니다.",
++        "prompt": "누군가 Slack 메시지에 반응했습니다(이벤트에는 반응 이름, 메시지 텍스트, 그 channel과 ts가 있습니다). 반응이 white_check_mark이면 그 메시지로 여기에 작업을 만드세요. 다른 반응이면 아무것도 하지 마세요."
+       }
+     },
+     "close": "닫기",
+@@ -9149,7 +9169,11 @@
+         "message": "텔레그램 봇에게 온 메시지"
+       },
+       "slack": {
+-        "message": "Slack 앱으로 온 메시지"
++        "message": "Slack 메시지(다이렉트 또는 멘션)",
++        "dm": "Slack 다이렉트 메시지",
++        "mention": "Slack에서 멘션됨",
++        "channel_message": "Slack 채널의 메시지",
++        "reaction": "Slack 반응"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/ko.source.json
++++ b/packages/i18n/src/locales/ko.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
+index 81959daac5c7ba6529cc04b7467b788bccf5ac80..a9b398a5608649d414ed0d4b1345e1a7e3793438 100644
+--- a/packages/i18n/src/locales/nl.json
++++ b/packages/i18n/src/locales/nl.json
+@@ -9533,6 +9533,26 @@
+         "name": "Weekafsluiting",
+         "text": "Vrijdag om 17:00: besluiten en open punten.",
+         "prompt": "Vat de week samen: besluiten, afgeronde taken en wat nog open staat."
++      },
++      "slackDm": {
++        "name": "Slack-privéberichten beantwoorden",
++        "text": "Als iemand de Slack-app schrijft, antwoordt de agent in hetzelfde gesprek.",
++        "prompt": "Iemand heeft de Slack-app een privébericht gestuurd. Antwoord met de Slack-tool send_message in het kanaal en de thread waar de gebeurtenis vandaan kwam (gebruik de reply_thread_ts van de gebeurtenis). Houd het kort en behulpzaam."
++      },
++      "slackQuestions": {
++        "name": "Vragen in een Slack-kanaal beantwoorden",
++        "text": "Als iemand schrijft in een kanaal waar de Slack-app in zit, antwoordt de agent als het een vraag is waarbij hij kan helpen.",
++        "prompt": "Lees het nieuwe bericht in het Slack-kanaal. Is het een vraag die je kunt beantwoorden, antwoord dan in de thread met de Slack-tool send_message (gebruik channel en ts van de gebeurtenis als thread_ts). Is het geen vraag, of kun je niet helpen, doe dan niets en plaats niets."
++      },
++      "slackMention": {
++        "name": "Antwoorden als je in Slack wordt genoemd",
++        "text": "Als iemand de Slack-app in een kanaal noemt, antwoordt de agent in die thread.",
++        "prompt": "Iemand heeft de Slack-app in een kanaal genoemd. Antwoord met de Slack-tool send_message in de thread waar de gebeurtenis vandaan kwam (gebruik channel en reply_thread_ts van de gebeurtenis). Houd het kort en behulpzaam."
++      },
++      "slackReaction": {
++        "name": "Reageren op een Slack-reactie",
++        "text": "Als iemand reageert op een bericht in een kanaal waar de Slack-app in zit, bepaalt de agent wat te doen.",
++        "prompt": "Iemand heeft op een Slack-bericht gereageerd (de gebeurtenis bevat de naam van de reactie, de tekst van het bericht en het channel en ts ervan). Is de reactie white_check_mark, maak dan hier een taak van dat bericht. Doe bij elke andere reactie niets."
+       }
+     },
+     "close": "Sluiten",
+@@ -9553,7 +9573,11 @@
+         "message": "Bericht aan de Telegram-bot"
+       },
+       "slack": {
+-        "message": "Bericht aan de Slack-app"
++        "message": "Bericht aan Slack (privé of vermelding)",
++        "dm": "Privébericht in Slack",
++        "mention": "Genoemd in Slack",
++        "channel_message": "Bericht in een Slack-kanaal",
++        "reaction": "Reactie in Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/nl.source.json
++++ b/packages/i18n/src/locales/nl.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
+index 14521937ae8ab8920aee291a5e585a71355fa269..4528f76f87c196ea035865eb741b38aa640fd47c 100644
+--- a/packages/i18n/src/locales/pl.json
++++ b/packages/i18n/src/locales/pl.json
+@@ -10130,6 +10130,26 @@
+         "name": "Podsumowanie tygodnia",
+         "text": "Piątek o 17:00: decyzje i otwarte sprawy.",
+         "prompt": "Podsumuj tydzień: decyzje, zamknięte zadania i to, co wciąż otwarte."
++      },
++      "slackDm": {
++        "name": "Odpowiadaj na wiadomości prywatne w Slacku",
++        "text": "Gdy ktoś pisze do aplikacji Slack, agent odpowiada w tej samej rozmowie.",
++        "prompt": "Ktoś wysłał wiadomość prywatną do aplikacji Slack. Odpowiedz narzędziem send_message Slacka na kanale i w wątku, z którego przyszło zdarzenie (użyj reply_thread_ts zdarzenia). Pisz krótko i pomocnie."
++      },
++      "slackQuestions": {
++        "name": "Odpowiadaj na pytania na kanale Slack",
++        "text": "Gdy ktoś pisze na kanale, na którym jest aplikacja Slack, agent odpowiada, jeśli to pytanie, w którym może pomóc.",
++        "prompt": "Przeczytaj nową wiadomość na kanale Slack. Jeśli to pytanie, na które możesz odpowiedzieć, odpowiedz w jej wątku narzędziem send_message Slacka (użyj channel i ts zdarzenia jako thread_ts). Jeśli to nie pytanie albo nie możesz pomóc, nic nie rób i nic nie publikuj."
++      },
++      "slackMention": {
++        "name": "Odpowiadaj, gdy ktoś wspomni o aplikacji w Slacku",
++        "text": "Gdy ktoś wspomni o aplikacji Slack na kanale, agent odpowiada w tym wątku.",
++        "prompt": "Ktoś wspomniał o aplikacji Slack na kanale. Odpowiedz narzędziem send_message Slacka w wątku, z którego przyszło zdarzenie (użyj channel i reply_thread_ts zdarzenia). Pisz krótko i pomocnie."
++      },
++      "slackReaction": {
++        "name": "Reaguj na reakcję w Slacku",
++        "text": "Gdy ktoś zareaguje na wiadomość na kanale, na którym jest aplikacja Slack, agent decyduje, co zrobić.",
++        "prompt": "Ktoś zareagował na wiadomość w Slacku (zdarzenie zawiera nazwę reakcji, tekst wiadomości oraz jej channel i ts). Jeśli reakcja to white_check_mark, utwórz tutaj zadanie na podstawie tej wiadomości. Przy każdej innej reakcji nic nie rób."
+       }
+     },
+     "close": "Zamknij",
+@@ -10150,7 +10170,11 @@
+         "message": "Wiadomość do bota w Telegramie"
+       },
+       "slack": {
+-        "message": "Wiadomość do aplikacji Slack"
++        "message": "Wiadomość do Slacka (prywatna lub wzmianka)",
++        "dm": "Wiadomość prywatna w Slacku",
++        "mention": "Wspomniano w Slacku",
++        "channel_message": "Wiadomość na kanale Slack",
++        "reaction": "Reakcja w Slacku"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/pl.source.json
++++ b/packages/i18n/src/locales/pl.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
+index 8a965d3f30f38c27e03e16f5813bd999fdfd0cea..f3e0e8b15f06f05811d8e122bd18a935578de7b7 100644
+--- a/packages/i18n/src/locales/ru.json
++++ b/packages/i18n/src/locales/ru.json
+@@ -10099,6 +10099,26 @@
+         "name": "Итоги недели",
+         "text": "В пятницу в 17:00: решения и открытые вопросы.",
+         "prompt": "Подведи итоги недели: решения, закрытые задачи и что ещё открыто."
++      },
++      "slackDm": {
++        "name": "Отвечать на личные сообщения в Slack",
++        "text": "Когда кто-то пишет приложению Slack, агент отвечает в том же разговоре.",
++        "prompt": "Кто-то отправил личное сообщение приложению Slack. Ответь инструментом Slack send_message в том канале и треде, откуда пришло событие (используй reply_thread_ts события). Будь краток и полезен."
++      },
++      "slackQuestions": {
++        "name": "Отвечать на вопросы в канале Slack",
++        "text": "Когда кто-то пишет в канале, где есть приложение Slack, агент отвечает, если это вопрос, с которым он может помочь.",
++        "prompt": "Прочитай новое сообщение в канале Slack. Если это вопрос, на который ты можешь ответить, ответь в его треде инструментом Slack send_message (используй channel и ts события как thread_ts). Если это не вопрос или ты не можешь помочь, ничего не делай и ничего не публикуй."
++      },
++      "slackMention": {
++        "name": "Отвечать, когда упоминают в Slack",
++        "text": "Когда кто-то упоминает приложение Slack в канале, агент отвечает в этом треде.",
++        "prompt": "Кто-то упомянул приложение Slack в канале. Ответь инструментом Slack send_message в том треде, откуда пришло событие (используй channel и reply_thread_ts события). Будь краток и полезен."
++      },
++      "slackReaction": {
++        "name": "Действовать по реакции в Slack",
++        "text": "Когда кто-то ставит реакцию на сообщение в канале, где есть приложение Slack, агент решает, что делать.",
++        "prompt": "Кто-то поставил реакцию на сообщение в Slack (в событии есть название реакции, текст сообщения, его channel и ts). Если реакция white_check_mark, создай здесь задачу из этого сообщения. При любой другой реакции ничего не делай."
+       }
+     },
+     "close": "Закрыть",
+@@ -10119,7 +10139,11 @@
+         "message": "Сообщение боту в Telegram"
+       },
+       "slack": {
+-        "message": "Сообщение приложению Slack"
++        "message": "Сообщение в Slack (личное или упоминание)",
++        "dm": "Личное сообщение в Slack",
++        "mention": "Упоминание в Slack",
++        "channel_message": "Сообщение в канале Slack",
++        "reaction": "Реакция в Slack"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/ru.source.json
++++ b/packages/i18n/src/locales/ru.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
+index 6fc6ebfde3647a7501cb0a10fd044144af08dc1a..84125b499623ae724c9facb5a251d803f510fe63 100644
+--- a/packages/i18n/src/locales/tr.json
++++ b/packages/i18n/src/locales/tr.json
+@@ -9433,6 +9433,26 @@
+         "name": "Hafta kapanışı",
+         "text": "Cuma saat 17'de: kararlar ve açık işler.",
+         "prompt": "Haftayı özetle: kararlar, kapanan görevler ve hâlâ açık olanlar."
++      },
++      "slackDm": {
++        "name": "Slack doğrudan mesajlarını yanıtla",
++        "text": "Biri Slack uygulamasına yazdığında ajan aynı konuşmada yanıt verir.",
++        "prompt": "Biri Slack uygulamasına doğrudan mesaj gönderdi. Slack'in send_message aracıyla, olayın geldiği kanalda ve konuda yanıt ver (olayın reply_thread_ts değerini kullan). Kısa ve yardımcı ol."
++      },
++      "slackQuestions": {
++        "name": "Slack kanalındaki soruları yanıtla",
++        "text": "Slack uygulamasının bulunduğu bir kanalda biri yazdığında, yardımcı olabileceği bir soruysa ajan yanıt verir.",
++        "prompt": "Slack kanalındaki yeni mesajı oku. Yanıtlayabileceğin bir soruysa, Slack'in send_message aracıyla konusunda yanıt ver (olayın channel ve ts değerlerini thread_ts olarak kullan). Soru değilse veya yardımcı olamıyorsan hiçbir şey yapma ve paylaşma."
++      },
++      "slackMention": {
++        "name": "Slack'te anıldığında yanıtla",
++        "text": "Biri bir kanalda Slack uygulamasını andığında ajan o konuda yanıt verir.",
++        "prompt": "Biri bir kanalda Slack uygulamasını andı. Slack'in send_message aracıyla, olayın geldiği konuda yanıt ver (olayın channel ve reply_thread_ts değerlerini kullan). Kısa ve yardımcı ol."
++      },
++      "slackReaction": {
++        "name": "Slack tepkisine göre davran",
++        "text": "Slack uygulamasının bulunduğu bir kanalda biri bir mesaja tepki verdiğinde ajan ne yapacağına karar verir.",
++        "prompt": "Biri bir Slack mesajına tepki verdi (olay tepkinin adını, mesajın metnini ve channel ile ts değerlerini içerir). Tepki white_check_mark ise bu mesajdan burada bir görev oluştur. Başka herhangi bir tepkide hiçbir şey yapma."
+       }
+     },
+     "close": "Kapat",
+@@ -9453,7 +9473,11 @@
+         "message": "Telegram botuna mesaj"
+       },
+       "slack": {
+-        "message": "Slack uygulamasına mesaj"
++        "message": "Slack'e mesaj (doğrudan veya anma)",
++        "dm": "Slack'te doğrudan mesaj",
++        "mention": "Slack'te anıldı",
++        "channel_message": "Slack kanalında mesaj",
++        "reaction": "Slack'te tepki"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/tr.source.json
++++ b/packages/i18n/src/locales/tr.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
+index 8b4c138e96a8a4639d2ee9fafdd84492fa574906..9016a8ae5825fb7c92516e369d6bc051385d08fa 100644
+--- a/packages/i18n/src/locales/zh-Hans.json
++++ b/packages/i18n/src/locales/zh-Hans.json
+@@ -9175,6 +9175,26 @@
+         "name": "每周总结",
+         "text": "周五下午 5 点：决定和待办事项。",
+         "prompt": "总结这一周：做出的决定、已完成的任务，以及仍未完成的事项。"
++      },
++      "slackDm": {
++        "name": "回复 Slack 私信",
++        "text": "有人给 Slack 应用发消息时,智能体在同一对话中回复。",
++        "prompt": "有人给 Slack 应用发了一条私信。请用 Slack 的 send_message 工具,在事件来源的频道和讨论串中回复(使用事件的 reply_thread_ts)。简短且有帮助。"
++      },
++      "slackQuestions": {
++        "name": "回答 Slack 频道中的问题",
++        "text": "有人在 Slack 应用所在的频道发言时,如果是它能帮上忙的问题,智能体会回答。",
++        "prompt": "阅读 Slack 频道中的新消息。如果是你能回答的问题,请用 Slack 的 send_message 工具在其讨论串中回复(将事件的 channel 和 ts 作为 thread_ts)。如果不是问题,或你帮不上忙,请什么都不做,也不要发帖。"
++      },
++      "slackMention": {
++        "name": "在 Slack 中被提及时回复",
++        "text": "有人在频道中提及 Slack 应用时,智能体在该讨论串中回复。",
++        "prompt": "有人在频道中提及了 Slack 应用。请用 Slack 的 send_message 工具,在事件来源的讨论串中回复(使用事件的 channel 和 reply_thread_ts)。简短且有帮助。"
++      },
++      "slackReaction": {
++        "name": "根据 Slack 表情回应行动",
++        "text": "有人在 Slack 应用所在的频道对消息做出表情回应时,智能体决定该做什么。",
++        "prompt": "有人对一条 Slack 消息做出了表情回应(事件包含回应名称、消息文本及其 channel 和 ts)。如果回应是 white_check_mark,请根据该消息在此创建一个任务。其他任何回应都不要做任何事。"
+       }
+     },
+     "close": "关闭",
+@@ -9195,7 +9215,11 @@
+         "message": "发给 Telegram 机器人的消息"
+       },
+       "slack": {
+-        "message": "发给 Slack 应用的消息"
++        "message": "发给 Slack 的消息(私信或提及)",
++        "dm": "Slack 私信",
++        "mention": "在 Slack 中被提及",
++        "channel_message": "Slack 频道中的消息",
++        "reaction": "Slack 表情回应"
+       }
+     },
+     "when": {
+diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
+index 41d28e35aca1726be431db6a165a89aa72c196bd..7a1eaf2176f28c1af99a6b38791e68b1bfb6b7de 100644
+--- a/packages/i18n/src/locales/zh-Hans.source.json
++++ b/packages/i18n/src/locales/zh-Hans.source.json
+@@ -22894,6 +22894,42 @@
+   "routines.presets.page.prompt": {
+     "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
+   },
++  "routines.presets.slackDm.name": {
++    "value": "Answer Slack direct messages"
++  },
++  "routines.presets.slackDm.text": {
++    "value": "When someone writes to the Slack app, the agent answers in the same conversation."
++  },
++  "routines.presets.slackDm.prompt": {
++    "value": "Someone sent a direct message to the Slack app. Answer them with the Slack send_message tool, in the channel and thread the event came from (use the event's reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackQuestions.name": {
++    "value": "Answer questions in a Slack channel"
++  },
++  "routines.presets.slackQuestions.text": {
++    "value": "When someone writes in a channel the Slack app is in, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.slackQuestions.prompt": {
++    "value": "Read the new message in the Slack channel. If it is a question you can answer, reply in its thread with the Slack send_message tool (use the event's channel and ts as thread_ts). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.slackMention.name": {
++    "value": "Answer when mentioned in Slack"
++  },
++  "routines.presets.slackMention.text": {
++    "value": "When someone mentions the Slack app in a channel, the agent answers in that thread."
++  },
++  "routines.presets.slackMention.prompt": {
++    "value": "Someone mentioned the Slack app in a channel. Answer them with the Slack send_message tool, in the thread the event came from (use the event's channel and reply_thread_ts). Keep it short and helpful."
++  },
++  "routines.presets.slackReaction.name": {
++    "value": "Act on a Slack reaction"
++  },
++  "routines.presets.slackReaction.text": {
++    "value": "When someone reacts to a message in a channel the Slack app is in, the agent decides what to do."
++  },
++  "routines.presets.slackReaction.prompt": {
++    "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -22985,7 +23021,19 @@
+     "value": "Message to the Telegram bot"
+   },
+   "routines.event.slack.message": {
+-    "value": "Message to the Slack app"
++    "value": "Message to Slack (direct or mention)"
++  },
++  "routines.event.slack.dm": {
++    "value": "Direct message to Slack"
++  },
++  "routines.event.slack.mention": {
++    "value": "Mentioned in Slack"
++  },
++  "routines.event.slack.channel_message": {
++    "value": "Message in a Slack channel"
++  },
++  "routines.event.slack.reaction": {
++    "value": "Reaction in Slack"
+   },
+   "routines.when.event": {
+     "value": "When: {{event}}"
+diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
+index 54afe6159916a6a4724dc7abf34920da43a04c0e..a83cd3507e9969a945c14d7ea768a86118acf022 100644
+--- a/packages/i18n/src/pt-BR.ts
++++ b/packages/i18n/src/pt-BR.ts
+@@ -10053,6 +10053,30 @@ export const ptBR = {
+         prompt:
+           "Abra esta página: (cole o endereço aqui). Se algo importante mudou desde a última vez, diga o que mudou.",
+       },
++      slackDm: {
++        name: "Responder mensagens diretas no Slack",
++        text: "Quando alguém escreve para o app do Slack, o agente responde na mesma conversa.",
++        prompt:
++          "Alguém enviou uma mensagem direta ao app do Slack. Responda com a ferramenta send_message do Slack, no canal e na conversa de onde o evento veio (use o reply_thread_ts do evento). Seja breve e útil.",
++      },
++      slackQuestions: {
++        name: "Responder perguntas em um canal do Slack",
++        text: "Quando alguém escreve em um canal onde o app do Slack está, o agente responde se for uma pergunta que ele pode ajudar.",
++        prompt:
++          "Leia a nova mensagem do canal do Slack. Se for uma pergunta que você pode responder, responda na conversa dela com a ferramenta send_message do Slack (use o channel e o ts do evento como thread_ts). Se não for uma pergunta, ou você não puder ajudar, não faça nada e não publique.",
++      },
++      slackMention: {
++        name: "Responder quando mencionado no Slack",
++        text: "Quando alguém menciona o app do Slack em um canal, o agente responde na conversa.",
++        prompt:
++          "Alguém mencionou o app do Slack em um canal. Responda com a ferramenta send_message do Slack, na conversa de onde o evento veio (use o channel e o reply_thread_ts do evento). Seja breve e útil.",
++      },
++      slackReaction: {
++        name: "Agir numa reação do Slack",
++        text: "Quando alguém reage a uma mensagem em um canal onde o app do Slack está, o agente decide o que fazer.",
++        prompt:
++          "Alguém reagiu a uma mensagem do Slack (o evento traz o nome da reação, o texto da mensagem e seu channel e ts). Se a reação for white_check_mark, crie uma tarefa aqui a partir dessa mensagem. Para qualquer outra reação, não faça nada.",
++      },
+       newTask: {
+         name: "Organizar tarefas novas",
+         text: "Quando criarem uma tarefa, o agente confere.",
+@@ -10105,7 +10129,11 @@ export const ptBR = {
+       "issue.created": "Tarefa criada no agentes",
+       "deploy.succeeded": "Deploy concluído",
+       "telegram.message": "Mensagem para o bot do Telegram",
+-      "slack.message": "Mensagem para o app do Slack",
++      "slack.message": "Mensagem para o Slack (direta ou menção)",
++      "slack.dm": "Mensagem direta no Slack",
++      "slack.mention": "Mencionado no Slack",
++      "slack.channel_message": "Mensagem em um canal do Slack",
++      "slack.reaction": "Reação no Slack",
+     },
+     when: { event: "Quando: {{event}}" },
+     form: {

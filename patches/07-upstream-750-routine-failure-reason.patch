@@ -1,0 +1,345 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 18:55:26 +0000
+Subject: [PATCH] fix(engine,client): a routine run its CLI failed says which
+ program and what it said
+
+Source: agentes-chat/agentes-chat#750 at d8879c7525, refreshed onto main 0dc3ba1bb0 (merged with main's queued-behind view, run-inbox imports and Grok tests)
+---
+ apps/server/src/routes/app/routines.ts        |  5 +++-
+ packages/client/src/lib/routine-view.ts       |  5 ++++
+ packages/client/test/routine-view-lib.test.ts | 11 ++++++++
+ packages/engine/src/executor.ts               | 12 +++++++--
+ packages/engine/src/routines.ts               | 17 +++++++++----
+ packages/engine/src/runs.ts                   | 21 ++++++++++++++++
+ packages/engine/src/schedule-tools.ts         | 15 +++++++++--
+ packages/engine/test/routine-views.test.ts    | 25 ++++++++++++++++++-
+ packages/engine/test/run-reasons.test.ts      | 22 ++++++++++++++++
+ .../test/schedule-tools-routines.test.ts      | 22 ++++++++++++++++
+ 10 files changed, 144 insertions(+), 11 deletions(-)
+
+diff --git a/apps/server/src/routes/app/routines.ts b/apps/server/src/routes/app/routines.ts
+index 0dbf38791aeded3d8966562f99ff686b68de7940..efb6ddfce85e637e7fc07045bebefd6e7b1ea182 100644
+--- a/apps/server/src/routes/app/routines.ts
++++ b/apps/server/src/routes/app/routines.ts
+@@ -181,7 +181,10 @@ const RoutineRun = z
+       description:
+         "Why it was skipped, missed, failed or stopped (`previous_running`, `waiting_computer`, `stopped`, `budget_exceeded`…): the app translates it.",
+     }),
+-    codeParams: z.record(z.string(), z.string()).optional().openapi({ description: "`stopped`: `by` (a name)." }),
++    codeParams: z.record(z.string(), z.string()).optional().openapi({
++      description:
++        "`stopped`: `by` (a name). A provider's failure: `provider`, `detail`. `cli_failed`: `brain`, `detail`.",
++    }),
+     summary: z.string().openapi({
+       description: "Its record or report, cut in a routine's `recentRuns`; empty when you may not read it.",
+     }),
+diff --git a/packages/client/src/lib/routine-view.ts b/packages/client/src/lib/routine-view.ts
+index bc8e7ec732f87c4ababac6d3a38e9558ddd3059f..0a42c407d3e9ef15769e8318f2e0bddbbca01490 100644
+--- a/packages/client/src/lib/routine-view.ts
++++ b/packages/client/src/lib/routine-view.ts
+@@ -163,6 +163,11 @@ export function runOutcome(
+   // A provider's failure by its cause, in the words the conversation uses for it.
+   if (run.code.startsWith("provider_") && run.codeParams?.provider)
+     return { key: `agentPage.activity.errors.${run.code}`, values: run.codeParams, fallback };
++  // A CLI's failure names its program and says what it said, in the same words.
++  if (run.code === "cli_failed" && run.codeParams?.brain) {
++    const key = `agentPage.activity.errors.${run.codeParams.detail ? "cli_failed" : "cli_stopped"}`;
++    return { key, values: run.codeParams, fallback: "routines.code.cli_failed" };
++  }
+   if ((RUN_CODES as readonly string[]).includes(run.code))
+     return { key: `routines.code.${run.code}`, values: { ...(run.codeParams ?? {}) }, fallback };
+   return { key: fallback, values: {} };
+diff --git a/packages/client/test/routine-view-lib.test.ts b/packages/client/test/routine-view-lib.test.ts
+index ca61cca6951115b697dfb0aa970dd29bdd6890b3..20a78f919d72c7059ec84ac600fc87eb5a351654 100644
+--- a/packages/client/test/routine-view-lib.test.ts
++++ b/packages/client/test/routine-view-lib.test.ts
+@@ -79,6 +79,17 @@ describe("a routine's runs", () => {
+       fallback: "routines.outcome.failed",
+     });
+     expect(say(run({ status: "failed", code: "provider_no_credit" })).key).toBe("routines.outcome.failed");
++    // A CLI's failure names its program and says what it said; without them, the routine's own line for the code.
++    const cli = { brain: "Claude Code", detail: "EAGAIN: resource temporarily unavailable" };
++    expect(say(run({ status: "failed", code: "cli_failed", codeParams: cli }))).toEqual({
++      key: "agentPage.activity.errors.cli_failed",
++      values: cli,
++      fallback: "routines.code.cli_failed",
++    });
++    expect(say(run({ status: "failed", code: "cli_failed", codeParams: { brain: "Codex" } })).key).toBe(
++      "agentPage.activity.errors.cli_stopped",
++    );
++    expect(say(run({ status: "failed", code: "cli_failed" })).key).toBe("routines.code.cli_failed");
+     // A run that told people says so, whatever its code (its final text became the report).
+     expect(say(run({ status: "reported", code: "auto_report" })).key).toBe("routines.outcome.reported");
+     expect(say(run({ status: "silent" })).key).toBe("routines.outcome.silent");
+diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
+index dc62a83f6608b7c90a5200d33dea31c44746a4a5..dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b 100644
+--- a/packages/engine/src/executor.ts
++++ b/packages/engine/src/executor.ts
+@@ -354,7 +354,13 @@ import {
+ import { seatState } from "./right-hand-seats";
+ import { routineBriefOf } from "./routine-brief";
+ import { missStaleRoutineRun, routineRunWaitingForComputer, routineRunWaitingForPlan } from "./routine-firing";
+-import { closeRoutineRun, type RoutineRunEnd, recordRoutineReportMessage, routineFailureEnd } from "./routine-ledger";
++import {
++  closeRoutineRun,
++  type RoutineRunEnd,
++  recordRoutineReportMessage,
++  routineFailureCode,
++  routineFailureEnd,
++} from "./routine-ledger";
+ import {
+   ACTIVE_RUN_STATUSES,
+   personAmong,
+@@ -1958,7 +1964,9 @@ async function executeRunInner(
+       error: reason,
+       ...(brainFailure ? { failure: brainFailure } : {}),
+     });
+-    if (failed) await closeRoutine({ status: "failed", ...(ledger ?? routineFailureEnd(reason)) });
++    // A brain's own code (`claude_failed`, `runner_error`) reads in the ledger as the apps word it (`cli_failed`).
++    const end = ledger ? { ...ledger, code: routineFailureCode(ledger.code) } : routineFailureEnd(reason);
++    if (failed) await closeRoutine({ status: "failed", ...end });
+     await publishChannelEvent(deps.pubsub, event("failed", reason));
+     await finished("failed", reason);
+     // An archived agent answers nobody, nor does a paused workspace or agent; any other failure leaves the
+diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
+index 077478a67c2febe8ea9edd84c5a9311e05333958..79db76ee36bb463574a543e2f41c04ee3c4eb2a1 100644
+--- a/packages/engine/src/routines.ts
++++ b/packages/engine/src/routines.ts
+@@ -114,7 +114,7 @@ import {
+   type ScheduleRule,
+ } from "./rrule";
+ import { runState } from "./run-state";
+-import { providerFailure } from "./runs";
++import { cliFailureParams, isCliFailure, providerFailure } from "./runs";
+ import { describeWhen, parseSchedule, readSchedule, type ScheduleParse } from "./schedule";
+ import { assertCanWork, closedRefusal, deletionPending, orgStanding, standingRefusal } from "./standing";
+ import { alwaysAsks } from "./tools/gateway";
+@@ -279,7 +279,10 @@ export interface RoutineRunView {
+   id: string;
+   at: string;
+   status: RoutineRunStatus;
+-  /** The coded reason of a skip, miss, failure or stop (the app translates it); `stopped` carries `by`. */
++  /**
++   * The coded reason of a skip, miss, failure or stop (the app translates it); `stopped` carries `by`, a provider's
++   * failure its `provider` and `detail`, a CLI's (`cli_failed`) its `brain` and what it said (`detail`).
++   */
+   code: string | null;
+   codeParams?: Record<string, string>;
+   /** Its record or report, cut in `recentRuns`; '' when the viewer may not see what routines read. */
+@@ -735,6 +738,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+       link: null,
+       finishedAt: null,
+     };
++  // A CLI's failure names its program and says what it said, for the same reader: the code alone says "an error".
++  const cli = detailed && status === "failed" && !cause ? cliFailureParams(agentRun?.error, run.code) : null;
++  // Older rows kept the brain's own code (`claude_failed`), which the apps have no words for.
++  const ownCode = cli || (run.code && isCliFailure(run.code)) ? "cli_failed" : run.code;
+   return {
+     id: run.id,
+     at: run.at.toISOString(),
+@@ -743,15 +750,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+     code: cause
+       ? cause.errorCode.replace(/^run\./, "")
+       : status !== "waiting"
+-        ? run.code
++        ? ownCode
+         : agentAway(agentRun)
+           ? "waiting_computer"
+           : usageWaiting(agentRun)
+             ? agentRun?.waitingCode === "budget" || agentRun?.waitSource === "budget"
+               ? "waiting_budget"
+               : "waiting_plan"
+-            : run.code,
+-    ...(by ? { codeParams: { by } } : cause ? { codeParams: cause.errorParams } : {}),
++            : ownCode,
++    ...(by ? { codeParams: { by } } : cause ? { codeParams: cause.errorParams } : cli ? { codeParams: cli } : {}),
+     summary: detailed && run.status !== "canceled" ? run.summary : "",
+     brain: run.brain,
+     link: link && run.messageId ? { ...link, messageId: run.messageId } : null,
+diff --git a/packages/engine/src/runs.ts b/packages/engine/src/runs.ts
+index f658abb33097c313a97ce94c13b8c8dfe7277507..f516a7396e42f658b5f9d778533814266ee981ea 100644
+--- a/packages/engine/src/runs.ts
++++ b/packages/engine/src/runs.ts
+@@ -463,6 +463,27 @@ export function runErrorDetail(error: string | null | undefined): {
+   return { errorCode: "run.failed", errorParams: { detail: error.slice(0, 300) } };
+ }
+ 
++/**
++ * A CLI's failed turn for a view that keeps only a code (a routine's run): whose program it was and what it said, read
++ * from the run's stored error. `code`: the brain's own code (`claude_failed`), which a turn cut after its tools ran
++ * leaves on the routine's run while the run's error keeps what the CLI said. Null when the CLI didn't fail the run.
++ */
++export function cliFailureParams(
++  error: string | null | undefined,
++  code?: string | null,
++): { brain: string; detail?: string } | null {
++  const of = runErrorDetail(error);
++  const params = of?.errorParams;
++  if (of?.errorCode.startsWith("run.cli_")) {
++    if (!params?.brain) return null;
++    return params.detail ? { brain: params.brain, detail: params.detail } : { brain: params.brain };
++  }
++  const kind = code ? CLI_CODES[code] : undefined;
++  if (!kind) return null;
++  const cut = of?.errorCode === "run.brain_interrupted" || of?.errorCode === "run.brain_unavailable";
++  return cut && params?.detail ? { brain: BRAIN_NAMES[kind], detail: params.detail } : { brain: BRAIN_NAMES[kind] };
++}
++
+ /** The detail of a run error its AI provider caused, on the person's key or the server's: worth another try. */
+ export function providerFailure(error: string | null | undefined) {
+   const detail = runErrorDetail(error);
+diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
+index 2363882012bc4c64567e01916b7eda244fb32f58..2a06855c93b2ff689f3d84e54d17607ab6578496 100644
+--- a/packages/engine/src/schedule-tools.ts
++++ b/packages/engine/src/schedule-tools.ts
+@@ -49,6 +49,7 @@ import { RUN_APPROVED_ACTION } from "./tools/gateway";
+ import { approvalsLevelOf, WHY_MAX_CHARS, WHY_MIN_CHARS } from "./tools/run-policy";
+ import { hasScope } from "./tools/scopes";
+ import type { AheadRequest, ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
++import { untrustedBlock } from "./untrusted";
+ 
+ export const SCHEDULE_SCOPE = "schedule:write";
+ 
+@@ -286,11 +287,21 @@ function needsText(r: RoutineView) {
+   return ` It can't run yet: no ${name} webhook sends this workspace its events, so nothing starts it. Tell the person what it needs: someone who manages connectors opens this routine in Rotinas and follows the ${name} webhook steps shown there. Until then it never runs; if they'd rather not wait, offer a schedule that checks instead.`;
+ }
+ 
+-/** One run, coded: "2026-10-20 09:00 failed (provider_error)". */
++/** What a failed run's CLI said is cut to this for the agent's list. */
++const RUN_ERROR_CHARS = 300;
++
++/**
++ * One run, coded: "2026-10-20 09:00 failed (provider_error)". A CLI's failure says what the code means and what the
++ * program said, so the agent can tell why without the computer's log.
++ */
+ function runText(run: RoutineRunView, zone: string) {
+   const at = localDateTimeOf(new Date(run.at), zone).replace("T", " ");
+   const by = run.codeParams?.by ? ` by ${run.codeParams.by}` : "";
+-  return `${at} ${run.status}${run.code ? ` (${run.code}${by})` : ""}`;
++  const line = `${at} ${run.status}${run.code ? ` (${run.code}${by})` : ""}`;
++  const { brain, detail } = run.codeParams ?? {};
++  if (run.status !== "failed" || run.code !== "cli_failed" || !brain) return line;
++  const meaning = `${line}: the ${brain} program on the agent's computer stopped with an error`;
++  return detail ? `${meaning}. It said:\n${untrustedBlock("routine run error", detail, RUN_ERROR_CHARS)}` : meaning;
+ }
+ 
+ /** How many of a routine's last runs `list_routines` shows. */
+diff --git a/packages/engine/test/routine-views.test.ts b/packages/engine/test/routine-views.test.ts
+index c75dadaa69a0067936400497d7b26b4b125598ca..e52dcc629fabe838ef3eb7dc86026acd87b02f52 100644
+--- a/packages/engine/test/routine-views.test.ts
++++ b/packages/engine/test/routine-views.test.ts
+@@ -1,5 +1,5 @@
+ import { afterEach, describe, expect, test } from "bun:test";
+-import { eq, schema } from "@agenteschat/db";
++import { eq, inArray, schema } from "@agenteschat/db";
+ import {
+   addChannelMember,
+   calendarRange,
+@@ -245,6 +245,29 @@ describe("routine views", () => {
+     expect(notRead.recentRuns[0]?.codeParams).toBeUndefined();
+     await f.db.delete(schema.routineRuns).where(eq(schema.routineRuns.agentRunId, noCredit.id));
+ 
++    // A CLI's failure names its program and says what it said, to the same reader; an older row's brain code
++    // (`claude_failed`) reads as `cli_failed` for everyone.
++    const spawn = "EAGAIN: resource temporarily unavailable, posix_spawn 'claude'";
++    const cliFailed = await agentRun("failed", { error: `cli_failed: Claude Code: ${spawn}` });
++    await routineRun(routine.id, 0.1, { status: "failed", code: "cli_failed", agentRunId: cliFailed.id });
++    const cut = await agentRun("failed", { error: "brain_interrupted: Cannot fork" });
++    await routineRun(routine.id, 0.2, { status: "failed", code: "claude_failed", agentRunId: cut.id });
++    const cliRead = await getRoutineView(f.db, f.owner.id, f.org.id, routine.id);
++    expect(cliRead.recentRuns[0]).toMatchObject({
++      code: "cli_failed",
++      codeParams: { brain: "Claude Code", detail: spawn },
++    });
++    expect(cliRead.recentRuns[1]).toMatchObject({
++      code: "cli_failed",
++      codeParams: { brain: "Claude Code", detail: "Cannot fork" },
++    });
++    const cliNotRead = await getRoutineView(f.db, bia.id, f.org.id, routine.id);
++    expect(cliNotRead.recentRuns.slice(0, 2).map((r) => [r.code, r.codeParams])).toEqual([
++      ["cli_failed", undefined],
++      ["cli_failed", undefined],
++    ]);
++    await f.db.delete(schema.routineRuns).where(inArray(schema.routineRuns.agentRunId, [cliFailed.id, cut.id]));
++
+     // Its agent run answered: no longer waiting; a failure streak shows as failing.
+     await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, away.id));
+     await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, asking.id));
+diff --git a/packages/engine/test/run-reasons.test.ts b/packages/engine/test/run-reasons.test.ts
+index 860c08b68b17d0f40dd4f18b5c23e8546e361cda..c1ef9e1b9019c4e4747b7940b203e73406c57d83 100644
+--- a/packages/engine/test/run-reasons.test.ts
++++ b/packages/engine/test/run-reasons.test.ts
+@@ -4,6 +4,7 @@ import { SYSTEM_REFUSED } from "../src/brains/types";
+ import { routineFailureCode } from "../src/routine-ledger";
+ import {
+   brainFailureText,
++  cliFailureParams,
+   cliFailureText,
+   cliRefusedStart,
+   OUR_ERROR,
+@@ -323,3 +324,24 @@ test("a brain refused for its computer's system reads as that, in the person's w
+     errorParams: { brain: "Grok Build" },
+   });
+ });
++
++test("a routine's run reads its CLI's failure from the run's error: whose program, and what it said", () => {
++  const spawn = "EAGAIN: resource temporarily unavailable, posix_spawn 'claude'";
++  expect(cliFailureParams(`cli_failed: Claude Code: ${spawn}`, "cli_failed")).toEqual({
++    brain: "Claude Code",
++    detail: spawn,
++  });
++  // It ended without a word, or an older row kept only its code: the program is still named.
++  expect(cliFailureParams("cli_closed: Codex: exit 1", "cli_failed")).toEqual({ brain: "Codex" });
++  expect(cliFailureParams("claude_failed", "cli_failed")).toEqual({ brain: "Claude Code" });
++  // Cut after its tools ran: the routine's run kept the brain's code, the run's error what the CLI said.
++  expect(cliFailureParams("brain_interrupted: Cannot fork", "claude_failed")).toEqual({
++    brain: "Claude Code",
++    detail: "Cannot fork",
++  });
++  expect(cliFailureParams(null, "codex_failed")).toEqual({ brain: "Codex" });
++  // Not the CLI's: the provider's, the budget's, the computer's own.
++  for (const error of ["provider_error: no_credit@OpenRouter: Insufficient credits", "budget_exceeded", "timeout"])
++    expect(cliFailureParams(error, routineFailureCode(error))).toBeNull();
++  expect(cliFailureParams("brain_interrupted: The computer stopped answering", "runner_error")).toBeNull();
++});
+diff --git a/packages/engine/test/schedule-tools-routines.test.ts b/packages/engine/test/schedule-tools-routines.test.ts
+index 1aa28823042795fb5bdd230a2c9dae6b033b46ab..3e811e8a1caa9c3f9a3853486f297435c1367239 100644
+--- a/packages/engine/test/schedule-tools-routines.test.ts
++++ b/packages/engine/test/schedule-tools-routines.test.ts
+@@ -469,6 +469,22 @@ describe("schedule tools: routines", () => {
+         run(2, { status: "skipped", code: "previous_running" }),
+         run(3, { status: "reported", summary: "3 erros novos." }),
+       ]);
++    // A run its CLI failed: the list says what the code means and what the program said, as outside text.
++    const [asked] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.id, ctx.runId));
++    if (!asked) throw new Error("no run");
++    const [failed] = await f.db
++      .insert(schema.agentRuns)
++      .values({
++        ...asked,
++        id: Bun.randomUUIDv7(),
++        triggerMessageId: Bun.randomUUIDv7(),
++        status: "failed",
++        error: "cli_failed: Claude Code: EAGAIN: resource temporarily unavailable, posix_spawn 'claude'",
++      })
++      .returning();
++    await f.db
++      .insert(schema.routineRuns)
++      .values(run(4, { status: "failed", code: "cli_failed", agentRunId: failed?.id }));
+     await f.db
+       .update(schema.routines)
+       .set({ active: false, nextRunAt: null, pausedReason: "failing", failuresInRow: 5 })
+@@ -477,6 +493,12 @@ describe("schedule tools: routines", () => {
+     expect(listed.content).toContain("(paused: failing)");
+     expect(listed.content).toContain("next: none");
+     expect(listed.content).toContain("failed (provider_error)");
++    expect(listed.content).toContain(
++      "failed (cli_failed): the Claude Code program on the agent's computer stopped with an error. It said:",
++    );
++    expect(listed.content).toMatch(
++      /<external_data source="routine run error">\nEAGAIN: resource temporarily unavailable, posix_spawn 'claude'\n<\/external_data>/,
++    );
+     expect(listed.content).toContain("skipped (previous_running)");
+     expect(listed.content).toContain("reported");
+     expect(listed.content).toContain("Olhe o Sentry.");

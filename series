@@ -9,3 +9,4 @@
 09-upstream-645-browser-downloads.patch
 10-fork-2-slack-triggers.patch
 11-fork-3-browser-editors-pastes.patch
+12-fork-local-db-compose.patch

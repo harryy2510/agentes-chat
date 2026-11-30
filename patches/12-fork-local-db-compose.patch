@@ -1,0 +1,40 @@
+From 02a93d635a734496516d2154739fd7f3d967a641 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 19:32:36 +0000
+Subject: [PATCH] Local Postgres for running and testing the code
+
+docker compose -f docker-compose.db.yml up -d starts Postgres 18 with pgvector on
+127.0.0.1:5432 (user, password and database: agentes), with its data in a named volume.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Agentes <noreply@agentes.chat>
+---
+ docker-compose.db.yml | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+ create mode 100644 docker-compose.db.yml
+
+diff --git a/docker-compose.db.yml b/docker-compose.db.yml
+new file mode 100644
+index 0000000..384340e
+--- /dev/null
++++ b/docker-compose.db.yml
+@@ -0,0 +1,16 @@
++services:
++  db:
++    image: pgvector/pgvector:0.8.7-pg18
++    shm_size: 1gb
++    environment:
++      POSTGRES_USER: agentes
++      POSTGRES_PASSWORD: agentes
++      POSTGRES_DB: agentes
++    ports:
++      - "127.0.0.1:5432:5432"
++    volumes:
++      - pgdata:/var/lib/postgresql
++    restart: unless-stopped
++
++volumes:
++  pgdata:
+-- 
+2.53.0
+

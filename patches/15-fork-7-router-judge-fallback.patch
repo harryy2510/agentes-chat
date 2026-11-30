@@ -1,0 +1,356 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 21:42:48 +0000
+Subject: [PATCH] feat(engine): top-tier fallback with a visible warning when the router's judge fails
+
+Source: harryy2510/agentes-chat#7 at 3eb24892d1, as is
+---
+ packages/engine/src/auto-model.ts           | 23 ++++++++--
+ packages/engine/src/continuation.ts         | 14 +++---
+ packages/engine/src/executor.ts             |  8 +++-
+ packages/engine/test/auto-model.test.ts     | 47 +++++++++++++++------
+ packages/engine/test/follow-through.test.ts | 26 ++++++++----
+ packages/engine/test/run-speed.test.ts      | 10 ++---
+ packages/engine/test/usage-pause.test.ts    |  6 +--
+ 7 files changed, 96 insertions(+), 38 deletions(-)
+
+diff --git a/packages/engine/src/auto-model.ts b/packages/engine/src/auto-model.ts
+index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..77457bbb09f45ba027a613caa044e9e002f6f78c 100644
+--- a/packages/engine/src/auto-model.ts
++++ b/packages/engine/src/auto-model.ts
+@@ -60,15 +60,32 @@ export interface AutoModelRecord extends AutoChoice {
+   apiModel?: string;
+ }
+ 
+-/** What a run that couldn't ask thinks with: the everyday model, ordinary effort. */
++/**
++ * What a run that couldn't ask thinks with. A judge that didn't answer, failed or doesn't exist is never a quiet drop
++ * to a weaker model: the run takes the top tier at high effort, on the agent's own key or plan, and says so
++ * (`judgeWarning`). Only a resumed run with no record of its choice (`kept`) stays on the everyday model.
++ */
+ export function fallbackChoice(source: Exclude<AutoChoice["source"], "judge" | "conversation">): AutoChoice {
+   const why: Record<typeof source, string> = {
+     timeout: "The judge didn't answer in time",
+     error: "The judge failed",
+-    none: "No judge on this server",
++    none: "No judge model available",
+     kept: "Resumed without a choice",
+   };
+-  return { tier: "medium", effort: "medium", reason: `${why[source]}: medium tier, medium effort.`, source };
++  if (source === "kept")
++    return { tier: "medium", effort: "medium", reason: `${why[source]}: medium tier, medium effort.`, source };
++  return { tier: "large", effort: "high", reason: `${why[source]}: top tier, high effort.`, source };
++}
++
++/** The judge couldn't choose: the run went to the top tier (`fallbackChoice`). */
++export const judgeFailed = (choice: Pick<AutoChoice, "source">) =>
++  choice.source === "timeout" || choice.source === "error" || choice.source === "none";
++
++/** The warning a run's trail carries when its judge failed ("No judge model available: using opus at high effort"). */
++export function judgeWarning(choice: AutoChoice, model: string | null, effort: AutoEffort | null): string | null {
++  if (!judgeFailed(choice)) return null;
++  const why = choice.reason.split(":")[0] ?? "The judge failed";
++  return `${why}: using ${model ?? "the top tier"} at ${effort ?? choice.effort} effort`;
+ }
+ 
+ /** Never the small tier: with a long tool list, the smallest models miss tools they have and give up on the task. */
+diff --git a/packages/engine/src/continuation.ts b/packages/engine/src/continuation.ts
+index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc3e8d0a0b4c97594b0cb2cda483b9af10720417 100644
+--- a/packages/engine/src/continuation.ts
++++ b/packages/engine/src/continuation.ts
+@@ -13,7 +13,6 @@ import { isAgentOnlyDm } from "./dms";
+ import { decisionNudge, FOLLOW_THROUGH_NUDGE, FOLLOW_THROUGH_NUDGE_DM, MISSION_ASK_NUDGE } from "./follow-through";
+ import { cutText, cutTextEnd } from "./format";
+ import { type Judge, JudgeBudgetError } from "./judge";
+-import { PLATFORM_CAP } from "./limits";
+ import type { NoticeKind } from "./notices";
+ import { notifyRunFailed } from "./notification-producers";
+ import { ANSWER_NUDGE } from "./reply-policy";
+@@ -64,6 +63,9 @@ export interface ContinuationState {
+   unbackedNudged?: boolean;
+ }
+ 
++/** What a turn's step says when its end check failed. */
++export const JUDGE_ERROR_WARNING = "The turn-end check failed: the agent checks its own work instead";
++
+ export type ContinuationVerdict = "done" | "continue" | "ask" | "untried" | "secret" | "unbacked";
+ 
+ /**
+@@ -765,11 +767,11 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
+   let verdict: ContinuationVerdict;
+   try {
+     verdict = await t.verdict();
+-  } catch (error) {
+-    // Refused past the platform AI for the month, the check would end every turn as done: once per run, the agent
+-    // checks itself instead. Any other failure (no Jev on this server, a judge down or slow) ends as done, or every
+-    // reply there would wait one more turn.
+-    if (canNudge && !t.state.uncheckedNudged && error instanceof Error && error.message === PLATFORM_CAP)
++  } catch {
++    // A check that couldn't run (past the platform AI for the month, no judge model, one down or slow) never ends the
++    // turn early: once per run, the agent checks itself instead, and the step says the check failed
++    // (`JUDGE_ERROR_WARNING`). The next failure ends the run as done: bounded.
++    if (canNudge && !t.state.uncheckedNudged)
+       return {
+         outcome: "continue",
+         rule: "untried",
+diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
+index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..e474b12d1f028834af5b57b090bf958246f1041b 100644
+--- a/packages/engine/src/executor.ts
++++ b/packages/engine/src/executor.ts
+@@ -68,6 +68,7 @@ import {
+   chooseAutoModel,
+   fallbackChoice,
+   inMission,
++  judgeWarning,
+   keptAutoChoice,
+   needsAutoChoice,
+   orgAutoModels,
+@@ -230,6 +231,7 @@ import {
+   decideTurnEnd,
+   heldNudge,
+   heldReplyRead,
++  JUDGE_ERROR_WARNING,
+   type LearnSignal,
+   localPathsCited,
+   repeatedCalls,
+@@ -3841,7 +3843,9 @@ async function executeRunInner(
+         reason: choice.reason,
+         source: choice.source,
+       };
+-      later(() => addRunStep(db, run, "context", { autoModel: chosen }));
++      // A judge that couldn't choose is never a quiet switch: the run's trail says which model it took instead.
++      const warning = judgeWarning(choice, chosen.model, chosen.effort);
++      later(() => addRunStep(db, run, "context", { autoModel: chosen, ...(warning ? { warning } : {}) }));
+       if (choice.source === "judge" && choice.tier === "small" && choice.effort === "low" && !run.background)
+         t.system = [...t.system, { turn: true, found: true, text: QUICK_TURN_NOTE } as ContextBlock];
+       later(() => saveTranscript(db, t));
+@@ -6907,6 +6911,7 @@ async function executeRunInner(
+         later(() =>
+           addRunStep(db, run, "context", {
+             continuation: recorded,
++            ...(decision.judgeError ? { warning: JUDGE_ERROR_WARNING } : {}),
+             ...(decision.outcome === "continue"
+               ? {
+                   nudged: decision.judgeError
+@@ -7184,6 +7189,7 @@ async function executeRunInner(
+       later(() =>
+         addRunStep(db, run, "context", {
+           continuation: recorded,
++          ...(decision.judgeError ? { warning: JUDGE_ERROR_WARNING } : {}),
+           ...(decision.outcome === "continue"
+             ? { nudged: decision.judgeError ? "unchecked" : (nudgedAs ?? (plan.missionId ? "mission_ask" : "ask")) }
+             : {}),
+diff --git a/packages/engine/test/auto-model.test.ts b/packages/engine/test/auto-model.test.ts
+index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95cb904ab24 100644
+--- a/packages/engine/test/auto-model.test.ts
++++ b/packages/engine/test/auto-model.test.ts
+@@ -30,6 +30,7 @@ import {
+   getAgent,
+   isBrainEffortSetting,
+   type Judge,
++  judgeWarning,
+   keptAutoChoice,
+   NEW_AGENT_DEFAULTS,
+   needsAutoChoice,
+@@ -153,14 +154,21 @@ describe("chooseAutoModel", () => {
+     expect(await chooseAutoModel(judged("medium", 0.4), { ...asked, mission: true })).toMatchObject({ effort: "high" });
+   });
+ 
+-  test("never blocks the run: a timeout, a failure or an answer off the list is medium/medium, and says why", async () => {
++  test("never blocks the run: a timeout, a failure or an answer off the list is the top tier at high effort, and says why", async () => {
+     const slow: Judge = { name: "slow", ask: () => new Promise(() => {}) };
+     expect(await chooseAutoModel(slow, { ...input, timeoutMs: 5 })).toEqual({
+-      tier: "medium",
+-      effort: "medium",
+-      reason: "The judge didn't answer in time: medium tier, medium effort.",
++      tier: "large",
++      effort: "high",
++      reason: "The judge didn't answer in time: top tier, high effort.",
+       source: "timeout",
+     });
++    expect(fallbackChoice("none")).toMatchObject({ tier: "large", effort: "high", source: "none" });
++    // A resumed run with no record keeps the everyday model: nothing failed.
++    expect(fallbackChoice("kept")).toMatchObject({ tier: "medium", effort: "medium" });
++    expect(judgeWarning(fallbackChoice("none"), "claude-opus-5-5", "high")).toBe(
++      "No judge model available: using claude-opus-5-5 at high effort",
++    );
++    expect(judgeWarning(fallbackChoice("kept"), "claude-sonnet-5-5", "medium")).toBeNull();
+     // Past 0.8 s the run doesn't wait for it.
+     const late: Judge = { name: "late", ask: () => Bun.sleep(900).then(() => ({})) };
+     expect(await chooseAutoModel(late, input)).toMatchObject({ source: "timeout" });
+@@ -170,9 +178,9 @@ describe("chooseAutoModel", () => {
+         throw new Error("down");
+       },
+     };
+-    expect(await chooseAutoModel(broken, input)).toMatchObject({ tier: "medium", effort: "medium", source: "error" });
++    expect(await chooseAutoModel(broken, input)).toMatchObject({ tier: "large", effort: "high", source: "error" });
+     const odd = createFakeJudge((_kind, id) => (id === "tier" ? "huge" : "low"));
+-    expect(await chooseAutoModel(odd, input)).toMatchObject({ tier: "medium", effort: "medium", source: "error" });
++    expect(await chooseAutoModel(odd, input)).toMatchObject({ tier: "large", effort: "high", source: "error" });
+   });
+ });
+ 
+@@ -595,7 +603,7 @@ describe("a run of an agent on Automático", () => {
+     expect(await ask("@dev revisa o PR")).not.toContain("# A quick turn");
+   });
+ 
+-  test("the judge fails: the run still answers, on the medium tier with medium effort, and says why", async () => {
++  test("the judge fails: the run still answers, on the top tier with high effort, and the trail warns", async () => {
+     f = await setup({
+       judge: (kind) => {
+         if (kind === "auto_model") throw new Error("judge down");
+@@ -606,14 +614,29 @@ describe("a run of an agent on Automático", () => {
+     await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { model: AUTO_MODEL });
+     await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "@dev oi" });
+     await drainOutbox(f.db, f.handlers);
+-    expect(f.provider.calls[0]?.request).toMatchObject({ model: "claude-sonnet-5-5", effort: "medium" });
++    expect(f.provider.calls[0]?.request).toMatchObject({ model: "claude-opus-5-5", effort: "high" });
+     const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.kind, "context"));
+-    expect(steps.find((s) => s.data.autoModel)?.data.autoModel).toMatchObject({
+-      tier: "medium",
+-      model: "claude-sonnet-5-5",
++    const step = steps.find((s) => s.data.autoModel);
++    expect(step?.data.autoModel).toMatchObject({
++      tier: "large",
++      model: "claude-opus-5-5",
+       source: "error",
+-      reason: "The judge failed: medium tier, medium effort.",
++      reason: "The judge failed: top tier, high effort.",
+     });
++    expect(step?.data.warning).toBe("The judge failed: using claude-opus-5-5 at high effort");
++  });
++
++  test("no judge model at all: the top tier, and the warning says no judge model was available", async () => {
++    f = await setup({ reply: () => ({ chunks: ["Oi!"] }) });
++    f.context.judge = undefined;
++    await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { model: AUTO_MODEL });
++    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "@dev oi" });
++    await drainOutbox(f.db, f.handlers);
++    expect(f.provider.calls[0]?.request).toMatchObject({ model: "claude-opus-5-5", effort: "high" });
++    const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.kind, "context"));
++    expect(steps.find((s) => s.data.autoModel)?.data.warning).toBe(
++      "No judge model available: using claude-opus-5-5 at high effort",
++    );
+   });
+ 
+   test("an agent with an OpenAI key picks from OpenAI's line", async () => {
+diff --git a/packages/engine/test/follow-through.test.ts b/packages/engine/test/follow-through.test.ts
+index df8e203db13730c51c1186b0f7ce692450ae5294..e6730b81240f99ddc8e0f54996bf862c82acff19 100644
+--- a/packages/engine/test/follow-through.test.ts
++++ b/packages/engine/test/follow-through.test.ts
+@@ -1552,11 +1552,19 @@ describe("a turn end's reads and judgment", () => {
+       outcome: "continue",
+       rule: "promise",
+     });
+-    // A failed judgment, or a failed read, is what it always was (only the platform cap checks itself: below).
++    // A failed judgment never ends the turn early: the agent checks itself once, then the next failure is done.
+     expect((await timed(turn({ verdict: () => Promise.reject(new Error("down")) }))).d).toMatchObject({
+-      outcome: "done",
+-      rule: "judge_error",
++      outcome: "continue",
++      rule: "untried",
++      judgeError: true,
+     });
++    expect(
++      (
++        await timed(
++          turn({ state: { count: 1, uncheckedNudged: true }, verdict: () => Promise.reject(new Error("down")) }),
++        )
++      ).d,
++    ).toMatchObject({ outcome: "done", rule: "judge_error" });
+     expect((await timed(turn({ wakesLater: () => Promise.reject(new Error("db")) }))).d).toMatchObject({
+       outcome: "continue",
+       rule: "promise",
+@@ -1587,10 +1595,11 @@ describe("a turn end's reads and judgment", () => {
+     const routine = await decideTurnEnd(turn({ kind: "routine", verdict: down }));
+     expect(routine).toMatchObject({ outcome: "continue", rule: "untried", judgeError: true });
+     expect(routine.nudge).not.toContain("Not posted yet");
+-    // Out of the turn end's wait (a slow judge), or no judge at all (no Jev key, no small model): done at once.
++    // Out of the turn end's wait (a slow judge), or no judge at all (no Jev key, no small model): the same self-check.
+     expect(await decideTurnEnd(turn({ verdict: () => Promise.reject(new JudgeBudgetError()) }))).toMatchObject({
+-      outcome: "done",
+-      rule: "judge_error",
++      outcome: "continue",
++      rule: "untried",
++      judgeError: true,
+     });
+     const noJudge = withJudgeFallback(
+       {
+@@ -1605,8 +1614,9 @@ describe("a turn end's reads and judgment", () => {
+     const askNoJudge = () => noJudge.ask({ orgId: "org-1", kind: "continuation", state: {}, questions: {} });
+     expect(await askNoJudge().catch((e: unknown) => e)).toBeInstanceOf(JevOffError);
+     expect(await decideTurnEnd(turn({ verdict: () => askNoJudge().then(() => "done" as const) }))).toMatchObject({
+-      outcome: "done",
+-      rule: "judge_error",
++      outcome: "continue",
++      rule: "untried",
++      judgeError: true,
+     });
+   });
+ });
+diff --git a/packages/engine/test/run-speed.test.ts b/packages/engine/test/run-speed.test.ts
+index 3914b0db28147c97f7dc153d36cde6e75bcb1f37..ee2376e2b27c97e0e1d676f9b47eac8c4f3a2235 100644
+--- a/packages/engine/test/run-speed.test.ts
++++ b/packages/engine/test/run-speed.test.ts
+@@ -11,7 +11,7 @@ import {
+   TURN_END_CHECK_BUDGET_MS,
+   withJudgeBudget,
+ } from "../src";
+-import { continuationVerdict } from "../src/continuation";
++import { continuationVerdict, JUDGE_ERROR_WARNING } from "../src/continuation";
+ import { type Fixture, setup } from "./fixtures";
+ 
+ /**
+@@ -178,9 +178,9 @@ test("the small model judging without Jev: the questions lead as a cached prefix
+   const user = textOf(followThrough?.messages[0]?.content ?? "");
+   expect(JSON.parse(user)).toEqual({ state: expect.any(Object) });
+   const steps = await f.db.select().from(schema.agentRunSteps);
+-  // A small model that fails is no platform cap: the turn ends as done, with no self-check turn.
+-  expect(steps.some((s) => (s.data.continuation as { rule?: string } | undefined)?.rule === "judge_error")).toBe(true);
+-  expect(steps.filter((s) => s.data.nudged === "unchecked")).toHaveLength(0);
++  // A small model that fails never ends the turn early: one self-check turn, warned on the step, then done.
++  expect(steps.some((s) => s.data.warning === JUDGE_ERROR_WARNING)).toBe(true);
++  expect(steps.filter((s) => s.data.nudged === "unchecked")).toHaveLength(1);
+   expect(posted.filter((m) => m.body === "Pronto: está salvo.")).toHaveLength(1);
+ });
+ 
+@@ -206,7 +206,7 @@ test("a turn end's checks share one wait: a checker that never answers holds the
+   expect(elapsed).toBeGreaterThanOrEqual(TURN_END_CHECK_BUDGET_MS - 50);
+   expect(elapsed).toBeLessThan(TURN_END_CHECK_BUDGET_MS + 3_000);
+   const steps = await f.db.select().from(schema.agentRunSteps);
+-  expect(steps.some((s) => (s.data.continuation as { rule?: string } | undefined)?.rule === "judge_error")).toBe(true);
++  expect(steps.some((s) => s.data.warning === JUDGE_ERROR_WARNING)).toBe(true);
+ });
+ 
+ test("withJudgeBudget: one wait for all of a turn end's checks; after a timeout the run's later checks fail at once", async () => {
+diff --git a/packages/engine/test/usage-pause.test.ts b/packages/engine/test/usage-pause.test.ts
+index 2aca0cf89fd12328552d5fbdc8804c226e14af96..d0f63e34292fdd48d70f9720ae248cd6849fd9e9 100644
+--- a/packages/engine/test/usage-pause.test.ts
++++ b/packages/engine/test/usage-pause.test.ts
+@@ -2100,7 +2100,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
+     );
+     await post(f, "@dev oi");
+     await drainOutbox(f.db, accountHandlers(f, brain));
+-    expect(seen.map((t) => t.model)).toEqual(["sonnet", "deepseek-v4.1-flash"]);
++    expect(seen.map((t) => t.model)).toEqual(["opus", "deepseek-v4.1-flash"]);
+     const [run] = await runs(f);
+     expect(run?.status).toBe("done");
+     expect(await notes(f, "plan_model_off_wait")).toEqual([]);
+@@ -2119,7 +2119,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
+     const { brain, seen } = scripted(() => [{ type: "error", code: "claude_failed", message: FORBIDDEN }]);
+     await post(f, "@dev oi");
+     await drainOutbox(f.db, accountHandlers(f, brain));
+-    expect(seen.map((t) => t.model)).toEqual(["sonnet", "glm-5.3"]);
++    expect(seen.map((t) => t.model)).toEqual(["opus", "glm-5.3"]);
+     expect(waitOf((await runs(f))[0])).toMatchObject({ scope: "off" });
+     const [note] = await notes(f, "plan_model_off_wait");
+     expect(note?.meta.bodyParams).toMatchObject({ model: "GLM-5.3" });
+@@ -2133,7 +2133,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
+     );
+     await post(f, "@dev oi");
+     await drainOutbox(f.db, accountHandlers(f, brain));
+-    expect(seen.map((t) => t.model)).toEqual(["sonnet", "glm-5.3"]);
++    expect(seen.map((t) => t.model)).toEqual(["opus", "glm-5.3"]);
+     const replies = (await listMessages(f.db, f.owner.id, f.org.id, f.general.id, {})).filter(
+       (m) => m.author.type === "agent" && m.body === "feito",
+     );

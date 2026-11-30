@@ -1,0 +1,2018 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 21:44:18 +0000
+Subject: [PATCH] feat(telegram): triggers for private messages, mentions, group messages and reactions
+
+Source: harryy2510/agentes-chat#9 at 43e3b40aa4, merged onto the Slack triggers (#2, #4) and several bots (#10): event lists, templates and labels kept side by side; its Telegram events also carry #10's bot details and connection id
+---
+ apps/mobile/src/features/routines/logic.ts    |   4 +
+ apps/web/src/pages/RoutinesPage.tsx           |   4 +
+ ...70-social-and-ads-connectors-of-our-own.md |   7 +-
+ packages/client/src/api/types.ts              |   6 +-
+ packages/client/src/lib/routine-templates.ts  |  17 ++
+ packages/db/src/schema/connectors.ts          |   5 +-
+ .../engine/src/connectors/native/index.ts     |  57 ++++---
+ .../engine/src/connectors/native/telegram.ts  | 148 +++++++++++++++---
+ packages/engine/src/routines.ts               |   8 +
+ packages/engine/src/schedule-tools.ts         |   5 +
+ packages/engine/test/native-telegram.test.ts  |  62 ++++++++
+ packages/i18n/src/en.ts                       |  30 +++-
+ packages/i18n/src/locales/de.json             |  26 ++-
+ packages/i18n/src/locales/de.source.json      |  50 +++++-
+ packages/i18n/src/locales/es.json             |  26 ++-
+ packages/i18n/src/locales/es.source.json      |  50 +++++-
+ packages/i18n/src/locales/fr.json             |  26 ++-
+ packages/i18n/src/locales/fr.source.json      |  50 +++++-
+ packages/i18n/src/locales/id.json             |  26 ++-
+ packages/i18n/src/locales/id.source.json      |  50 +++++-
+ packages/i18n/src/locales/it.json             |  26 ++-
+ packages/i18n/src/locales/it.source.json      |  50 +++++-
+ packages/i18n/src/locales/ja.json             |  26 ++-
+ packages/i18n/src/locales/ja.source.json      |  50 +++++-
+ packages/i18n/src/locales/ko.json             |  26 ++-
+ packages/i18n/src/locales/ko.source.json      |  50 +++++-
+ packages/i18n/src/locales/nl.json             |  26 ++-
+ packages/i18n/src/locales/nl.source.json      |  50 +++++-
+ packages/i18n/src/locales/pl.json             |  26 ++-
+ packages/i18n/src/locales/pl.source.json      |  50 +++++-
+ packages/i18n/src/locales/ru.json             |  26 ++-
+ packages/i18n/src/locales/ru.source.json      |  50 +++++-
+ packages/i18n/src/locales/tr.json             |  26 ++-
+ packages/i18n/src/locales/tr.source.json      |  50 +++++-
+ packages/i18n/src/locales/zh-Hans.json        |  26 ++-
+ packages/i18n/src/locales/zh-Hans.source.json |  50 +++++-
+ packages/i18n/src/pt-BR.ts                    |  30 +++-
+ 37 files changed, 1222 insertions(+), 73 deletions(-)
+
+diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
+index 239ef82775fa5df43b4bdef5a2a546f63a1c7472..2edc0e21eda1265ab030dd193cb4fda864250ef3 100644
+--- a/apps/mobile/src/features/routines/logic.ts
++++ b/apps/mobile/src/features/routines/logic.ts
+@@ -35,6 +35,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+   "slack.channel_message",
+   "slack.reaction",
+   "slack.member_joined",
++  "telegram.dm",
++  "telegram.mention",
++  "telegram.group_message",
++  "telegram.reaction",
+ ];
+ 
+ /** Started by something happening (an event, an email, a webhook call), not by the clock. */
+diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
+index a6b9db96193fc7817fdd286438768669f207a1a8..940ca33ab42d75cac5e0797cc15e42bcae1bdbbe 100644
+--- a/apps/web/src/pages/RoutinesPage.tsx
++++ b/apps/web/src/pages/RoutinesPage.tsx
+@@ -207,6 +207,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+   "slack.channel_message",
+   "slack.reaction",
+   "slack.member_joined",
++  "telegram.dm",
++  "telegram.mention",
++  "telegram.group_message",
++  "telegram.reaction",
+ ];
+ 
+ /** Started by something happening (an event, an email, a webhook call), not by the clock. */
+diff --git a/docs/adr/0170-social-and-ads-connectors-of-our-own.md b/docs/adr/0170-social-and-ads-connectors-of-our-own.md
+index 633a152dfcd6ab79e28573b2681152a11ae9167d..88a9b230bd44aef9f14bde8847f6a75780a0ffd5 100644
+--- a/docs/adr/0170-social-and-ads-connectors-of-our-own.md
++++ b/docs/adr/0170-social-and-ads-connectors-of-our-own.md
+@@ -253,7 +253,12 @@ WhatsApp connect through Composio's own apps, in another change.
+    days), so `list_chats` follows `my_chat_member` (added, removed, made admin) and `read_messages` reads a chat's last
+    ones. A message in a private chat with the bot, or one in a group that mentions or answers it, fires the routines
+    whose trigger is that bot (ADR 0053 events, dedupe `telegram:{connectionId}:{update_id}`), so an agent can answer
+-   people on Telegram through a routine its creator set up.
++   people on Telegram through a routine its creator set up. Narrower triggers sit beside it: `telegram.dm` (a private
++   chat only), `telegram.mention` (a mention or answer in a group), `telegram.group_message` (any other message of a
++   group the bot reads: privacy mode off in @BotFather, or the bot an admin) and `telegram.reaction` (an emoji added
++   to a message, `message_reaction`, which Telegram sends only when asked by name and only where the bot is an admin;
++   a webhook keeps the list `setWebhook` gave it, so a bot connected before needs reconnecting). `telegram.message`
++   still fires for a private message and a mention, so existing routines keep working.
+ 6. **Errors and limits, in words, with one way out.** One `call` per service maps the vendor's answer to the tool
+    result the agent reads (`isError`, `data.code`), as `composioFailure` does, and the agent's reply carries it to the
+    person:
+diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
+index f19eb3d72a8ba0643724fa0a02f98929fd257dfb..970be144300e1cfb525d01327b0f583e26d5407d 100644
+--- a/packages/client/src/api/types.ts
++++ b/packages/client/src/api/types.ts
+@@ -4845,7 +4845,11 @@ export type RoutineEvent =
+   | "slack.mention"
+   | "slack.channel_message"
+   | "slack.reaction"
+-  | "slack.member_joined";
++  | "slack.member_joined"
++  | "telegram.dm"
++  | "telegram.mention"
++  | "telegram.group_message"
++  | "telegram.reaction";
+ 
+ /**
+  * The rule as the API sends it: monthly/yearly positions are in `byWeekday`
+diff --git a/packages/client/src/lib/routine-templates.ts b/packages/client/src/lib/routine-templates.ts
+index 418d5d28c0ebd58806d8996c1836facf556cb49f..adb71652056190a3919d9899cd2211b735a20612 100644
+--- a/packages/client/src/lib/routine-templates.ts
++++ b/packages/client/src/lib/routine-templates.ts
+@@ -77,6 +77,14 @@ export const ROUTINE_TEMPLATES = [
+   { key: "unanswered", area: "team", kind: "schedule", rule: weekdays("16:00") },
+   { key: "week", area: "team", kind: "schedule", rule: weekly("FR", "17:00"), report: "always" },
+   { key: "slackMention", area: "team", kind: "event", event: "slack.mention", report: "always", apps: ["slack-app"] },
++  {
++    key: "telegramMention",
++    area: "team",
++    kind: "event",
++    event: "telegram.mention",
++    report: "always",
++    apps: ["telegram"],
++  },
+   { key: "leads", area: "sales", kind: "schedule", rule: weekdays("09:00"), apps: CRM },
+   { key: "stalled", area: "sales", kind: "schedule", rule: weekly("MO", "09:00"), apps: CRM },
+   { key: "prospects", area: "sales", kind: "schedule", rule: weekly("MO", "08:00"), report: "always" },
+@@ -89,6 +97,14 @@ export const ROUTINE_TEMPLATES = [
+     event: "slack.channel_message",
+     apps: ["slack-app"],
+   },
++  { key: "telegramDm", area: "support", kind: "event", event: "telegram.dm", report: "always", apps: ["telegram"] },
++  {
++    key: "telegramQuestions",
++    area: "support",
++    kind: "event",
++    event: "telegram.group_message",
++    apps: ["telegram"],
++  },
+   { key: "inbox", area: "support", kind: "schedule", rule: weekdays("09:00", "14:00"), mailbox: true },
+   { key: "tickets", area: "support", kind: "schedule", rule: weekdays("09:00", "14:00"), apps: HELP_DESK },
+   { key: "themes", area: "support", kind: "schedule", rule: weekly("FR", "16:00"), report: "always", apps: HELP_DESK },
+@@ -116,6 +132,7 @@ export const ROUTINE_TEMPLATES = [
+   { key: "sheet", area: "ops", kind: "schedule", rule: weekdays("11:00"), apps: SHEETS, blank: true },
+   { key: "page", area: "ops", kind: "schedule", rule: everyDay("09:00"), blank: true },
+   { key: "slackReaction", area: "ops", kind: "event", event: "slack.reaction", apps: ["slack-app"] },
++  { key: "telegramReaction", area: "ops", kind: "event", event: "telegram.reaction", apps: ["telegram"] },
+   { key: "newTask", area: "ops", kind: "event", event: "issue.created", report: "always" },
+   { key: "pulse", area: "people", kind: "schedule", rule: weekly("TH", "16:00"), report: "always" },
+   {
+diff --git a/packages/db/src/schema/connectors.ts b/packages/db/src/schema/connectors.ts
+index db3f71fd3d836e340044aef142488f8a491aae42..3691f3f607dec65faa6c7e1918522657d2111201 100644
+--- a/packages/db/src/schema/connectors.ts
++++ b/packages/db/src/schema/connectors.ts
+@@ -454,7 +454,10 @@ export const telegramUpdates = pgTable(
+     senderId: text(),
+     messageId: bigint({ mode: "number" }),
+     text: text(),
+-    /** `message`, `edited`, `sent` (the bot's own) or `member` (the bot added, removed or made admin: `status`). */
++    /**
++     * `message`, `edited`, `sent` (the bot's own), `member` (the bot added, removed or made admin: `status`) or
++     * `reaction` (`text` the emoji added, `message_id` the message it was put on).
++     */
+     kind: text().notNull(),
+     status: text(),
+     receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+diff --git a/packages/engine/src/connectors/native/index.ts b/packages/engine/src/connectors/native/index.ts
+index bfcc2934842fdbcd1befccf50737b3327f8d4326..4583772c560b25b957554efa00a744d93624c25e 100644
+--- a/packages/engine/src/connectors/native/index.ts
++++ b/packages/engine/src/connectors/native/index.ts
+@@ -22,7 +22,7 @@ import { exposedToolName } from "../mcp";
+ import { auditLabel, personalTool, usableConnections } from "../personal";
+ import { NATIVE_SERVICES } from "./services";
+ import { ingestSlackEvent, type SlackEnvelope, setSlackThinking, slackMessageText, slackSignatureOk } from "./slack";
+-import { ingestTelegramUpdates, pollTelegram, type TgUpdate } from "./telegram";
++import { ingestTelegramUpdates, pollTelegram, type TelegramHeard, type TelegramKind, type TgUpdate } from "./telegram";
+ import { type NativeCall, NativeError } from "./types";
+ 
+ /** The answer an agent reads for a vendor's refusal: its words and one way out (`data.code`). */
+@@ -192,29 +192,42 @@ function botOf(connection: ConnectorConnection) {
+   };
+ }
+ 
+-/** The messages to the bot fire the routines listening to `telegram.message`, each once. */
+-async function fireTelegramRoutines(
+-  db: Database,
+-  connection: ConnectorConnection,
+-  heard: Awaited<ReturnType<typeof ingestTelegramUpdates>>,
+-) {
++/** Which routines hear what the bot heard. `telegram.message` keeps firing for a private message and a mention. */
++const TELEGRAM_EVENTS: Record<TelegramKind, RoutineEvent[]> = {
++  dm: ["telegram.dm", "telegram.message"],
++  mention: ["telegram.mention", "telegram.message"],
++  group_message: ["telegram.group_message"],
++  reaction: ["telegram.reaction"],
++};
++
++/** What the bot heard fires the routines listening to it, each once. */
++async function fireTelegramRoutines(db: Database, connection: ConnectorConnection, heard: TelegramHeard[]) {
+   let fired = 0;
+   for (const m of heard) {
+-    fired += await fireRoutineEvent(
+-      { db },
+-      connection.orgId,
+-      "telegram.message",
+-      {
+-        summary: `${m.sender ?? "Someone"} wrote to ${connection.accountLabel ?? "the bot"} on Telegram${m.chatTitle ? ` (${m.chatTitle})` : ""}: ${m.text.slice(0, 200)}`,
+-        chat_id: m.chatId,
+-        chat: m.chatTitle,
+-        from: m.sender,
+-        text: m.text,
+-        message_id: m.messageId,
+-        ...botOf(connection),
+-      },
+-      { dedupeKey: `telegram:${connection.id}:${m.updateId}`, connectionId: connection.id },
+-    );
++    const did =
++      m.kind === "reaction"
++        ? `reacted ${m.reaction} to a message of`
++        : m.kind === "group_message"
++          ? "wrote in a group of"
++          : "wrote to";
++    for (const event of TELEGRAM_EVENTS[m.kind]) {
++      fired += await fireRoutineEvent(
++        { db },
++        connection.orgId,
++        event,
++        {
++          summary: `${m.sender ?? "Someone"} ${did} ${connection.accountLabel ?? "the bot"} on Telegram${m.chatTitle ? ` (${m.chatTitle})` : ""}: ${m.text.slice(0, 200)}`,
++          chat_id: m.chatId,
++          chat: m.chatTitle,
++          from: m.sender,
++          text: m.text,
++          message_id: m.messageId,
++          ...(m.reaction ? { reaction: m.reaction } : {}),
++          ...botOf(connection),
++        },
++        { dedupeKey: `telegram:${connection.id}:${m.updateId}`, connectionId: connection.id },
++      );
++    }
+   }
+   return fired;
+ }
+diff --git a/packages/engine/src/connectors/native/telegram.ts b/packages/engine/src/connectors/native/telegram.ts
+index 0cd69986a3c1caa19fb33b8a771783a02d52dd65..1b469fcb0466582ab2f1f9d9de3a80a813817400 100644
+--- a/packages/engine/src/connectors/native/telegram.ts
++++ b/packages/engine/src/connectors/native/telegram.ts
+@@ -119,6 +119,12 @@ interface TgMessage {
+   reply_to_message?: { from?: TgUser };
+   entities?: { type: string; offset: number; length: number; user?: TgUser }[];
+ }
++/** One reaction: an emoji, a custom emoji (Premium) or a paid ⭐. */
++interface TgReaction {
++  type: string;
++  emoji?: string;
++  custom_emoji_id?: string;
++}
+ export interface TgUpdate {
+   update_id: number;
+   message?: TgMessage;
+@@ -126,8 +132,36 @@ export interface TgUpdate {
+   channel_post?: TgMessage;
+   edited_channel_post?: TgMessage;
+   my_chat_member?: { chat: TgChat; from: TgUser; date: number; new_chat_member: { status: string } };
++  /** Someone's reactions to a message changed (only where the bot is an admin). `user` is absent for an anonymous one. */
++  message_reaction?: {
++    chat: TgChat;
++    message_id: number;
++    user?: TgUser;
++    actor_chat?: TgChat;
++    date: number;
++    old_reaction: TgReaction[];
++    new_reaction: TgReaction[];
++  };
+ }
+ 
++/**
++ * What the bot asks Telegram for. `message_reaction` comes only when asked by name, and only from chats where the bot
++ * is an admin. A webhook keeps the list `setWebhook` gave it: a bot connected before reactions were asked for gets
++ * them once it is reconnected; `getUpdates` asks every time.
++ */
++export const TELEGRAM_UPDATES = [
++  "message",
++  "edited_message",
++  "channel_post",
++  "edited_channel_post",
++  "my_chat_member",
++  "message_reaction",
++];
++
++const reactionKey = (r: TgReaction) => `${r.type}:${r.emoji ?? r.custom_emoji_id ?? ""}`;
++const reactionText = (r: TgReaction) =>
++  r.type === "emoji" ? (r.emoji ?? "") : r.type === "paid" ? "⭐" : "[custom emoji]";
++
+ const nameOf = (u?: TgUser) =>
+   u ? [u.first_name, u.last_name].filter(Boolean).join(" ") || (u.username ? `@${u.username}` : String(u.id)) : null;
+ const chatTitle = (c: TgChat) =>
+@@ -164,24 +198,42 @@ export function addressesBot(m: TgMessage, bot: { id: string | null; username: s
+ }
+ 
+ /**
+- * Keeps the updates the bot heard (each once, by `update_id`). Returns the new messages addressed to the bot, for the
+- * routines listening to it.
++ * What the bot heard, for the routines: a private chat with it (`dm`), a mention of it or an answer to it (`mention`),
++ * any other message of a group it reads (`group_message`: privacy mode off in @BotFather, or the bot an admin), or a
++ * reaction someone added to a message (`reaction`: the bot an admin of the chat).
++ */
++export type TelegramKind = "dm" | "mention" | "group_message" | "reaction";
++
++export interface TelegramHeard {
++  kind: TelegramKind;
++  updateId: number;
++  chatId: string;
++  chatTitle: string | null;
++  sender: string | null;
++  /** The message's text; for a reaction, the text of the message it was put on, when the bot heard or sent it. */
++  text: string;
++  messageId: number | null;
++  /** The emoji added, for a reaction. */
++  reaction?: string;
++}
++
++/** Which routines a new message is for; none for a channel's post that doesn't mention the bot. */
++function messageKind(m: TgMessage, addressed: boolean): TelegramKind | null {
++  if (m.chat.type === "private") return "dm";
++  if (addressed) return "mention";
++  return m.chat.type === "group" || m.chat.type === "supergroup" ? "group_message" : null;
++}
++
++/**
++ * Keeps the updates the bot heard (each once, by `update_id`). Returns the new ones the routines listening to it act
++ * on: new messages (not edits), and reactions that added an emoji.
+  */
+ export async function ingestTelegramUpdates(
+   db: Database,
+   connection: NativeConnection,
+   updates: TgUpdate[],
+-): Promise<
+-  {
+-    updateId: number;
+-    chatId: string;
+-    chatTitle: string | null;
+-    sender: string | null;
+-    text: string;
+-    messageId: number | null;
+-  }[]
+-> {
+-  type Row = typeof telegramUpdates.$inferInsert & { updateId: number; addressed: boolean };
++): Promise<TelegramHeard[]> {
++  type Row = typeof telegramUpdates.$inferInsert & { updateId: number; heard: TelegramKind | null };
+   const rows = updates.flatMap((u): Row[] => {
+     const m = u.message ?? u.channel_post ?? u.edited_message ?? u.edited_channel_post;
+     const base = { orgId: connection.orgId, connectionId: connection.id, updateId: u.update_id };
+@@ -198,7 +250,31 @@ export async function ingestTelegramUpdates(
+           text: bodyOf(m).slice(0, MESSAGE_MAX),
+           kind: u.edited_message || u.edited_channel_post ? "edited" : "message",
+           status: null,
+-          addressed: addressesBot(m, { id: connection.accountId, username: connection.accountLabel }),
++          heard:
++            u.edited_message || u.edited_channel_post
++              ? null
++              : messageKind(m, addressesBot(m, { id: connection.accountId, username: connection.accountLabel })),
++        },
++      ];
++    }
++    const reaction = u.message_reaction;
++    if (reaction) {
++      // Only what was added: a reaction taken back fires nothing (still kept, so polling moves past it).
++      const before = new Set(reaction.old_reaction.map(reactionKey));
++      const added = reaction.new_reaction.filter((r) => !before.has(reactionKey(r))).map(reactionText);
++      return [
++        {
++          ...base,
++          chatId: String(reaction.chat.id),
++          chatType: reaction.chat.type,
++          chatTitle: chatTitle(reaction.chat),
++          senderName: nameOf(reaction.user) ?? (reaction.actor_chat ? chatTitle(reaction.actor_chat) : null),
++          senderId: reaction.user ? String(reaction.user.id) : null,
++          messageId: reaction.message_id,
++          text: added.join(" "),
++          kind: "reaction",
++          status: null,
++          heard: added.length > 0 ? "reaction" : null,
+         },
+       ];
+     }
+@@ -216,7 +292,7 @@ export async function ingestTelegramUpdates(
+           text: null,
+           kind: "member",
+           status: member.new_chat_member.status,
+-          addressed: false,
++          heard: null,
+         },
+       ];
+     }
+@@ -225,20 +301,48 @@ export async function ingestTelegramUpdates(
+   if (rows.length === 0) return [];
+   const added = await db
+     .insert(telegramUpdates)
+-    .values(rows.map(({ addressed: _, ...r }) => r))
++    .values(rows.map(({ heard: _, ...r }) => r))
+     .onConflictDoNothing()
+     .returning({ updateId: telegramUpdates.updateId });
+   const fresh = new Set(added.map((a) => a.updateId));
+-  return rows
+-    .filter((r) => r.addressed && r.kind === "message" && fresh.has(r.updateId))
+-    .map((r) => ({
++  const heard: TelegramHeard[] = [];
++  for (const r of rows) {
++    if (!r.heard || !fresh.has(r.updateId)) continue;
++    const one: TelegramHeard = {
++      kind: r.heard,
+       updateId: r.updateId,
+       chatId: r.chatId,
+       chatTitle: r.chatTitle ?? null,
+       sender: r.senderName ?? null,
+       text: r.text ?? "",
+       messageId: r.messageId ?? null,
+-    }));
++    };
++    if (r.heard === "reaction") {
++      // A reaction carries only its emoji: the message it was put on is what a routine reads.
++      one.reaction = one.text;
++      one.text = r.messageId == null ? "" : await keptText(db, connection.id, r.chatId, r.messageId);
++    }
++    heard.push(one);
++  }
++  return heard;
++}
++
++/** The text of a message the bot heard or sent, or "" when it has none of it. */
++async function keptText(db: Database, connectionId: string, chatId: string, messageId: number) {
++  const [row] = await db
++    .select({ text: telegramUpdates.text })
++    .from(telegramUpdates)
++    .where(
++      and(
++        eq(telegramUpdates.connectionId, connectionId),
++        eq(telegramUpdates.chatId, chatId),
++        eq(telegramUpdates.messageId, messageId),
++        inArray(telegramUpdates.kind, ["message", "edited", "sent"]),
++      ),
++    )
++    .orderBy(desc(telegramUpdates.receivedAt))
++    .limit(1);
++  return row?.text ?? "";
+ }
+ 
+ /** Drops what the bot heard more than `TELEGRAM_KEEP_DAYS` ago. */
+@@ -539,7 +643,7 @@ export const telegram: NativeService = {
+     await telegramCall(http, secret, "setWebhook", {
+       url: `${publicBase.replace(/\/$/, "")}${telegramWebhookPath(connection.id)}`,
+       secret_token: webhookSecret,
+-      allowed_updates: ["message", "edited_message", "channel_post", "edited_channel_post", "my_chat_member"],
++      allowed_updates: TELEGRAM_UPDATES,
+     });
+     return { ...secret, webhookSecret };
+   },
+@@ -565,7 +669,7 @@ export async function pollTelegram(
+     offset: last?.id ? last.id + 1 : undefined,
+     limit: 100,
+     timeout: 0,
+-    allowed_updates: ["message", "edited_message", "channel_post", "edited_channel_post", "my_chat_member"],
++    allowed_updates: TELEGRAM_UPDATES,
+   });
+   return ingestTelegramUpdates(db, connection, updates);
+ }
+diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
+index 5575f7043089f21bc06f0959f129f7438786a530..6750a6720589758820a792b3fe9c84bec8c13a95 100644
+--- a/packages/engine/src/routines.ts
++++ b/packages/engine/src/routines.ts
+@@ -185,6 +185,14 @@ export const ROUTINE_EVENTS = [
+   "slack.reaction",
+   /** Someone joins a channel the Slack app is in. */
+   "slack.member_joined",
++  /** Only a private chat with the Telegram bot. */
++  "telegram.dm",
++  /** Only a mention of the Telegram bot, or an answer to it, in a group. */
++  "telegram.mention",
++  /** Any other message in a group the Telegram bot reads (privacy mode off in @BotFather, or the bot an admin). */
++  "telegram.group_message",
++  /** Someone adds a reaction to a message in a chat where the Telegram bot is an admin. */
++  "telegram.reaction",
+ ] as const;
+ export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
+ /** The Slack events a routine may narrow to one channel (a direct message has no channel to pick). */
+diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
+index c0697721d2b5794a94fd68f397abf0b2660659b0..4d8c07c51b593f1add215edaff76214ad9c0536b 100644
+--- a/packages/engine/src/schedule-tools.ts
++++ b/packages/engine/src/schedule-tools.ts
+@@ -194,6 +194,11 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+     "someone writes in a Slack channel the workspace's Slack app is in (not a mention of it, which is slack.mention)",
+   "slack.reaction": "someone reacts with an emoji to a message in a Slack channel the workspace's Slack app is in",
+   "slack.member_joined": "someone joins a Slack channel the workspace's Slack app is in",
++  "telegram.dm": "someone writes to the workspace's Telegram bot in a private chat",
++  "telegram.mention": "someone mentions or replies to the workspace's Telegram bot in a group",
++  "telegram.group_message":
++    "someone writes in a Telegram group the workspace's bot reads (not a mention of it, which is telegram.mention; needs privacy mode off in @BotFather, or the bot an admin)",
++  "telegram.reaction": "someone adds a reaction to a message in a Telegram chat where the workspace's bot is an admin",
+ };
+ 
+ /** The zone a routine's times are read in (schedules and one-offs have their own). */
+diff --git a/packages/engine/test/native-telegram.test.ts b/packages/engine/test/native-telegram.test.ts
+index 53b5158258fc36695ca0b8335568ec25f1c8155f..b64e91cb7df8b3d437001e3097897ed9ff4f1981 100644
+--- a/packages/engine/test/native-telegram.test.ts
++++ b/packages/engine/test/native-telegram.test.ts
+@@ -141,6 +141,68 @@ test("the webhook keeps what the bot heard, a message to it fires its routines o
+   expect(await f.db.select().from(schema.telegramUpdates)).toHaveLength(3);
+ });
+ 
++test("a routine picks what it hears: a private message, a mention, a group message or a reaction", async () => {
++  const tg = fakeTelegram();
++  await world(tg.http);
++  const row = await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
++    connector: "telegram",
++    apiKey: TOKEN,
++  });
++  const setWebhook = tg.calls.find((c) => c.method === "setWebhook");
++  // Reactions come only when asked for by name.
++  expect(setWebhook?.body.allowed_updates).toContain("message_reaction");
++  const secret = String(setWebhook?.body.secret_token);
++  const events = ["telegram.dm", "telegram.mention", "telegram.group_message", "telegram.reaction"] as const;
++  for (const e of [...events, "telegram.message"] as const) {
++    await createRoutine(routineDeps(f), f.owner.id, f.org.id, {
++      agentId: f.agent.id,
++      prompt: `On ${e}`,
++      target: { type: "channel", channelId: f.general.id },
++      trigger: { type: "event", event: e },
++    });
++  }
++  const hook = (update: unknown) => handleTelegramWebhook(deps(tg.http), row.id, secret, JSON.stringify(update));
++  const inChat = (id: number, chat: Record<string, unknown>, text: string, entities: unknown[] = []) => ({
++    update_id: id,
++    message: { message_id: id, date: 1, chat, from: { id: 1, first_name: "Bia" }, text, entities },
++  });
++  const group = { id: -100, type: "supergroup", title: "Acme" };
++  const react = (id: number, old: unknown[], now: unknown[]) => ({
++    update_id: id,
++    message_reaction: {
++      chat: group,
++      message_id: 3,
++      user: { id: 1, first_name: "Bia" },
++      date: 1,
++      old_reaction: old,
++      new_reaction: now,
++    },
++  });
++  const fired = async () =>
++    (await f.db.select().from(schema.routineRuns)).map((r) => [r.event?.type, r.event?.text, r.event?.reaction]);
++
++  // A private message: its own routine and telegram.message, as before.
++  expect(await hook(privateMessage(1, "Oi"))).toEqual({ fired: 2 });
++  // A mention in a group: its own routine and telegram.message.
++  const mention = inChat(2, group, "@acme_bot qual o horário?", [{ type: "mention", offset: 0, length: 9 }]);
++  expect(await hook(mention)).toEqual({ fired: 2 });
++  // Any other message of a group: only the group routine, once.
++  expect(await hook(inChat(3, group, "Alguém sabe o horário?"))).toEqual({ fired: 1 });
++  expect(await hook(inChat(3, group, "Alguém sabe o horário?"))).toEqual({ fired: 0 });
++  // A channel's post that doesn't mention the bot is for no routine.
++  expect(await hook(inChat(4, { id: -200, type: "channel", title: "News" }, "Novidades"))).toEqual({ fired: 0 });
++  // An added reaction fires its routine with the message it was put on; one taken back fires nothing.
++  const thumbs = { type: "emoji", emoji: "👍" };
++  expect(await hook(react(5, [], [thumbs]))).toEqual({ fired: 1 });
++  expect(await hook(react(6, [thumbs], []))).toEqual({ fired: 0 });
++
++  // One run each (telegram.message's two events wait in the same run).
++  const runs = await fired();
++  expect(runs.map(([type]) => type).sort()).toEqual([...events, "telegram.message"].sort());
++  expect(runs).toContainEqual(["telegram.reaction", "Alguém sabe o horário?", "👍"]);
++  expect(runs).toContainEqual(["telegram.group_message", "Alguém sabe o horário?", undefined]);
++});
++
+ test("the tools: chats it heard, a chat's messages with its own sends, Telegram's limits in words", async () => {
+   const tg = fakeTelegram();
+   const ctx = await world(tg.http);
+diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
+index ea5d05e43601a697b3697f9a9a89f4e8c4a4cc9f..77f035e4ab7671b00edeb9247e4006f3e3a68362 100644
+--- a/packages/i18n/src/en.ts
++++ b/packages/i18n/src/en.ts
+@@ -10135,6 +10135,30 @@ export const en = {
+         prompt:
+           "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know.",
+       },
++      telegramDm: {
++        name: "Answer Telegram private messages",
++        text: "When someone writes to the Telegram bot in a private chat, the agent answers them there.",
++        prompt:
++          "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful.",
++      },
++      telegramQuestions: {
++        name: "Answer questions in a Telegram group",
++        text: "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with.",
++        prompt:
++          "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post.",
++      },
++      telegramMention: {
++        name: "Answer when mentioned in Telegram",
++        text: "When someone mentions or replies to the Telegram bot in a group, the agent answers there.",
++        prompt:
++          "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful.",
++      },
++      telegramReaction: {
++        name: "Act on a Telegram reaction",
++        text: "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do.",
++        prompt:
++          "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing.",
++      },
+       newTask: {
+         name: "Sort new tasks",
+         text: "When a task is created, the agent reviews it.",
+@@ -10186,7 +10210,11 @@ export const en = {
+       "github.pr_opened": "PR opened on GitHub",
+       "issue.created": "Task created in agentes",
+       "deploy.succeeded": "Deploy finished",
+-      "telegram.message": "Message to the Telegram bot",
++      "telegram.message": "Message to the Telegram bot (private or mention)",
++      "telegram.dm": "Private message to the Telegram bot",
++      "telegram.mention": "Mentioned in Telegram",
++      "telegram.group_message": "Message in a Telegram group",
++      "telegram.reaction": "Reaction in Telegram",
+       "slack.message": "Message to Slack (direct or mention)",
+       "slack.dm": "Direct message to Slack",
+       "slack.mention": "Mentioned in Slack",
+diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
+index 38c8484700d1d6d81f8e0ae5c65e73aba082e469..b51afbcdcc9db38b76ac62e15d9873d4456f8ef8 100644
+--- a/packages/i18n/src/locales/de.json
++++ b/packages/i18n/src/locales/de.json
+@@ -9478,6 +9478,26 @@
+         "text": "Wenn jemand einem Kanal beitritt, in dem die Slack-App ist, begrüßt der Agent die Person dort.",
+         "prompt": "Jemand ist einem Slack-Kanal beigetreten (das Ereignis enthält die Benutzer-ID in from und die Kanal-ID in channel). Poste mit dem Slack-Tool send_message eine kurze, freundliche Begrüßung in diesem Kanal, erwähne die Person als <@Benutzer-ID> und sag in einer Zeile, wofür der Kanal da ist, falls du es weißt."
+       },
++      "telegramDm": {
++        "name": "Private Telegram-Nachrichten beantworten",
++        "text": "Wenn jemand dem Telegram-Bot in einem privaten Chat schreibt, antwortet der Agent dort.",
++        "prompt": "Jemand hat dem Telegram-Bot in einem privaten Chat geschrieben. Antworte mit dem Telegram-Tool send_message im selben Chat (nutze chat_id des Ereignisses und seine message_id als reply_to). Halte dich kurz und hilfreich."
++      },
++      "telegramQuestions": {
++        "name": "Fragen in einer Telegram-Gruppe beantworten",
++        "text": "Wenn jemand in einer Gruppe schreibt, die der Telegram-Bot liest, antwortet der Agent, falls es eine Frage ist, bei der er helfen kann.",
++        "prompt": "Lies die neue Nachricht in der Telegram-Gruppe. Ist es eine Frage, die du beantworten kannst, antworte darauf mit dem Telegram-Tool send_message (nutze chat_id des Ereignisses und seine message_id als reply_to). Ist es keine Frage oder kannst du nicht helfen, tu nichts und poste nichts."
++      },
++      "telegramMention": {
++        "name": "Antworten, wenn man in Telegram erwähnt wird",
++        "text": "Wenn jemand den Telegram-Bot in einer Gruppe erwähnt oder ihm antwortet, antwortet der Agent dort.",
++        "prompt": "Jemand hat den Telegram-Bot in einer Gruppe erwähnt oder ihm geantwortet. Antworte mit dem Telegram-Tool send_message im selben Chat (nutze chat_id des Ereignisses und seine message_id als reply_to). Halte dich kurz und hilfreich."
++      },
++      "telegramReaction": {
++        "name": "Auf eine Telegram-Reaktion reagieren",
++        "text": "Wenn jemand auf eine Nachricht in einem Chat reagiert, in dem der Telegram-Bot Admin ist, entscheidet der Agent, was zu tun ist.",
++        "prompt": "Jemand hat auf eine Telegram-Nachricht reagiert (das Ereignis enthält das Emoji, den Text der Nachricht, falls der Bot sie gesehen hat, sowie chat_id und message_id). Ist die Reaktion ✍, erstelle hier eine Aufgabe aus dieser Nachricht. Bei jeder anderen Reaktion tu nichts."
++      },
+       "newTask": {
+         "name": "Neue Aufgaben sortieren",
+         "text": "Wenn eine Aufgabe entsteht, prüft der Agent sie.",
+@@ -9534,7 +9554,11 @@
+         "succeeded": "Deploy abgeschlossen"
+       },
+       "telegram": {
+-        "message": "Nachricht an den Telegram-Bot"
++        "message": "Nachricht an den Telegram-Bot (privat oder Erwähnung)",
++        "dm": "Private Nachricht an den Telegram-Bot",
++        "mention": "In Telegram erwähnt",
++        "group_message": "Nachricht in einer Telegram-Gruppe",
++        "reaction": "Reaktion in Telegram"
+       },
+       "slack": {
+         "message": "Nachricht an Slack (direkt oder Erwähnung)",
+diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/de.source.json
++++ b/packages/i18n/src/locales/de.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
+index ddbab51941855cc776050956f077620ebb5ee017..7ddaefd9f8eaf7bcc1c853694b9fcea24bdd24ea 100644
+--- a/packages/i18n/src/locales/es.json
++++ b/packages/i18n/src/locales/es.json
+@@ -9754,6 +9754,26 @@
+         "text": "Cuando alguien entra en un canal donde está la app de Slack, el agente le da la bienvenida allí.",
+         "prompt": "Alguien entró en un canal de Slack (el evento trae su ID de usuario en from y el ID del canal en channel). Publica una bienvenida breve y amable en ese canal con la herramienta send_message de Slack, mencionándole como <@ID de usuario>, y di en una línea para qué es el canal si lo sabes."
+       },
++      "telegramDm": {
++        "name": "Responder mensajes privados de Telegram",
++        "text": "Cuando alguien escribe al bot de Telegram en un chat privado, el agente le responde allí.",
++        "prompt": "Alguien escribió al bot de Telegram en un chat privado. Respóndele con la herramienta send_message de Telegram, en el mismo chat (usa el chat_id del evento y su message_id como reply_to). Sé breve y útil."
++      },
++      "telegramQuestions": {
++        "name": "Responder preguntas en un grupo de Telegram",
++        "text": "Cuando alguien escribe en un grupo que el bot de Telegram lee, el agente responde si es una pregunta en la que puede ayudar.",
++        "prompt": "Lee el mensaje nuevo en el grupo de Telegram. Si es una pregunta que puedes responder, contéstala con la herramienta send_message de Telegram (usa el chat_id del evento y su message_id como reply_to). Si no es una pregunta, o no puedes ayudar, no hagas nada y no publiques."
++      },
++      "telegramMention": {
++        "name": "Responder cuando te mencionan en Telegram",
++        "text": "Cuando alguien menciona o responde al bot de Telegram en un grupo, el agente responde allí.",
++        "prompt": "Alguien mencionó o respondió al bot de Telegram en un grupo. Respóndele con la herramienta send_message de Telegram, en el mismo chat (usa el chat_id del evento y su message_id como reply_to). Sé breve y útil."
++      },
++      "telegramReaction": {
++        "name": "Actuar ante una reacción de Telegram",
++        "text": "Cuando alguien reacciona a un mensaje en un chat donde el bot de Telegram es admin, el agente decide qué hacer.",
++        "prompt": "Alguien reaccionó a un mensaje de Telegram (el evento trae el emoji, el texto del mensaje si el bot lo vio, y su chat_id y message_id). Si la reacción es ✍, crea aquí una tarea a partir de ese mensaje. Con cualquier otra reacción, no hagas nada."
++      },
+       "newTask": {
+         "name": "Ordenar tareas nuevas",
+         "text": "Cuando se cree una tarea, el agente la revisa.",
+@@ -9810,7 +9830,11 @@
+         "succeeded": "Deploy terminado"
+       },
+       "telegram": {
+-        "message": "Mensaje al bot de Telegram"
++        "message": "Mensaje al bot de Telegram (privado o mención)",
++        "dm": "Mensaje privado al bot de Telegram",
++        "mention": "Mencionado en Telegram",
++        "group_message": "Mensaje en un grupo de Telegram",
++        "reaction": "Reacción en Telegram"
+       },
+       "slack": {
+         "message": "Mensaje a Slack (directo o mención)",
+diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/es.source.json
++++ b/packages/i18n/src/locales/es.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
+index f36ce48a4b7b017481d56ddced010fd982e43c05..1182ad7bf3bdab913adb38faed61897457be6302 100644
+--- a/packages/i18n/src/locales/fr.json
++++ b/packages/i18n/src/locales/fr.json
+@@ -9807,6 +9807,26 @@
+         "text": "Quand quelqu'un rejoint un canal où se trouve l'app Slack, l'agent l'y accueille.",
+         "prompt": "Quelqu'un a rejoint un canal Slack (l'événement contient son ID d'utilisateur dans from et l'ID du canal dans channel). Publie un court message de bienvenue chaleureux dans ce canal avec l'outil send_message de Slack, en le mentionnant sous la forme <@ID utilisateur>, et dis en une ligne à quoi sert le canal si tu le sais."
+       },
++      "telegramDm": {
++        "name": "Répondre aux messages privés Telegram",
++        "text": "Quand quelqu'un écrit au bot Telegram dans une conversation privée, l'agent lui répond là.",
++        "prompt": "Quelqu'un a écrit au bot Telegram dans une conversation privée. Réponds-lui avec l'outil send_message de Telegram, dans la même conversation (utilise le chat_id de l'événement et son message_id comme reply_to). Sois bref et utile."
++      },
++      "telegramQuestions": {
++        "name": "Répondre aux questions dans un groupe Telegram",
++        "text": "Quand quelqu'un écrit dans un groupe que le bot Telegram lit, l'agent répond si c'est une question pour laquelle il peut aider.",
++        "prompt": "Lis le nouveau message dans le groupe Telegram. Si c'est une question à laquelle tu sais répondre, réponds-y avec l'outil send_message de Telegram (utilise le chat_id de l'événement et son message_id comme reply_to). Si ce n'est pas une question, ou si tu ne peux pas aider, ne fais rien et ne publie rien."
++      },
++      "telegramMention": {
++        "name": "Répondre quand on est mentionné dans Telegram",
++        "text": "Quand quelqu'un mentionne le bot Telegram ou lui répond dans un groupe, l'agent répond là.",
++        "prompt": "Quelqu'un a mentionné le bot Telegram ou lui a répondu dans un groupe. Réponds-lui avec l'outil send_message de Telegram, dans la même conversation (utilise le chat_id de l'événement et son message_id comme reply_to). Sois bref et utile."
++      },
++      "telegramReaction": {
++        "name": "Agir sur une réaction Telegram",
++        "text": "Quand quelqu'un réagit à un message dans une conversation où le bot Telegram est admin, l'agent décide quoi faire.",
++        "prompt": "Quelqu'un a réagi à un message Telegram (l'événement contient l'emoji, le texte du message si le bot l'a vu, son chat_id et son message_id). Si la réaction est ✍, crée ici une tâche à partir de ce message. Pour toute autre réaction, ne fais rien."
++      },
+       "newTask": {
+         "name": "Trier les nouvelles tâches",
+         "text": "À la création d'une tâche, l'agent la vérifie.",
+@@ -9863,7 +9883,11 @@
+         "succeeded": "Déploiement terminé"
+       },
+       "telegram": {
+-        "message": "Message au bot Telegram"
++        "message": "Message au bot Telegram (privé ou mention)",
++        "dm": "Message privé au bot Telegram",
++        "mention": "Mentionné dans Telegram",
++        "group_message": "Message dans un groupe Telegram",
++        "reaction": "Réaction dans Telegram"
+       },
+       "slack": {
+         "message": "Message à Slack (privé ou mention)",
+diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/fr.source.json
++++ b/packages/i18n/src/locales/fr.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
+index c7ed670d9478146f4499b890bf1a38ba51d3ae65..0f37d53c0a67f74f4673a809a4fd51b0a70efc1d 100644
+--- a/packages/i18n/src/locales/id.json
++++ b/packages/i18n/src/locales/id.json
+@@ -9162,6 +9162,26 @@
+         "text": "Saat seseorang bergabung ke kanal tempat aplikasi Slack berada, agen menyambutnya di sana.",
+         "prompt": "Seseorang bergabung ke kanal Slack (event berisi ID penggunanya di from dan ID kanal di channel). Kirim sambutan singkat dan ramah di kanal itu dengan alat send_message Slack, sebut dia sebagai <@ID pengguna>, dan jelaskan dalam satu baris untuk apa kanal itu jika kamu tahu."
+       },
++      "telegramDm": {
++        "name": "Balas pesan pribadi Telegram",
++        "text": "Saat seseorang menulis ke bot Telegram di chat pribadi, agen membalasnya di sana.",
++        "prompt": "Seseorang menulis ke bot Telegram di chat pribadi. Balas dengan alat send_message Telegram, di chat yang sama (gunakan chat_id dari event dan message_id-nya sebagai reply_to). Singkat dan membantu."
++      },
++      "telegramQuestions": {
++        "name": "Jawab pertanyaan di grup Telegram",
++        "text": "Saat seseorang menulis di grup yang dibaca bot Telegram, agen menjawab jika itu pertanyaan yang bisa dibantunya.",
++        "prompt": "Baca pesan baru di grup Telegram. Jika itu pertanyaan yang bisa kamu jawab, balas pesan itu dengan alat send_message Telegram (gunakan chat_id dari event dan message_id-nya sebagai reply_to). Jika bukan pertanyaan, atau kamu tidak bisa membantu, jangan lakukan apa pun dan jangan memposting."
++      },
++      "telegramMention": {
++        "name": "Balas saat disebut di Telegram",
++        "text": "Saat seseorang menyebut atau membalas bot Telegram di grup, agen membalas di sana.",
++        "prompt": "Seseorang menyebut atau membalas bot Telegram di grup. Balas dengan alat send_message Telegram, di chat yang sama (gunakan chat_id dari event dan message_id-nya sebagai reply_to). Singkat dan membantu."
++      },
++      "telegramReaction": {
++        "name": "Bertindak atas reaksi Telegram",
++        "text": "Saat seseorang memberi reaksi pada pesan di chat tempat bot Telegram menjadi admin, agen memutuskan apa yang dilakukan.",
++        "prompt": "Seseorang memberi reaksi pada pesan Telegram (event berisi emoji, teks pesan jika bot melihatnya, serta chat_id dan message_id-nya). Jika reaksinya ✍, buat tugas di sini dari pesan itu. Untuk reaksi lain, jangan lakukan apa pun."
++      },
+       "newTask": {
+         "name": "Rapikan tugas baru",
+         "text": "Saat tugas dibuat, agen memeriksanya.",
+@@ -9218,7 +9238,11 @@
+         "succeeded": "Deploy selesai"
+       },
+       "telegram": {
+-        "message": "Pesan ke bot Telegram"
++        "message": "Pesan ke bot Telegram (pribadi atau sebutan)",
++        "dm": "Pesan pribadi ke bot Telegram",
++        "mention": "Disebut di Telegram",
++        "group_message": "Pesan di grup Telegram",
++        "reaction": "Reaksi di Telegram"
+       },
+       "slack": {
+         "message": "Pesan ke Slack (langsung atau sebutan)",
+diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/id.source.json
++++ b/packages/i18n/src/locales/id.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
+index 3d3c2b51b3f4871c501606e4d389f775015b8272..d5ea16343583e81b4838197058227dbd48ba53d1 100644
+--- a/packages/i18n/src/locales/it.json
++++ b/packages/i18n/src/locales/it.json
+@@ -9819,6 +9819,26 @@
+         "text": "Quando qualcuno entra in un canale in cui c'è l'app Slack, l'agente gli dà il benvenuto lì.",
+         "prompt": "Qualcuno è entrato in un canale Slack (l'evento ha il suo ID utente in from e l'ID del canale in channel). Pubblica un benvenuto breve e cordiale in quel canale con lo strumento send_message di Slack, menzionandolo come <@ID utente>, e di' in una riga a cosa serve il canale, se lo sai."
+       },
++      "telegramDm": {
++        "name": "Rispondere ai messaggi privati di Telegram",
++        "text": "Quando qualcuno scrive al bot di Telegram in una chat privata, l'agente gli risponde lì.",
++        "prompt": "Qualcuno ha scritto al bot di Telegram in una chat privata. Rispondigli con lo strumento send_message di Telegram, nella stessa chat (usa il chat_id dell'evento e il suo message_id come reply_to). Sii breve e utile."
++      },
++      "telegramQuestions": {
++        "name": "Rispondere alle domande in un gruppo Telegram",
++        "text": "Quando qualcuno scrive in un gruppo che il bot di Telegram legge, l'agente risponde se è una domanda su cui può aiutare.",
++        "prompt": "Leggi il nuovo messaggio nel gruppo Telegram. Se è una domanda a cui sai rispondere, rispondi con lo strumento send_message di Telegram (usa il chat_id dell'evento e il suo message_id come reply_to). Se non è una domanda, o non puoi aiutare, non fare nulla e non pubblicare."
++      },
++      "telegramMention": {
++        "name": "Rispondere quando menzionato su Telegram",
++        "text": "Quando qualcuno menziona o risponde al bot di Telegram in un gruppo, l'agente risponde lì.",
++        "prompt": "Qualcuno ha menzionato o risposto al bot di Telegram in un gruppo. Rispondigli con lo strumento send_message di Telegram, nella stessa chat (usa il chat_id dell'evento e il suo message_id come reply_to). Sii breve e utile."
++      },
++      "telegramReaction": {
++        "name": "Agire su una reazione di Telegram",
++        "text": "Quando qualcuno reagisce a un messaggio in una chat in cui il bot di Telegram è admin, l'agente decide cosa fare.",
++        "prompt": "Qualcuno ha reagito a un messaggio Telegram (l'evento contiene l'emoji, il testo del messaggio se il bot l'ha visto, e il suo chat_id e message_id). Se la reazione è ✍, crea qui un'attività da quel messaggio. Per qualsiasi altra reazione, non fare nulla."
++      },
+       "newTask": {
+         "name": "Sistemare le nuove attività",
+         "text": "Quando viene creata un'attività, l'agente la controlla.",
+@@ -9875,7 +9895,11 @@
+         "succeeded": "Deploy completato"
+       },
+       "telegram": {
+-        "message": "Messaggio al bot di Telegram"
++        "message": "Messaggio al bot di Telegram (privato o menzione)",
++        "dm": "Messaggio privato al bot di Telegram",
++        "mention": "Menzionato su Telegram",
++        "group_message": "Messaggio in un gruppo Telegram",
++        "reaction": "Reazione su Telegram"
+       },
+       "slack": {
+         "message": "Messaggio a Slack (diretto o menzione)",
+diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/it.source.json
++++ b/packages/i18n/src/locales/it.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
+index 84d0c9e758c4a6dd744016bf9d8e1599419f419e..301e34b27cfc1501beef5d29da63e96df7f45ef3 100644
+--- a/packages/i18n/src/locales/ja.json
++++ b/packages/i18n/src/locales/ja.json
+@@ -9118,6 +9118,26 @@
+         "text": "Slack アプリがいるチャンネルに誰かが参加すると、エージェントがそこで歓迎します。",
+         "prompt": "誰かが Slack チャンネルに参加しました（イベントの from にユーザー ID、channel にチャンネル ID があります）。Slack の send_message ツールで、そのチャンネルに短く親しみやすい歓迎メッセージを投稿してください。相手は <@ユーザー ID> でメンションし、わかればチャンネルの目的を一行で伝えてください。"
+       },
++      "telegramDm": {
++        "name": "Telegramの個人メッセージに返信",
++        "text": "誰かが個人チャットでTelegramボットにメッセージを送ると、エージェントがそこで返信します。",
++        "prompt": "誰かが個人チャットでTelegramボットにメッセージを送りました。Telegramのsend_messageツールで、同じチャットに返信してください(イベントのchat_idを使い、そのmessage_idをreply_toに指定)。短く、役に立つ内容にしてください。"
++      },
++      "telegramQuestions": {
++        "name": "Telegramグループの質問に回答",
++        "text": "Telegramボットが読んでいるグループで誰かが書き込むと、手伝える質問ならエージェントが回答します。",
++        "prompt": "Telegramグループの新しいメッセージを読んでください。答えられる質問なら、Telegramのsend_messageツールで返信してください(イベントのchat_idを使い、そのmessage_idをreply_toに指定)。質問でない場合や手伝えない場合は、何もせず投稿しないでください。"
++      },
++      "telegramMention": {
++        "name": "Telegramでメンションされたら返信",
++        "text": "グループで誰かがTelegramボットをメンションするか返信すると、エージェントがそこで返信します。",
++        "prompt": "グループで誰かがTelegramボットをメンションするか返信しました。Telegramのsend_messageツールで、同じチャットに返信してください(イベントのchat_idを使い、そのmessage_idをreply_toに指定)。短く、役に立つ内容にしてください。"
++      },
++      "telegramReaction": {
++        "name": "Telegramのリアクションに対応",
++        "text": "Telegramボットが管理者のチャットで誰かがメッセージにリアクションすると、エージェントが対応を判断します。",
++        "prompt": "誰かがTelegramのメッセージにリアクションしました(イベントには絵文字、ボットが見た場合はメッセージの本文、そのchat_idとmessage_idが含まれます)。リアクションが✍なら、そのメッセージからここにタスクを作成してください。他のリアクションなら何もしないでください。"
++      },
+       "newTask": {
+         "name": "新しいタスクの整理",
+         "text": "タスクが作られると、エージェントが確認します。",
+@@ -9174,7 +9194,11 @@
+         "succeeded": "デプロイが完了したとき"
+       },
+       "telegram": {
+-        "message": "Telegramボットへのメッセージ"
++        "message": "Telegramボットへのメッセージ(個人またはメンション)",
++        "dm": "Telegramボットへの個人メッセージ",
++        "mention": "Telegramでメンションされた",
++        "group_message": "Telegramグループのメッセージ",
++        "reaction": "Telegramのリアクション"
+       },
+       "slack": {
+         "message": "Slackへのメッセージ(ダイレクトまたはメンション)",
+diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/ja.source.json
++++ b/packages/i18n/src/locales/ja.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
+index b1ed6edf5f0c7c55f5c63f08595044da4d38263d..d59276ca5e678735edf9afb81af044dc51195e4c 100644
+--- a/packages/i18n/src/locales/ko.json
++++ b/packages/i18n/src/locales/ko.json
+@@ -9115,6 +9115,26 @@
+         "text": "Slack 앱이 있는 채널에 누군가 들어오면 에이전트가 그 채널에서 환영합니다.",
+         "prompt": "누군가 Slack 채널에 들어왔습니다(이벤트의 from에 사용자 ID, channel에 채널 ID가 있습니다). Slack의 send_message 도구로 그 채널에 짧고 친근한 환영 메시지를 올리세요. 상대를 <@사용자 ID>로 멘션하고, 알고 있다면 채널의 용도를 한 줄로 알려 주세요."
+       },
++      "telegramDm": {
++        "name": "텔레그램 개인 메시지에 답하기",
++        "text": "누군가 개인 채팅에서 텔레그램 봇에게 메시지를 보내면 에이전트가 그곳에서 답합니다.",
++        "prompt": "누군가 개인 채팅에서 텔레그램 봇에게 메시지를 보냈습니다. 텔레그램의 send_message 도구로 같은 채팅에 답하세요(이벤트의 chat_id를 쓰고, 그 message_id를 reply_to로 지정). 짧고 도움이 되게 답하세요."
++      },
++      "telegramQuestions": {
++        "name": "텔레그램 그룹의 질문에 답하기",
++        "text": "텔레그램 봇이 읽는 그룹에서 누군가 글을 쓰면, 도울 수 있는 질문일 때 에이전트가 답합니다.",
++        "prompt": "텔레그램 그룹의 새 메시지를 읽으세요. 답할 수 있는 질문이면 텔레그램의 send_message 도구로 그 메시지에 답하세요(이벤트의 chat_id를 쓰고, 그 message_id를 reply_to로 지정). 질문이 아니거나 도울 수 없으면 아무것도 하지 말고 게시하지 마세요."
++      },
++      "telegramMention": {
++        "name": "텔레그램에서 멘션되면 답하기",
++        "text": "누군가 그룹에서 텔레그램 봇을 멘션하거나 봇에게 답장하면 에이전트가 그곳에서 답합니다.",
++        "prompt": "누군가 그룹에서 텔레그램 봇을 멘션하거나 봇에게 답장했습니다. 텔레그램의 send_message 도구로 같은 채팅에 답하세요(이벤트의 chat_id를 쓰고, 그 message_id를 reply_to로 지정). 짧고 도움이 되게 답하세요."
++      },
++      "telegramReaction": {
++        "name": "텔레그램 반응에 대응하기",
++        "text": "텔레그램 봇이 관리자인 채팅에서 누군가 메시지에 반응하면 에이전트가 할 일을 판단합니다.",
++        "prompt": "누군가 텔레그램 메시지에 반응했습니다(이벤트에는 이모지, 봇이 본 경우 메시지 텍스트, 그 chat_id와 message_id가 있습니다). 반응이 ✍이면 그 메시지로 여기에 작업을 만드세요. 다른 반응이면 아무것도 하지 마세요."
++      },
+       "newTask": {
+         "name": "새 작업 정리",
+         "text": "작업이 만들어지면 에이전트가 살펴봐요.",
+@@ -9171,7 +9191,11 @@
+         "succeeded": "배포 완료"
+       },
+       "telegram": {
+-        "message": "텔레그램 봇에게 온 메시지"
++        "message": "텔레그램 봇에게 온 메시지(개인 또는 멘션)",
++        "dm": "텔레그램 봇에게 온 개인 메시지",
++        "mention": "텔레그램에서 멘션됨",
++        "group_message": "텔레그램 그룹의 메시지",
++        "reaction": "텔레그램 반응"
+       },
+       "slack": {
+         "message": "Slack 메시지(다이렉트 또는 멘션)",
+diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/ko.source.json
++++ b/packages/i18n/src/locales/ko.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
+index 568a8f83265610acdd49df14fefb00f331f3ce74..997264c599e4b6d6192d217c74303432d94d8be5 100644
+--- a/packages/i18n/src/locales/nl.json
++++ b/packages/i18n/src/locales/nl.json
+@@ -9519,6 +9519,26 @@
+         "text": "Als iemand een kanaal binnenkomt waar de Slack-app in zit, verwelkomt de agent diegene daar.",
+         "prompt": "Iemand is een Slack-kanaal binnengekomen (het event heeft hun gebruikers-ID in from en het kanaal-ID in channel). Plaats een korte, vriendelijke welkomstboodschap in dat kanaal met de Slack-tool send_message, noem diegene als <@gebruikers-ID> en zeg in één regel waar het kanaal voor is, als je dat weet."
+       },
++      "telegramDm": {
++        "name": "Privéberichten in Telegram beantwoorden",
++        "text": "Als iemand de Telegram-bot schrijft in een privéchat, antwoordt de agent daar.",
++        "prompt": "Iemand heeft de Telegram-bot geschreven in een privéchat. Antwoord met de Telegram-tool send_message in dezelfde chat (gebruik de chat_id van de gebeurtenis en de message_id ervan als reply_to). Houd het kort en behulpzaam."
++      },
++      "telegramQuestions": {
++        "name": "Vragen in een Telegram-groep beantwoorden",
++        "text": "Als iemand schrijft in een groep die de Telegram-bot leest, antwoordt de agent als het een vraag is waarmee hij kan helpen.",
++        "prompt": "Lees het nieuwe bericht in de Telegram-groep. Is het een vraag die je kunt beantwoorden, antwoord er dan op met de Telegram-tool send_message (gebruik de chat_id van de gebeurtenis en de message_id ervan als reply_to). Is het geen vraag, of kun je niet helpen, doe dan niets en plaats niets."
++      },
++      "telegramMention": {
++        "name": "Antwoorden als je in Telegram wordt genoemd",
++        "text": "Als iemand de Telegram-bot noemt of erop antwoordt in een groep, antwoordt de agent daar.",
++        "prompt": "Iemand heeft de Telegram-bot genoemd of erop geantwoord in een groep. Antwoord met de Telegram-tool send_message in dezelfde chat (gebruik de chat_id van de gebeurtenis en de message_id ervan als reply_to). Houd het kort en behulpzaam."
++      },
++      "telegramReaction": {
++        "name": "Reageren op een Telegram-reactie",
++        "text": "Als iemand reageert op een bericht in een chat waar de Telegram-bot admin is, bepaalt de agent wat te doen.",
++        "prompt": "Iemand heeft op een Telegram-bericht gereageerd (de gebeurtenis bevat de emoji, de tekst van het bericht als de bot het zag, en de chat_id en message_id ervan). Is de reactie ✍, maak dan hier een taak van dat bericht. Doe bij elke andere reactie niets."
++      },
+       "newTask": {
+         "name": "Nieuwe taken ordenen",
+         "text": "Als er een taak wordt gemaakt, bekijkt de agent die.",
+@@ -9575,7 +9595,11 @@
+         "succeeded": "Deploy voltooid"
+       },
+       "telegram": {
+-        "message": "Bericht aan de Telegram-bot"
++        "message": "Bericht aan de Telegram-bot (privé of vermelding)",
++        "dm": "Privébericht aan de Telegram-bot",
++        "mention": "Genoemd in Telegram",
++        "group_message": "Bericht in een Telegram-groep",
++        "reaction": "Reactie in Telegram"
+       },
+       "slack": {
+         "message": "Bericht aan Slack (privé of vermelding)",
+diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/nl.source.json
++++ b/packages/i18n/src/locales/nl.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
+index 0177d18f1dfc661af88f4648c7865a1baea745c9..3b9945374727a52c946f906c2c67550f2bb7ef85 100644
+--- a/packages/i18n/src/locales/pl.json
++++ b/packages/i18n/src/locales/pl.json
+@@ -10116,6 +10116,26 @@
+         "text": "Gdy ktoś dołączy do kanału, w którym jest aplikacja Slack, agent wita go na tym kanale.",
+         "prompt": "Ktoś dołączył do kanału Slack (zdarzenie ma jego ID użytkownika w from i ID kanału w channel). Opublikuj krótkie, przyjazne powitanie na tym kanale narzędziem send_message Slacka, oznaczając tę osobę jako <@ID użytkownika>, i powiedz w jednym zdaniu, do czego służy kanał, jeśli wiesz."
+       },
++      "telegramDm": {
++        "name": "Odpowiadaj na prywatne wiadomości w Telegramie",
++        "text": "Gdy ktoś pisze do bota w Telegramie na czacie prywatnym, agent odpowiada tam.",
++        "prompt": "Ktoś napisał do bota w Telegramie na czacie prywatnym. Odpowiedz narzędziem send_message Telegrama na tym samym czacie (użyj chat_id zdarzenia i jego message_id jako reply_to). Pisz krótko i pomocnie."
++      },
++      "telegramQuestions": {
++        "name": "Odpowiadaj na pytania w grupie w Telegramie",
++        "text": "Gdy ktoś pisze w grupie, którą czyta bot w Telegramie, agent odpowiada, jeśli to pytanie, w którym może pomóc.",
++        "prompt": "Przeczytaj nową wiadomość w grupie w Telegramie. Jeśli to pytanie, na które umiesz odpowiedzieć, odpowiedz na nie narzędziem send_message Telegrama (użyj chat_id zdarzenia i jego message_id jako reply_to). Jeśli to nie jest pytanie albo nie możesz pomóc, nic nie rób i nic nie publikuj."
++      },
++      "telegramMention": {
++        "name": "Odpowiadaj na wzmianki w Telegramie",
++        "text": "Gdy ktoś wspomni bota w Telegramie w grupie lub mu odpowie, agent odpowiada tam.",
++        "prompt": "Ktoś wspomniał bota w Telegramie w grupie lub mu odpowiedział. Odpowiedz narzędziem send_message Telegrama na tym samym czacie (użyj chat_id zdarzenia i jego message_id jako reply_to). Pisz krótko i pomocnie."
++      },
++      "telegramReaction": {
++        "name": "Reaguj na reakcję w Telegramie",
++        "text": "Gdy ktoś zareaguje na wiadomość na czacie, w którym bot w Telegramie jest adminem, agent decyduje, co zrobić.",
++        "prompt": "Ktoś zareagował na wiadomość w Telegramie (zdarzenie zawiera emoji, tekst wiadomości, jeśli bot ją widział, oraz jej chat_id i message_id). Jeśli reakcja to ✍, utwórz tutaj zadanie na podstawie tej wiadomości. Przy każdej innej reakcji nic nie rób."
++      },
+       "newTask": {
+         "name": "Porządkowanie nowych zadań",
+         "text": "Gdy powstanie zadanie, agent je sprawdza.",
+@@ -10172,7 +10192,11 @@
+         "succeeded": "Wdrożenie zakończone"
+       },
+       "telegram": {
+-        "message": "Wiadomość do bota w Telegramie"
++        "message": "Wiadomość do bota w Telegramie (prywatna lub wzmianka)",
++        "dm": "Prywatna wiadomość do bota w Telegramie",
++        "mention": "Wspomniano w Telegramie",
++        "group_message": "Wiadomość w grupie w Telegramie",
++        "reaction": "Reakcja w Telegramie"
+       },
+       "slack": {
+         "message": "Wiadomość do Slacka (prywatna lub wzmianka)",
+diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/pl.source.json
++++ b/packages/i18n/src/locales/pl.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
+index 4d9f8b3cb9233a903e45f15be2ed8590e879516a..51ae3d5a1c4bdafa5258e6c61082f4e39eb3f18c 100644
+--- a/packages/i18n/src/locales/ru.json
++++ b/packages/i18n/src/locales/ru.json
+@@ -10085,6 +10085,26 @@
+         "text": "Когда кто-то вступает в канал, где есть приложение Slack, агент приветствует его там.",
+         "prompt": "Кто-то вступил в канал Slack (в событии его ID пользователя в from и ID канала в channel). Опубликуй в этом канале короткое дружелюбное приветствие инструментом send_message в Slack, упомяни человека как <@ID пользователя> и одной строкой скажи, для чего канал, если знаешь."
+       },
++      "telegramDm": {
++        "name": "Отвечать на личные сообщения в Telegram",
++        "text": "Когда кто-то пишет боту Telegram в личном чате, агент отвечает там же.",
++        "prompt": "Кто-то написал боту Telegram в личном чате. Ответь инструментом Telegram send_message в том же чате (используй chat_id события и его message_id как reply_to). Будь краток и полезен."
++      },
++      "telegramQuestions": {
++        "name": "Отвечать на вопросы в группе Telegram",
++        "text": "Когда кто-то пишет в группе, которую читает бот Telegram, агент отвечает, если это вопрос, с которым он может помочь.",
++        "prompt": "Прочитай новое сообщение в группе Telegram. Если это вопрос, на который ты можешь ответить, ответь на него инструментом Telegram send_message (используй chat_id события и его message_id как reply_to). Если это не вопрос или ты не можешь помочь, ничего не делай и ничего не публикуй."
++      },
++      "telegramMention": {
++        "name": "Отвечать на упоминания в Telegram",
++        "text": "Когда кто-то упоминает бота Telegram в группе или отвечает ему, агент отвечает там же.",
++        "prompt": "Кто-то упомянул бота Telegram в группе или ответил ему. Ответь инструментом Telegram send_message в том же чате (используй chat_id события и его message_id как reply_to). Будь краток и полезен."
++      },
++      "telegramReaction": {
++        "name": "Действовать по реакции в Telegram",
++        "text": "Когда кто-то ставит реакцию на сообщение в чате, где бот Telegram — админ, агент решает, что делать.",
++        "prompt": "Кто-то поставил реакцию на сообщение в Telegram (в событии есть эмодзи, текст сообщения, если бот его видел, его chat_id и message_id). Если реакция ✍, создай здесь задачу из этого сообщения. При любой другой реакции ничего не делай."
++      },
+       "newTask": {
+         "name": "Разбор новых задач",
+         "text": "Когда создаётся задача, агент её проверяет.",
+@@ -10141,7 +10161,11 @@
+         "succeeded": "Деплой завершён"
+       },
+       "telegram": {
+-        "message": "Сообщение боту в Telegram"
++        "message": "Сообщение боту в Telegram (личное или упоминание)",
++        "dm": "Личное сообщение боту в Telegram",
++        "mention": "Упоминание в Telegram",
++        "group_message": "Сообщение в группе Telegram",
++        "reaction": "Реакция в Telegram"
+       },
+       "slack": {
+         "message": "Сообщение в Slack (личное или упоминание)",
+diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/ru.source.json
++++ b/packages/i18n/src/locales/ru.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
+index 378eca7efedb2fb17be09aaf834883bcb26bcb5e..659f43b0fa99f632f12d5ef50737330048508280 100644
+--- a/packages/i18n/src/locales/tr.json
++++ b/packages/i18n/src/locales/tr.json
+@@ -9419,6 +9419,26 @@
+         "text": "Biri Slack uygulamasının olduğu bir kanala katıldığında ajan onu orada karşılar.",
+         "prompt": "Biri bir Slack kanalına katıldı (olayda kullanıcı kimliği from içinde, kanal kimliği channel içinde). Slack'in send_message aracıyla o kanala kısa ve sıcak bir karşılama mesajı gönder, kişiyi <@kullanıcı kimliği> olarak etiketle ve biliyorsan kanalın ne için olduğunu tek satırda söyle."
+       },
++      "telegramDm": {
++        "name": "Telegram özel mesajlarını yanıtla",
++        "text": "Biri Telegram botuna özel sohbette yazdığında ajan orada yanıt verir.",
++        "prompt": "Biri Telegram botuna özel sohbette yazdı. Telegram'ın send_message aracıyla aynı sohbette yanıt ver (olayın chat_id değerini ve message_id değerini reply_to olarak kullan). Kısa ve yardımcı ol."
++      },
++      "telegramQuestions": {
++        "name": "Telegram grubundaki soruları yanıtla",
++        "text": "Biri Telegram botunun okuduğu bir grupta yazdığında, yardımcı olabileceği bir soruysa ajan yanıt verir.",
++        "prompt": "Telegram grubundaki yeni mesajı oku. Yanıtlayabileceğin bir soruysa Telegram'ın send_message aracıyla ona yanıt ver (olayın chat_id değerini ve message_id değerini reply_to olarak kullan). Soru değilse ya da yardımcı olamıyorsan hiçbir şey yapma ve paylaşım yapma."
++      },
++      "telegramMention": {
++        "name": "Telegram'da anıldığında yanıtla",
++        "text": "Biri bir grupta Telegram botunu andığında ya da ona yanıt verdiğinde ajan orada yanıt verir.",
++        "prompt": "Biri bir grupta Telegram botunu andı ya da ona yanıt verdi. Telegram'ın send_message aracıyla aynı sohbette yanıt ver (olayın chat_id değerini ve message_id değerini reply_to olarak kullan). Kısa ve yardımcı ol."
++      },
++      "telegramReaction": {
++        "name": "Telegram tepkisine göre davran",
++        "text": "Telegram botunun yönetici olduğu bir sohbette biri bir mesaja tepki verdiğinde ajan ne yapacağına karar verir.",
++        "prompt": "Biri bir Telegram mesajına tepki verdi (olay emojiyi, bot gördüyse mesajın metnini ve chat_id ile message_id değerlerini içerir). Tepki ✍ ise bu mesajdan burada bir görev oluştur. Başka herhangi bir tepkide hiçbir şey yapma."
++      },
+       "newTask": {
+         "name": "Yeni görevleri düzenleyin",
+         "text": "Bir görev oluşturulunca ajan kontrol eder.",
+@@ -9475,7 +9495,11 @@
+         "succeeded": "Dağıtım tamamlandı"
+       },
+       "telegram": {
+-        "message": "Telegram botuna mesaj"
++        "message": "Telegram botuna mesaj (özel veya anma)",
++        "dm": "Telegram botuna özel mesaj",
++        "mention": "Telegram'da anıldı",
++        "group_message": "Telegram grubunda mesaj",
++        "reaction": "Telegram'da tepki"
+       },
+       "slack": {
+         "message": "Slack'e mesaj (doğrudan veya anma)",
+diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/tr.source.json
++++ b/packages/i18n/src/locales/tr.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
+index bdf47e6a88827b9b1ceb09535c5c722a1eda8a7a..811e13e79d19662a7d1612a4275290c725a478c4 100644
+--- a/packages/i18n/src/locales/zh-Hans.json
++++ b/packages/i18n/src/locales/zh-Hans.json
+@@ -9161,6 +9161,26 @@
+         "text": "有人加入 Slack 应用所在的频道时，代理会在那里欢迎他。",
+         "prompt": "有人加入了一个 Slack 频道（事件的 from 里是其用户 ID，channel 里是频道 ID）。用 Slack 的 send_message 工具在该频道发一条简短友好的欢迎消息，用 <@用户 ID> 提及对方，如果知道的话，用一句话说明这个频道的用途。"
+       },
++      "telegramDm": {
++        "name": "回复 Telegram 私聊消息",
++        "text": "有人在私聊中给 Telegram 机器人发消息时,智能体在那里回复。",
++        "prompt": "有人在私聊中给 Telegram 机器人发了消息。请用 Telegram 的 send_message 工具在同一个聊天中回复(使用事件的 chat_id,并把它的 message_id 作为 reply_to)。简短且有帮助。"
++      },
++      "telegramQuestions": {
++        "name": "回答 Telegram 群组中的问题",
++        "text": "有人在 Telegram 机器人能读取的群组里发言时,如果是它能帮上忙的问题,智能体就会回答。",
++        "prompt": "阅读 Telegram 群组中的新消息。如果是你能回答的问题,请用 Telegram 的 send_message 工具回复它(使用事件的 chat_id,并把它的 message_id 作为 reply_to)。如果不是问题,或者你帮不上忙,就什么都不做,也不要发帖。"
++      },
++      "telegramMention": {
++        "name": "在 Telegram 中被提及时回复",
++        "text": "有人在群组中提及或回复 Telegram 机器人时,智能体在那里回复。",
++        "prompt": "有人在群组中提及或回复了 Telegram 机器人。请用 Telegram 的 send_message 工具在同一个聊天中回复(使用事件的 chat_id,并把它的 message_id 作为 reply_to)。简短且有帮助。"
++      },
++      "telegramReaction": {
++        "name": "根据 Telegram 表情回应行动",
++        "text": "有人在 Telegram 机器人担任管理员的聊天中对消息做出表情回应时,智能体决定该做什么。",
++        "prompt": "有人对一条 Telegram 消息做出了表情回应(事件包含表情、机器人看到过时的消息文本,以及它的 chat_id 和 message_id)。如果回应是 ✍,请根据该消息在此创建一个任务。其他任何回应都不要做任何事。"
++      },
+       "newTask": {
+         "name": "整理新任务",
+         "text": "创建任务时，智能体进行检查。",
+@@ -9217,7 +9237,11 @@
+         "succeeded": "部署完成"
+       },
+       "telegram": {
+-        "message": "发给 Telegram 机器人的消息"
++        "message": "发给 Telegram 机器人的消息(私聊或提及)",
++        "dm": "发给 Telegram 机器人的私聊消息",
++        "mention": "在 Telegram 中被提及",
++        "group_message": "Telegram 群组中的消息",
++        "reaction": "Telegram 表情回应"
+       },
+       "slack": {
+         "message": "发给 Slack 的消息(私信或提及)",
+diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
+index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+--- a/packages/i18n/src/locales/zh-Hans.source.json
++++ b/packages/i18n/src/locales/zh-Hans.source.json
+@@ -22939,6 +22939,42 @@
+   "routines.presets.slackWelcome.prompt": {
+     "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
+   },
++  "routines.presets.telegramDm.name": {
++    "value": "Answer Telegram private messages"
++  },
++  "routines.presets.telegramDm.text": {
++    "value": "When someone writes to the Telegram bot in a private chat, the agent answers them there."
++  },
++  "routines.presets.telegramDm.prompt": {
++    "value": "Someone wrote to the Telegram bot in a private chat. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramQuestions.name": {
++    "value": "Answer questions in a Telegram group"
++  },
++  "routines.presets.telegramQuestions.text": {
++    "value": "When someone writes in a group the Telegram bot reads, the agent answers if it's a question it can help with."
++  },
++  "routines.presets.telegramQuestions.prompt": {
++    "value": "Read the new message in the Telegram group. If it is a question you can answer, reply to it with the Telegram send_message tool (use the event's chat_id, and its message_id as reply_to). If it is not a question, or you can't help, do nothing and don't post."
++  },
++  "routines.presets.telegramMention.name": {
++    "value": "Answer when mentioned in Telegram"
++  },
++  "routines.presets.telegramMention.text": {
++    "value": "When someone mentions or replies to the Telegram bot in a group, the agent answers there."
++  },
++  "routines.presets.telegramMention.prompt": {
++    "value": "Someone mentioned or replied to the Telegram bot in a group. Answer them with the Telegram send_message tool, in the same chat (use the event's chat_id, and its message_id as reply_to). Keep it short and helpful."
++  },
++  "routines.presets.telegramReaction.name": {
++    "value": "Act on a Telegram reaction"
++  },
++  "routines.presets.telegramReaction.text": {
++    "value": "When someone reacts to a message in a chat where the Telegram bot is an admin, the agent decides what to do."
++  },
++  "routines.presets.telegramReaction.prompt": {
++    "value": "Someone reacted to a Telegram message (the event has the emoji, the message's text when the bot saw it, and its chat_id and message_id). If the reaction is ✍, create a task here from that message. For any other reaction, do nothing."
++  },
+   "routines.presets.newTask.name": {
+     "value": "Sort new tasks"
+   },
+@@ -23027,7 +23063,19 @@
+     "value": "Deploy finished"
+   },
+   "routines.event.telegram.message": {
+-    "value": "Message to the Telegram bot"
++    "value": "Message to the Telegram bot (private or mention)"
++  },
++  "routines.event.telegram.dm": {
++    "value": "Private message to the Telegram bot"
++  },
++  "routines.event.telegram.mention": {
++    "value": "Mentioned in Telegram"
++  },
++  "routines.event.telegram.group_message": {
++    "value": "Message in a Telegram group"
++  },
++  "routines.event.telegram.reaction": {
++    "value": "Reaction in Telegram"
+   },
+   "routines.event.slack.message": {
+     "value": "Message to Slack (direct or mention)"
+diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
+index 3041fee3b14132fa4e01024c64148f3b2737048f..88159dcd1868e4e8d4cfd49dc40721cde74269d8 100644
+--- a/packages/i18n/src/pt-BR.ts
++++ b/packages/i18n/src/pt-BR.ts
+@@ -10083,6 +10083,30 @@ export const ptBR = {
+         prompt:
+           "Alguém entrou num canal do Slack (o evento traz o ID da pessoa em from e o ID do canal em channel). Poste uma boas-vindas curta e simpática nesse canal com a ferramenta send_message do Slack, mencionando a pessoa como <@ID>, e diga em uma linha para que serve o canal, se souber.",
+       },
++      telegramDm: {
++        name: "Responder mensagens privadas no Telegram",
++        text: "Quando alguém escreve para o bot do Telegram numa conversa privada, o agente responde lá mesmo.",
++        prompt:
++          "Alguém escreveu para o bot do Telegram numa conversa privada. Responda com a ferramenta send_message do Telegram, na mesma conversa (use o chat_id do evento e o message_id dele como reply_to). Seja breve e útil.",
++      },
++      telegramQuestions: {
++        name: "Responder perguntas num grupo do Telegram",
++        text: "Quando alguém escreve num grupo que o bot do Telegram lê, o agente responde se for uma pergunta em que pode ajudar.",
++        prompt:
++          "Leia a mensagem nova no grupo do Telegram. Se for uma pergunta que você sabe responder, responda a ela com a ferramenta send_message do Telegram (use o chat_id do evento e o message_id dele como reply_to). Se não for uma pergunta, ou se você não puder ajudar, não faça nada e não poste.",
++      },
++      telegramMention: {
++        name: "Responder quando mencionado no Telegram",
++        text: "Quando alguém menciona ou responde o bot do Telegram num grupo, o agente responde lá.",
++        prompt:
++          "Alguém mencionou ou respondeu o bot do Telegram num grupo. Responda com a ferramenta send_message do Telegram, na mesma conversa (use o chat_id do evento e o message_id dele como reply_to). Seja breve e útil.",
++      },
++      telegramReaction: {
++        name: "Agir numa reação do Telegram",
++        text: "Quando alguém reage a uma mensagem numa conversa em que o bot do Telegram é admin, o agente decide o que fazer.",
++        prompt:
++          "Alguém reagiu a uma mensagem do Telegram (o evento traz o emoji, o texto da mensagem quando o bot a viu, e o chat_id e o message_id dela). Se a reação for ✍, crie aqui uma tarefa a partir dessa mensagem. Para qualquer outra reação, não faça nada.",
++      },
+       newTask: {
+         name: "Organizar tarefas novas",
+         text: "Quando criarem uma tarefa, o agente confere.",
+@@ -10134,7 +10158,11 @@ export const ptBR = {
+       "github.pr_opened": "PR aberto no GitHub",
+       "issue.created": "Tarefa criada no agentes",
+       "deploy.succeeded": "Deploy concluído",
+-      "telegram.message": "Mensagem para o bot do Telegram",
++      "telegram.message": "Mensagem para o bot do Telegram (privada ou menção)",
++      "telegram.dm": "Mensagem privada para o bot do Telegram",
++      "telegram.mention": "Mencionado no Telegram",
++      "telegram.group_message": "Mensagem num grupo do Telegram",
++      "telegram.reaction": "Reação no Telegram",
+       "slack.message": "Mensagem para o Slack (direta ou menção)",
+       "slack.dm": "Mensagem direta no Slack",
+       "slack.mention": "Mencionado no Slack",

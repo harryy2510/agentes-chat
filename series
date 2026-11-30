@@ -10,3 +10,10 @@
 10-fork-2-slack-triggers.patch
 11-fork-3-browser-editors-pastes.patch
 12-fork-local-db-compose.patch
+13-fork-4-slack-channel-filters.patch
+14-fork-10-multi-bot-connections.patch
+15-fork-7-router-judge-fallback.patch
+16-fork-6-browser-editors-file-paste.patch
+17-fork-8-browser-evaluate.patch
+18-fork-9-telegram-triggers.patch
+19-fork-5-github-triggers.patch

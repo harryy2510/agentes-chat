@@ -1,0 +1,722 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 21:42:48 +0000
+Subject: [PATCH] feat(browser): list editors in browser_read, and paste from a file
+
+Source: harryy2510/agentes-chat#6 at bc90b030d7 (its own commits on top of #3)
+---
+ bun.lock                                   |   1 +
+ docs/adr/0054-fast-browser.md              |  14 ++
+ packages/engine/package.json               |   3 +-
+ packages/engine/src/browser/surface.ts     | 180 +++++++++++++++++-
+ packages/engine/src/browser/tools.ts       |  79 +++++++-
+ packages/engine/src/screen/report.ts       |   2 +
+ packages/engine/test/browser-tools.test.ts | 211 ++++++++++++++++++++-
+ 7 files changed, 476 insertions(+), 14 deletions(-)
+
+diff --git a/bun.lock b/bun.lock
+index ecc2131d4c63797450f655a645e61fe8a322d07a..c2d02e88e811486599c69fd37d2f1edb50a05c11 100644
+--- a/bun.lock
++++ b/bun.lock
+@@ -303,6 +303,7 @@
+       },
+       "devDependencies": {
+         "@electric-sql/pglite": "0.5.8",
++        "happy-dom": "^21.0.1",
+       },
+     },
+     "packages/i18n": {
+diff --git a/docs/adr/0054-fast-browser.md b/docs/adr/0054-fast-browser.md
+index 2ce89afb49ebf8e0901d3c6c673d5c4a64c90465..19237021f93b6a78c79e971efc7665f057faf053 100644
+--- a/docs/adr/0054-fast-browser.md
++++ b/docs/adr/0054-fast-browser.md
+@@ -229,3 +229,17 @@ irreversible action.
+ Typing accepts up to 100,000 UTF-16 code units and 120,000 UTF-8 bytes per step. The server can
+ split the text at a Unicode character boundary to fit the existing runner's per-command limit.
+ The 10,000-character limits on `fill` and text-based waits are unchanged.
++
++### Finding editors and pasting from a file
++
++A whole-page `browser_read` ends with an "Editors" list gathered by one extra `eval` in the same batch
++(CodeMirror 5 and 6, Monaco, Ace, contenteditable regions, large or code-like textareas, same-origin
++iframes holding one of these, canvas editors as a point). At most ten entries, each with a `css:` selector
++that matched exactly one element in the page. An editor in an iframe is `css:<iframe> >>> <editor>`, one
++level deep. The list sits inside the page's untrusted block.
++
++`browser_type` and `browser_fill` take `file:<path>` as the text: the server reads that file from the
++agent's own folder with the runner's existing `read` op (relative path, no `..`; the runner refuses
++secret files), up to the same 100,000 characters, and inserts it as one edit. A `fill` over 10,000
++characters selects the field's contents and inserts. The report and trail keep `file:<path>` and the
++length, never the text. No runner change.
+diff --git a/packages/engine/package.json b/packages/engine/package.json
+index 10e736d0e60a2f14d0b59487bef8c74b97a36232..1871989d7b2af0d85220ad71325c15317d304525 100644
+--- a/packages/engine/package.json
++++ b/packages/engine/package.json
+@@ -32,7 +32,8 @@
+     "zod": "^4.6.5"
+   },
+   "devDependencies": {
+-    "@electric-sql/pglite": "0.5.8"
++    "@electric-sql/pglite": "0.5.8",
++    "happy-dom": "^21.0.1"
+   },
+   "license": "AGPL-3.0-only"
+ }
+diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
+index 7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5..f8a2732b57e4ffa189eae8cb4cb72e8a317c54d9 100644
+--- a/packages/engine/src/browser/surface.ts
++++ b/packages/engine/src/browser/surface.ts
+@@ -99,6 +99,147 @@ const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBat
+ const SELECT_FOCUSED = "document.activeElement && document.activeElement.select && document.activeElement.select()";
+ 
+ export const BROWSER_PASTE_CHARS = 100_000;
++/** A `fill` of more than this goes in as one insert, as a paste does. */
++const LONG_FILL_CHARS = 10_000;
++
++/** Most editors `browser_read` lists. */
++const EDITORS_MAX = 10;
++/** Separates an iframe's selector from the editor's inside it (`css:iframe#body_ifr >>> body`): same-origin only. */
++const IFRAME_SEP = " >>> ";
++
++/**
++ * Finds the page's editors in one `eval` (ADR 0054): CodeMirror 5 and 6, Monaco, Ace, contenteditable regions, big or
++ * code-like textareas, canvas editors, and what sits in same-origin iframes. Each answer is a selector that matches
++ * exactly one element (checked here) and takes focus the way `browser_type`'s `css:` target does. The page's own
++ * words (labels) are cut short; the caller keeps the whole list inside the page's untrusted block.
++ */
++export const EDITORS_SCRIPT = String.raw`(() => {
++  const out = [];
++  const MAX = ${EDITORS_MAX};
++  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 40);
++  const visible = (el) => {
++    const r = el.getBoundingClientRect();
++    const cs = el.ownerDocument.defaultView.getComputedStyle(el);
++    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
++  };
++  const labelOf = (el) =>
++    clean(el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || el.id);
++  const unique = (doc, el) => {
++    const q = (s) => { try { return doc.querySelectorAll(s); } catch (e) { return []; } };
++    const path = [];
++    for (let n = el; n && n.nodeType === 1 && n !== doc.documentElement; n = n.parentElement) {
++      let part = n.tagName.toLowerCase();
++      if (n.id) part = "#" + CSS.escape(n.id);
++      else {
++        part += [...n.classList].filter((c) => /^[\w-]+$/.test(c)).slice(0, 2).map((c) => "." + c).join("");
++        const same = n.parentElement ? [...n.parentElement.children].filter((x) => x.tagName === n.tagName) : [];
++        if (same.length > 1) part += ":nth-of-type(" + (same.indexOf(n) + 1) + ")";
++      }
++      path.unshift(part);
++      const sel = path.join(" > ");
++      const hit = q(sel);
++      if (hit.length === 1 && hit[0] === el) return sel.length <= 200 ? sel : null;
++    }
++    return null;
++  };
++  const scan = (doc, where) => {
++    const covered = [];
++    const add = (kind, el, root, extra) => {
++      if (out.length >= MAX || covered.some((c) => c.contains(el))) return;
++      const selector = unique(doc, el);
++      if (!selector) return;
++      covered.push(root || el);
++      out.push(Object.assign({ kind, selector: where ? where + " >>> " + selector : selector, label: labelOf(el) || (root ? labelOf(root) : ""), iframe: where || "" }, extra || {}));
++    };
++    for (const root of doc.querySelectorAll(".cm-editor")) {
++      const t = root.querySelector(".cm-content");
++      if (t && visible(root)) add("CodeMirror 6", t, root);
++    }
++    for (const root of doc.querySelectorAll(".CodeMirror")) {
++      const t = root.querySelector("[contenteditable=true]") || root.querySelector("textarea");
++      if (t && visible(root)) add("CodeMirror 5", t, root);
++    }
++    for (const root of doc.querySelectorAll(".monaco-editor")) {
++      const t = root.querySelector("textarea.inputarea");
++      if (t && visible(root)) add("Monaco", t, root);
++    }
++    for (const root of doc.querySelectorAll(".ace_editor")) {
++      const t = root.querySelector("textarea.ace_text-input");
++      if (t && visible(root)) add("Ace", t, root);
++    }
++    for (const el of doc.querySelectorAll("[contenteditable]:not([contenteditable=false]), body")) {
++      if (el.tagName === "BODY" && doc.designMode !== "on" && !el.isContentEditable) continue;
++      if (!el.isContentEditable || (el.parentElement && el.parentElement.isContentEditable)) continue;
++      const r = el.getBoundingClientRect();
++      if (r.width < 40 || r.height < 16 || !visible(el)) continue;
++      add("Rich text (contenteditable)", el);
++    }
++    for (const el of doc.querySelectorAll("textarea")) {
++      if (el.disabled || el.readOnly || !visible(el)) continue;
++      const r = el.getBoundingClientRect();
++      const code = /mono|courier|consolas/i.test(el.ownerDocument.defaultView.getComputedStyle(el).fontFamily) || el.getAttribute("spellcheck") === "false";
++      if (r.height >= 120 || el.rows >= 5 || code) add(code ? "Code box (textarea)" : "Big textarea", el);
++    }
++    for (const el of doc.querySelectorAll("canvas")) {
++      if (out.length >= MAX) break;
++      const r = el.getBoundingClientRect();
++      if (r.width < 300 || r.height < 150 || !visible(el)) continue;
++      if (!el.closest("[class*=editor i], [id*=editor i], [class*=docs i], [class*=sheet i], [role=textbox], [class*=kix], [class*=ace]")) continue;
++      const x = Math.round(r.left + Math.min(r.width / 2, 400));
++      const y = Math.round(r.top + Math.min(r.height / 2, 200));
++      out.push({ kind: "Canvas editor", point: [x, y], size: [Math.round(r.width), Math.round(r.height)], label: labelOf(el), iframe: where || "" });
++    }
++  };
++  scan(document, "");
++  for (const frame of document.querySelectorAll("iframe")) {
++    if (out.length >= MAX) break;
++    let inner = null;
++    try { inner = frame.contentDocument; } catch (e) { inner = null; }
++    if (!inner || !inner.body || !visible(frame)) continue;
++    const at = unique(document, frame);
++    if (at) scan(inner, at);
++  }
++  return JSON.stringify(out.slice(0, MAX));
++})()`;
++
++export const EDITORS_LOOK: BrowserBatchCommand = {
++  command: "eval",
++  args: ["-b", b64(EDITORS_SCRIPT)],
++  timeoutSeconds: 5,
++  tolerate: true,
++};
++
++/** The "Editors" section for `browser_read` from `EDITORS_LOOK`'s answer, or "" when it found none (or failed). */
++export function editorsText(data: unknown): string {
++  const raw = data && typeof data === "object" ? (data as Record<string, unknown>).result : data;
++  let found: unknown;
++  try {
++    found = typeof raw === "string" ? JSON.parse(raw) : raw;
++  } catch {
++    return "";
++  }
++  if (!Array.isArray(found)) return "";
++  const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
++  const lines = found.slice(0, EDITORS_MAX).flatMap((e: Record<string, unknown>) => {
++    const kind = text(e?.kind, 40);
++    if (!kind) return [];
++    const label = text(e.label, 40);
++    const named = `${kind}${label ? ` "${label}"` : ""}`;
++    const frame = text(e.iframe, 200);
++    const where = frame ? ` (in the iframe ${frame})` : "";
++    const point = e.point;
++    if (Array.isArray(point) && point.length === 2 && point.every((n) => Number.isFinite(n))) {
++      return [
++        `- ${named}${where}: drawn on a canvas, no element to name: click point x=${point[0]}, y=${point[1]}, then browser_type with no target`,
++      ];
++    }
++    const selector = text(e.selector, 400);
++    return selector ? [`- ${named}${where}: target css:${selector}`] : [];
++  });
++  return lines.length > 0
++    ? `Editors on this page (browser_type with the css: target focuses and fills one):\n${lines.join("\n")}`
++    : "";
++}
+ 
+ const FOCUS_ERROR = "that element can't take focus: target its [contenteditable], textarea or .cm-content";
+ const takesText = (node: string) =>
+@@ -110,10 +251,35 @@ const script = (body: string): BrowserBatchCommand => ({
+   timeoutSeconds: COMMAND_SECONDS,
+ });
+ 
++/**
++ * A script whose `document` is the one holding the focus: the page's, or a same-origin iframe's (two levels at most)
++ * when the focused element is that iframe, so an editor inside it is pasted into like any other.
++ */
++const deepScript = (body: string): BrowserBatchCommand =>
++  script(
++    `const document = (() => { let d = window.document; for (let i = 0; i < 2; i++) { const a = d.activeElement; if (a && a.tagName === "IFRAME" && a.contentDocument) d = a.contentDocument; else break; } return d; })(); ${body}`,
++  );
++
+ const assertFocus = (test: string) => `if (!(${test})) throw new Error(${JSON.stringify(FOCUS_ERROR)});`;
+ const focusedText = takesText("document.activeElement");
+ 
+ function selectorFocus(selector: string): BrowserBatchCommand {
++  if (selector.includes(IFRAME_SEP)) {
++    // `iframe-selector >>> editor-selector`: the editor inside a same-origin iframe (one level).
++    const [frame = "", inside = ""] = selector.split(IFRAME_SEP, 2).map((s) => s.trim());
++    return script(
++      `const frames = document.querySelectorAll(${JSON.stringify(frame)});
++       if (frames.length !== 1) throw new Error("the CSS selector must match one element");
++       const inner = frames[0].contentDocument;
++       if (!inner) throw new Error("that iframe can't be reached: it is from another site");
++       const matches = inner.querySelectorAll(${JSON.stringify(inside)});
++       if (matches.length !== 1) throw new Error("the CSS selector must match one element");
++       const target = matches[0];
++       if (typeof target.focus === "function") target.focus();
++       const active = inner.activeElement;
++       ${assertFocus(`target.contains(active) && document.activeElement === frames[0] && ${takesText("active")}`)}`,
++    );
++  }
+   return script(
+     `const matches = document.querySelectorAll(${JSON.stringify(selector)});
+      if (matches.length !== 1) throw new Error("the CSS selector must match one element");
+@@ -173,18 +339,18 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
+   const [first = '""', ...rest] = pasteParts(text);
+   const insert = (value: string) =>
+     `if (!document.execCommand("insertText", false, ${value})) throw new Error("Couldn't insert text at the current focus");`;
+-  if (!rest.length) return [script(`${assertFocus(focusedText)} ${insert(first)}`)];
++  if (!rest.length) return [deepScript(`${assertFocus(focusedText)} ${insert(first)}`)];
+ 
+   const key = 'const key = Symbol.for("agentes.paste");';
+   return [
+-    script(
++    deepScript(
+       `${key} ${assertFocus(focusedText)}
+        const paste = { field: document.activeElement, value: ${first} };
+        window[key] = paste;
+        setTimeout(() => { if (window[key] === paste) delete window[key]; }, 600000);`,
+     ),
+     ...rest.map((part, i) =>
+-      script(
++      deepScript(
+         `${key} const paste = window[key];
+          if (!paste) throw new Error("The browser lost the pending paste");
+          paste.value += ${part};
+@@ -228,6 +394,14 @@ export function actionCommands(
+       if (isPoint(action.at)) throw new Error("a box is ticked by its element, not by a point on the page");
+       return [c(action.kind, ref(action.at))];
+     case "fill":
++      // A long text (a `file:` paste) is too big for one command's argument: focus, select what is there and insert.
++      if (action.text.length > LONG_FILL_CHARS) {
++        return [
++          ...targetFocus(action.at),
++          deepScript(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
++          ...pasteCommands(action.text),
++        ];
++      }
+       return isPoint(action.at)
+         ? [
+             ...clickAt(action.at),
+diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
+index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff09fd8da9 100644
+--- a/packages/engine/src/browser/tools.ts
++++ b/packages/engine/src/browser/tools.ts
+@@ -121,6 +121,8 @@ import {
+   type BrowserReply,
+   browserSurface,
+   COMMAND_SECONDS,
++  EDITORS_LOOK,
++  editorsText,
+   LOOK,
+   OPEN_SECONDS,
+   observationOf,
+@@ -396,6 +398,9 @@ export function normalizeRef(ref: string) {
+   return r ? `@${r}` : ref.trim();
+ }
+ 
++/** A `type` or `fill` text that names a file in the agent's folder (`file:notes/body.html`) instead of holding the text. */
++const FILE_PASTE_PREFIX = "file:";
++
+ /** A path inside the agent's own folder (relative, no `..`), or null. */
+ export function agentFolderPath(path: string) {
+   const p = path.trim().replace(/^\.\//, "");
+@@ -659,7 +664,7 @@ const targetProp = {
+ const TYPE_TARGET = {
+   ...targetProp,
+   description:
+-    "Optional field or editor to focus: its element number, exact name, or a CSS selector prefixed with css: that must match one element. Omit it to type at the current focus.",
++    "Optional field or editor to focus: its element number, exact name, or a CSS selector prefixed with css: that must match one element (browser_read lists the page's editors with theirs; `css:iframe#a >>> body` reaches an editor inside a same-origin iframe). Omit it to type at the current focus.",
+ } as const;
+ 
+ const VERBS: readonly ScreenVerb[] = [
+@@ -693,7 +698,7 @@ const STEP_SCHEMA: JsonSchema = {
+     text: {
+       type: "string",
+       description:
+-        "`fill`: field text (up to 10,000 characters). `type`: editor text (up to 100,000 characters). `wait`: look for this text (up to 10,000 characters).",
++        "`fill`: field text (up to 10,000 characters). `type`: editor text (up to 100,000 characters). `fill` and `type` also take `file:<path>`, a text file in your folder, pasted whole (up to 100,000 characters). `wait`: look for this text (up to 10,000 characters).",
+       maxLength: BROWSER_PASTE_CHARS,
+     },
+     value: { type: "string", description: "`select`: the option's value or visible text.", maxLength: 1000 },
+@@ -1180,6 +1185,43 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+     };
+   }
+ 
++  /**
++   * The text a `file:<path>` paste stands for: the file in the agent's own folder on its computer, read by the
++   * runner's `read` op (which refuses a path outside the folder and a file that holds a secret). The text goes to the
++   * page and nowhere else: the call's record keeps `file:<path>` and its length.
++   */
++  async function pasteFileText(
++    ctx: ToolContext,
++    machineId: string,
++    given: string,
++  ): Promise<{ text: string } | { error: string }> {
++    const path = agentFolderPath(given.slice(FILE_PASTE_PREFIX.length));
++    if (!path) return { error: "Give `file:` a path inside your own folder (relative, without `..`)." };
++    if (!hub) return { error: "This server can't read files from your computer." };
++    try {
++      const agent = await machineScope(hub, ctx, machineId);
++      const read = await hub.call(machineId, { agent, op: "read", path, maxBytes: BROWSER_PASTE_CHARS * 4 });
++      if (read.base64 === null) return { error: `No file ${path} in your folder.` };
++      let text: string;
++      try {
++        text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(read.base64, "base64"));
++      } catch {
++        return { error: `${path} isn't a text file: only text can be pasted.` };
++      }
++      if (!text) return { error: `${path} is empty.` };
++      if (text.length > BROWSER_PASTE_CHARS) {
++        return { error: `${path} has ${text.length} characters: a paste takes up to 100,000. Paste it in parts.` };
++      }
++      return { text };
++    } catch (error) {
++      if (error instanceof MachineRequestError && error.code === "too_large") {
++        return { error: `${path} is too large: a paste takes up to 100,000 characters. Paste it in parts.` };
++      }
++      if (error instanceof SandboxUnavailableError) return { error: error.message };
++      return { error: error instanceof Error ? neutralizeUntrusted(error.message) : `Couldn't read ${path}.` };
++    }
++  }
++
+   /**
+    * Runs steps on the agent's browser (`runPlan`) and answers with the report:
+    * what was done, where it stopped, and the page at the end. `trail`: the
+@@ -1206,6 +1248,18 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+     }
+     const linked = await linkFor(ctx);
+     if (!linked.ok) return { content: linked.text, isError: true };
++    // A `file:<path>` text is read from the agent's folder now; the report keeps the path, never the text.
++    const pasted = new Map<ScreenStep, { given: string; length: number }>();
++    steps = steps.slice();
++    for (const [i, s] of steps.entries()) {
++      const given = s.text ?? "";
++      if ((s.do !== "type" && s.do !== "fill") || !given.startsWith(FILE_PASTE_PREFIX)) continue;
++      const file = await pasteFileText(ctx, linked.status.machineId, given);
++      if ("error" in file) return { content: file.error, isError: true };
++      const resolved = { ...s, text: file.text };
++      steps[i] = resolved;
++      pasted.set(resolved, { given, length: file.text.length });
++    }
+     // A secret is typed only on the site the person gave it for: found before anything runs.
+     const sites = new Map<string, string>();
+     const logins = new Set<string>();
+@@ -1278,6 +1332,12 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       },
+       steps,
+     );
++    for (const r of report.steps) {
++      const file = pasted.get(r.step);
++      if (!file) continue;
++      r.step = { ...r.step, text: file.given };
++      r.typed = `${file.given} (${file.length} characters)`;
++    }
+     options.onReport?.(report);
+     // The agent has seen the page (the report shows it), or opened one of its own; not when a person
+     // changed it meanwhile (the read-first guard stays for the next call).
+@@ -1652,7 +1712,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+     ),
+     tool(
+       "browser_read",
+-      `${BROWSER_TOOL_INFO.browser_read.description} Act on an element by its number (\`e7\`) or name it in words. To get one thing from a long page (a total, a status, an error), say it in \`find\`: you get just the lines that answer it.`,
++      `${BROWSER_TOOL_INFO.browser_read.description} Act on an element by its number (\`e7\`) or name it in words. To get one thing from a long page (a total, a status, an error), say it in \`find\`: you get just the lines that answer it. A whole-page read ends with an "Editors" list (code editors, rich-text areas, iframes, canvases), each with the \`css:\` target for browser_type.`,
+       {
+         type: "object",
+         properties: {
+@@ -1678,8 +1738,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+         if (str(input.selector)) args.push("-s", str(input.selector));
+         const linked = await linkFor(ctx);
+         if (!linked.ok) return { content: linked.text, isError: true };
+-        const r = await linked.link.act({ command: "snapshot", args, timeoutSeconds: COMMAND_SECONDS });
++        const snapshot: BrowserBatchCommand = { command: "snapshot", args, timeoutSeconds: COMMAND_SECONDS };
++        // A whole-page read also lists the page's editors, found in the same round trip (a failure there is no error).
++        const [r = { ok: false as const, text: "the browser gave no answer" }, editors] = whole
++          ? await linked.link.batch([snapshot, EDITORS_LOOK])
++          : [await linked.link.act(snapshot)];
+         if (!r.ok) return { content: neutralizeUntrusted(r.text), isError: true };
++        const editorLines = editors?.ok ? editorsText(editors.data) : "";
+         const url = urlOf(r.data);
+         const page = whole ? observationOf(r.data) : null;
+         if (page) seen.remember(await seenKey(ctx), page);
+@@ -1715,7 +1780,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+         }
+         const text = dataText(r.data).trim();
+         return {
+-          content: `${head}${wrapPage(text || "(the page is empty)")}`,
++          content: `${head}${wrapPage(`${text || "(the page is empty)"}${editorLines ? `\n\n${editorLines}` : ""}`)}`,
+           data: { ...(url ? { url } : {}), ...profileData(linked.profile) },
+         };
+       },
+@@ -1729,13 +1794,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+     ),
+     step(
+       "browser_fill",
+-      `${BROWSER_TOOL_INFO.browser_fill.description} It clears the field first. Never put passwords or codes here: use browser_type_secret. ${changes}`,
++      `${BROWSER_TOOL_INFO.browser_fill.description} It clears the field first. For a long text give \`file:<path>\` (a text file in your folder, up to 100,000 characters) as the text: it is pasted whole and never passes through you. Never put passwords or codes here: use browser_type_secret. ${changes}`,
+       targetSchema({ text: { type: "string", maxLength: 10_000 } }, ["text"]),
+       (input) => ({ do: "fill", target: str(input.target), text: str(input.text) }),
+     ),
+     step(
+       "browser_type",
+-      `${BROWSER_TOOL_INFO.browser_type.description} Give a target to focus it first. It inserts at the current selection. Never put passwords or codes here: use browser_type_secret. ${changes}`,
++      `${BROWSER_TOOL_INFO.browser_type.description} Give a target to focus it first. It inserts at the current selection. For a big paste give \`file:<path>\` (a text file in your folder, up to 100,000 characters) as the text: it is read on your computer and never passes through you. Never put passwords or codes here: use browser_type_secret. ${changes}`,
+       {
+         type: "object",
+         properties: {
+diff --git a/packages/engine/src/screen/report.ts b/packages/engine/src/screen/report.ts
+index 13a32fa5b550c1b74cc9875bc9a78e07d03755bd..d9a543464b8f3ac959f183a135d117e50d888140 100644
+--- a/packages/engine/src/screen/report.ts
++++ b/packages/engine/src/screen/report.ts
+@@ -77,6 +77,8 @@ function stepLine(r: StepReport, kind: ScreenKind): string {
+               : `${DONE.type_secret} ${r.note ?? "the field"} (${r.step.secret ?? ""})`
+             : `${DONE[r.step.do]}${r.note ? ` ${r.note}` : ""}`;
+   const extra = [
++    // A text pasted from a file in the agent's folder: its path and size, never the text.
++    r.typed && (r.step.do === "type" || r.step.do === "fill") ? r.typed : null,
+     r.dismissed ? `closed ${r.dismissed} first: it covered the ${SCREEN_NOUN[kind]}` : null,
+     r.via === "image" ? "found on the screen image" : null,
+     r.expected?.met === true ? `✓ ${JSON.stringify(r.step.expect?.trim() ?? "")}` : null,
+diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
+index 32e53538c010c0d28bb204e7a26cd4e8170c48d0..30228660906df2e77c608021d83104edcaa0369b 100644
+--- a/packages/engine/test/browser-tools.test.ts
++++ b/packages/engine/test/browser-tools.test.ts
+@@ -13,6 +13,7 @@ import {
+   SECRET_ACTIVATE_PROTOCOL,
+ } from "@agenteschat/adapters";
+ import { and, eq, schema } from "@agenteschat/db";
++import { Window } from "happy-dom";
+ import {
+   ARTIFACT_LIMITS,
+   absorbToolData,
+@@ -41,7 +42,13 @@ import {
+   warmAgentBrowser,
+   wrapPage,
+ } from "../src";
+-import { actionCommands, BROWSER_PASTE_CHARS, browserSurface } from "../src/browser/surface";
++import {
++  actionCommands,
++  BROWSER_PASTE_CHARS,
++  browserSurface,
++  EDITORS_SCRIPT,
++  editorsText,
++} from "../src/browser/surface";
+ import { addMember, type Fixture, setup } from "./fixtures";
+ import { pairMachine, pushFromFolder } from "./machine-fixtures";
+ import { runContext } from "./mail-fixtures";
+@@ -188,7 +195,9 @@ test("each tool is one agent-browser command in the agent's session, with its si
+   expect(read.content).toContain('<page_content untrusted="true">');
+   expect(read.content).toContain('- button "Save" [ref=e1]');
+   expect(read.content).toContain("Page: https://shop.example/");
+-  expect(b.calls.at(-1)).toMatchObject({
++  // A whole-page read is the snapshot, then the editors finder (one round trip where the runner batches).
++  expect(b.calls.slice(-2).map((c) => ("command" in c ? c.command : c.op))).toEqual(["snapshot", "eval"]);
++  expect(b.calls.at(-2)).toMatchObject({
+     op: "browser.act",
+     command: "snapshot",
+     args: [],
+@@ -256,11 +265,16 @@ test("on protocol 17 an action, its settling and the look after it are one round
+   const b = await browserSetup();
+   b.s.status = { protocol: 17 };
+   await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  // The read (snapshot first) sees the page before the click; the click's batch sees it after.
+   b.s.respond = (r) =>
+     r.op === "browser.batch"
+       ? {
+           answers: r.commands.map((c) =>
+-            c.command === "snapshot" ? page('- button "Save" [ref=e1]\n- alert "Saved" [ref=e2]') : ok(),
++            c.command !== "snapshot"
++              ? ok()
++              : r.commands[0]?.command === "snapshot"
++                ? page('- button "Save" [ref=e1]')
++                : page('- button "Save" [ref=e1]\n- alert "Saved" [ref=e2]'),
+           ),
+         }
+       : page('- button "Save" [ref=e1]');
+@@ -454,6 +468,197 @@ function chunksOf(commands: BrowserBatchCommand[]): string[] {
+   });
+ }
+ 
++/** Runs the editors finder on a page's HTML the way the browser runs it, and returns what it found. */
++function findEditors(html: string) {
++  const win = new Window({ width: 1000, height: 800 });
++  win.document.body.innerHTML = html;
++  // A layout engine isn't here: every element is a 400×200 box.
++  win.HTMLElement.prototype.getBoundingClientRect = () =>
++    ({ left: 10, top: 20, width: 400, height: 200, right: 410, bottom: 220, x: 10, y: 20 }) as ReturnType<
++      typeof win.HTMLElement.prototype.getBoundingClientRect
++    >;
++  if (!("isContentEditable" in win.HTMLElement.prototype)) {
++    Object.defineProperty(win.HTMLElement.prototype, "isContentEditable", {
++      get(this: InstanceType<typeof win.HTMLElement>) {
++        const own = this.closest("[contenteditable]");
++        return Boolean(own) && own?.getAttribute("contenteditable") !== "false";
++      },
++    });
++  }
++  const css = { escape: (s: string) => s.replace(/[^\w-]/g, "\\$&") };
++  const raw = new Function("document", "CSS", `return ${EDITORS_SCRIPT}`)(win.document, css) as string;
++  const found = JSON.parse(raw) as { kind: string; selector?: string; label: string; point?: number[] }[];
++  return { found, document: win.document };
++}
++
++test("browser_read's editor finder names a unique css: target for CodeMirror 6, contenteditable and code textareas", () => {
++  const { found, document } = findEditors(`
++    <div id="app">
++      <div class="cm-editor"><div class="cm-scroller"><div class="cm-content" contenteditable="true" aria-label="SQL"></div></div></div>
++      <div class="cm-editor"><div class="cm-scroller"><div class="cm-content" contenteditable="true"></div></div></div>
++      <div id="body-editor" contenteditable="true" aria-label="Email body"></div>
++      <textarea id="snippet" rows="12"></textarea>
++      <input id="subject" type="text">
++    </div>`);
++  const kinds = found.map((e) => e.kind);
++  expect(kinds).toEqual(["CodeMirror 6", "CodeMirror 6", "Rich text (contenteditable)", "Big textarea"]);
++  const selectors = found.map((e) => e.selector ?? "");
++  // Each selector matches exactly one element, and the CodeMirror ones land on .cm-content.
++  for (const selector of selectors) expect(document.querySelectorAll(selector)).toHaveLength(1);
++  expect(new Set(selectors).size).toBe(4);
++  for (const selector of selectors.slice(0, 2)) {
++    expect(document.querySelector(selector)?.classList.contains("cm-content")).toBe(true);
++  }
++  expect(selectors[2]).toBe("#body-editor");
++  expect(selectors[3]).toBe("#snippet");
++  expect(found[0]?.label).toBe("SQL");
++  // The CodeMirror content isn't listed again as a rich-text region, nor the one-line input at all.
++  expect(selectors).not.toContain("#subject");
++
++  const text = editorsText({ result: JSON.stringify(found) });
++  expect(text).toContain("css:#body-editor");
++  expect(text).toContain('CodeMirror 6 "SQL"');
++});
++
++test("the editor finder lists at most ten, and a page without editors adds nothing", () => {
++  const many = Array.from({ length: 14 }, (_, i) => `<div id="e${i}" contenteditable="true"></div>`).join("");
++  expect(findEditors(many).found).toHaveLength(10);
++  expect(findEditors("<p>Hello</p><input type=text>").found).toEqual([]);
++  expect(editorsText({ result: "[]" })).toBe("");
++  expect(editorsText({ snapshot: "- button" })).toBe("");
++  expect(editorsText({ result: "not json" })).toBe("");
++});
++
++test("a canvas editor is listed with a point, and an iframe editor with the iframe named", () => {
++  const text = editorsText({
++    result: JSON.stringify([
++      { kind: "Canvas editor", point: [210, 120], size: [400, 200], label: "", iframe: "" },
++      {
++        kind: "Rich text (contenteditable)",
++        selector: "iframe#body_ifr >>> body",
++        label: "",
++        iframe: "iframe#body_ifr",
++      },
++    ]),
++  });
++  expect(text).toContain("click point x=210, y=120");
++  expect(text).toContain("(in the iframe iframe#body_ifr): target css:iframe#body_ifr >>> body");
++  // The iframe form is a selector browser_type's focus accepts: it enters the iframe's document.
++  const commands = actionCommands({ kind: "focus_selector", selector: "iframe#body_ifr >>> body" }, () => null);
++  const js = evalText(commands[0] as BrowserBatchCommand) ?? "";
++  expect(js).toContain('document.querySelectorAll("iframe#body_ifr")');
++  expect(js).toContain("frames[0].contentDocument");
++  expect(js).toContain('inner.querySelectorAll("body")');
++});
++
++test("browser_read adds the page's editors from the same read, and skips them when it only reads a part", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  b.s.respond = (request) =>
++    request.op === "browser.act" && request.command === "eval"
++      ? ok({
++          result: JSON.stringify([{ kind: "CodeMirror 6", selector: "#app .cm-content", label: "Query", iframe: "" }]),
++        })
++      : page('- button "Save" [ref=e1]');
++  const whole = await b.call("browser_read", {});
++  expect(whole.content).toContain("Editors on this page");
++  expect(whole.content).toContain('- CodeMirror 6 "Query": target css:#app .cm-content');
++  const part = await b.call("browser_read", { selector: "#app" });
++  expect(part.content).not.toContain("Editors on this page");
++  // A runner that fails the finder still gives the page.
++  b.s.respond = (request) =>
++    request.op === "browser.act" && request.command === "eval"
++      ? { success: false, data: null, error: "boom" }
++      : page('- button "Save" [ref=e1]');
++  const failed = await b.call("browser_read", {});
++  expect(failed.isError).toBeUndefined();
++  expect(failed.content).not.toContain("Editors on this page");
++});
++
++/** Answers a runner's file `read` with these bytes (or throws), recording the paths asked for. */
++function readsFile(b: Awaited<ReturnType<typeof browserSetup>>, answer: (path: string) => string | Error | null) {
++  const paths: string[] = [];
++  b.s.respond = (request) => {
++    if (request.op === "read") {
++      paths.push(request.path);
++      const got = answer(request.path);
++      if (got instanceof Error) throw got;
++      return got === null
++        ? { base64: null, size: 0 }
++        : { base64: Buffer.from(got).toString("base64"), size: got.length };
++    }
++    return page('- textbox "Body" [ref=e1]');
++  };
++  return paths;
++}
++
++test("file: pastes a file of the agent's folder through the insert path and keeps its text out of the record", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  const body = `<h1>Q3 "report" é🙂</h1>\n${"x".repeat(30_000)} MARKER-9f2c`;
++  const paths = readsFile(b, () => body);
++  const sent = b.since();
++  const result = await b.call("browser_type", { target: "css:#editor", text: "file:notes/body.html" });
++  expect(result.isError).toBeUndefined();
++  expect(paths).toEqual(["notes/body.html"]);
++  expect(chunksOf(sent()).join("")).toBe(body);
++  // The record: the path and the length, never the text.
++  expect(result.content).toContain(`file:notes/body.html (${body.length} characters)`);
++  expect(JSON.stringify(result)).not.toContain("MARKER-9f2c");
++  const trail = await b.call("browser_do", {
++    steps: [{ do: "type", target: "css:#editor", text: "file:notes/body.html" }],
++  });
++  expect(JSON.stringify(trail)).not.toContain("MARKER-9f2c");
++  expect(trail.data?.browserTrail).toMatchObject([{ tool: "browser_type" }]);
++});
++
++test("file: refuses paths outside the folder, a missing file and an oversize file", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  const paths = readsFile(b, (path) => {
++    if (path === "big.txt") return new MachineRequestError("too_large", "The file has 900000 bytes (max 400000)");
++    if (path === "long.txt") return "a".repeat(BROWSER_PASTE_CHARS + 1);
++    return null;
++  });
++  const sent = b.since();
++  for (const outside of [
++    "file:../other/secret.txt",
++    "file:/etc/passwd",
++    "file:~/notes.txt",
++    "file:a/../../b",
++    "file:",
++  ]) {
++    const refused = await b.call("browser_type", { target: "css:#editor", text: outside });
++    expect(refused.isError).toBe(true);
++    expect(refused.content).toContain("inside your own folder");
++  }
++  expect(paths).toEqual([]);
++  expect((await b.call("browser_type", { target: "css:#editor", text: "file:nope.txt" })).content).toContain(
++    "No file nope.txt",
++  );
++  const big = await b.call("browser_type", { target: "css:#editor", text: "file:big.txt" });
++  expect(big.isError).toBe(true);
++  expect(big.content).toContain("up to 100,000 characters");
++  const long = await b.call("browser_type", { target: "css:#editor", text: "file:long.txt" });
++  expect(long.isError).toBe(true);
++  expect(long.content).toContain("has 100001 characters");
++  // Nothing reached the page for any of them.
++  expect(chunksOf(sent())).toEqual([]);
++});
++
++test("a fill of a long text is one insert after selecting what the field holds", () => {
++  const text = "line é\n".repeat(5_000);
++  const commands = actionCommands({ kind: "fill", at: { ref: "e1" }, text }, () => null);
++  expect(commands.some((c) => c.command === "fill")).toBe(false);
++  expect(commands.filter((c) => evalText(c)?.includes('execCommand("selectAll")'))).toHaveLength(1);
++  expect(chunksOf(commands).join("")).toBe(text);
++  // A short fill stays the runner's own fill.
++  expect(actionCommands({ kind: "fill", at: { ref: "e1" }, text: "ana" }, () => null)[0]).toMatchObject({
++    command: "fill",
++    args: ["@e1", "ana"],
++  });
++});
++
+ test("failed CSS focus stops the plan before any paste can reach the previous field", async () => {
+   const b = await browserSetup();
+   await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);

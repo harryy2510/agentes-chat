@@ -1,0 +1,1319 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 21:43:08 +0000
+Subject: [PATCH] feat(browser): browser_evaluate behind a flag, in its own browser session
+
+Source: harryy2510/agentes-chat#8 at d6de809fcc (its own commits on top of #3; in browser/tools.ts it sits after #6's file paste, both kept)
+---
+ .env.example                                  |   4 +
+ apps/server/src/engine.ts                     |   9 +-
+ docs/adr/0040-agent-browser.md                |  14 ++
+ packages/config/src/schema.ts                 |   6 +
+ packages/engine/src/access.ts                 |  20 +-
+ packages/engine/src/browser/evaluate.ts       | 119 +++++++++++
+ packages/engine/src/browser/handoff.ts        |  10 +-
+ packages/engine/src/browser/tools.ts          | 121 +++++++++++-
+ packages/engine/src/browser/types.ts          |  10 +
+ packages/engine/test/access.test.ts           |  17 ++
+ packages/engine/test/browser-profiles.test.ts |  21 +-
+ packages/engine/test/browser-tools.test.ts    | 185 +++++++++++++++++-
+ packages/engine/test/run-policy.test.ts       |  10 +
+ packages/i18n/src/en.ts                       |   4 +
+ packages/i18n/src/locales/de.json             |   4 +
+ packages/i18n/src/locales/de.source.json      |   6 +
+ packages/i18n/src/locales/es.json             |   4 +
+ packages/i18n/src/locales/es.source.json      |   6 +
+ packages/i18n/src/locales/fr.json             |   4 +
+ packages/i18n/src/locales/fr.source.json      |   6 +
+ packages/i18n/src/locales/id.json             |   4 +
+ packages/i18n/src/locales/id.source.json      |   6 +
+ packages/i18n/src/locales/it.json             |   4 +
+ packages/i18n/src/locales/it.source.json      |   6 +
+ packages/i18n/src/locales/ja.json             |   4 +
+ packages/i18n/src/locales/ja.source.json      |   6 +
+ packages/i18n/src/locales/ko.json             |   4 +
+ packages/i18n/src/locales/ko.source.json      |   6 +
+ packages/i18n/src/locales/nl.json             |   4 +
+ packages/i18n/src/locales/nl.source.json      |   6 +
+ packages/i18n/src/locales/pl.json             |   4 +
+ packages/i18n/src/locales/pl.source.json      |   6 +
+ packages/i18n/src/locales/ru.json             |   4 +
+ packages/i18n/src/locales/ru.source.json      |   6 +
+ packages/i18n/src/locales/tr.json             |   4 +
+ packages/i18n/src/locales/tr.source.json      |   6 +
+ packages/i18n/src/locales/zh-Hans.json        |   4 +
+ packages/i18n/src/locales/zh-Hans.source.json |   6 +
+ packages/i18n/src/pt-BR.ts                    |   5 +
+ 39 files changed, 663 insertions(+), 12 deletions(-)
+ create mode 100644 packages/engine/src/browser/evaluate.ts
+
+diff --git a/.env.example b/.env.example
+index b8f48ff8c14ec3b731be870a1f1b606dd46fec11..77147cba922ebb30e92ac5bb2a206292b1ad09fb 100644
+--- a/.env.example
++++ b/.env.example
+@@ -270,6 +270,10 @@ AGENTES_SECRET=
+ # Default: 10
+ # AGENT_WORK_MAX_PER_ORG=10
+ 
++# Offers agents with browser access the browser_evaluate tool: it runs a JavaScript expression in the page their browser is on and returns its JSON result (64 KB at most, 10 seconds), for editor APIs and page state. The script has the page's own powers, so it is never offered to an agent with a site list, never runs in a shared profile, and never shares a browser session with a typed password or code or a person's input (the agent closes its browser in between). Off (default): the tool is not offered and has no row on the access page.
++# Default: false
++# BROWSER_EVALUATE=false
++
+ # How many recent channel (or thread) messages are included in an agent's context.
+ # Default: 30
+ # AGENT_CONTEXT_MESSAGES=30
+diff --git a/apps/server/src/engine.ts b/apps/server/src/engine.ts
+index d560238b76af56db89c51c5d3e9574e17126e619..976a6c0090e1730b4245f15f7eed6ea8557cd1ef 100644
+--- a/apps/server/src/engine.ts
++++ b/apps/server/src/engine.ts
+@@ -122,6 +122,7 @@ import {
+   type JobDeps,
+   type Judge,
+   type LiveDeps,
++  listBrowserEvaluate,
+   locksTurn,
+   type MailDeps,
+   type McpConnect,
+@@ -463,7 +464,9 @@ export function buildEngine(o: EngineOptions) {
+     publicUrl: config.PUBLIC_URL,
+     errors: o.errors,
+     vault,
++    evaluate: config.BROWSER_EVALUATE,
+   });
++  listBrowserEvaluate(config.BROWSER_EVALUATE);
+   // The workspace's cap of live background works (ADR 0121 §7).
+   setWorkOrgCap(config.AGENT_WORK_MAX_PER_ORG);
+   const tools = createToolGateway({
+@@ -473,7 +476,11 @@ export function buildEngine(o: EngineOptions) {
+       // Missing something a request needs: ask for it (an approval card) instead of failing.
+       createPermissionToolSource(),
+       // The agent browser asks a person for help (ADR 0040 §6).
+-      createBrowserHandoffToolSource({ pubsub: adapters.pubsub, machines: { hub: machineHub } }),
++      createBrowserHandoffToolSource({
++        pubsub: adapters.pubsub,
++        machines: { hub: machineHub },
++        scripted: browserTools.scripted,
++      }),
+       // The agent takes back a request for a person it no longer needs (listed while it has one open).
+       createWithdrawRequestToolSource({ pubsub: adapters.pubsub }),
+       // An agent that handled what another waits to answer (its plan, budget or computer) lets it go.
+diff --git a/docs/adr/0040-agent-browser.md b/docs/adr/0040-agent-browser.md
+index 91327088efd180430c7e375aacfb2d6d50df4248..af477a27edb4f95bb03810ad64833560ecf86c40 100644
+--- a/docs/adr/0040-agent-browser.md
++++ b/docs/adr/0040-agent-browser.md
+@@ -307,3 +307,17 @@ Later, each when there is a reason:
+ - A second native executable to sign and ship in the app, and a download path for terminal installs.
+ - One Chrome per active agent costs memory; the per-machine cap bounds it.
+ - Until protected mode, a login in an agent's profile is readable by other unprotected agents and the owner on that computer, hence the test-or-agent-accounts rule.
++
++## Addendum of 2026-12-01: `browser_evaluate`
++
++A tool that runs one JavaScript expression in the page the agent's browser is on, for what the page's text can't say (an editor's API, page state). It goes through the runner's existing `eval` command: no runner or protocol change, so computers keep working as they are.
++
++**Decision.** It ships behind `BROWSER_EVALUATE`, off by default, with the constraints below enforced on the server. A script has the page's full powers, so the controls keep scripts away from where a site list, a credential or a person's input would have to be trusted; masking the output is defense in depth only.
++
++- **Off unless the server turns it on.** Off: no agent is offered the tool, and it has no row on the access page (`listBrowserEvaluate` in `access.ts` adds the row only when on). On: it comes with `browser:use`, like the other browser tools.
++- **Site restrictions.** The runner checks an agent's site list on the page's address (`domainAllowed`), never on what a page requests, so a script could `fetch` any host from an allowed page. An agent with a site list is therefore never offered the tool, and a call is refused. Only agents whose browser may already go anywhere get it.
++- **Credentials.** A script can leave listeners in the page or in a same-site tab it opened, which would read what is typed next, and it can read back what was typed before. So, within one Chrome of the agent's own (from one `browser_close` to the next, `createScriptGuard`): after a script runs, no secret is typed (`browser_type_secret`, a Vault login, `browser_make_password`) and no person is asked in (`browser_ask_person`). After a secret is typed or a person had the browser (`handedBackSince`), no script runs. A browser the server never saw restart (it started before the server did) runs no script until the agent closes it once. The state is kept in memory per agent browser (`screenKey`), so a server restart forgets toward refusing. A shared profile's logins are the workspace's: no script runs in a profile.
++- **Approvals.** The run policy decides it as it decides `browser_do` (internal, area `browser`): it asks for a person's approval wherever `browser_do` does (the "always" approvals level, a run an app's message started), for every kind of run. A script that sends data out from the page is the same reach as a click on that page, so it gets the same check.
++- **Output.** The runner masks the exact values it holds (kept secrets, site passwords, Vault values typed in the last 10 minutes) on every answer. The server then masks credential patterns (`redactCredentials`) over the whole result before it cuts it, so a key split at the cut can't slip through. The tool result, the transcript and the run's steps all hold that masked text. The result reaches the model as untrusted page text.
++- **Bounds, checked through the runner** (agent-browser 0.42.0 and Google Chrome): the expression is at most 16,000 characters (about 22 KB of base64 args against the runner's 64 KB). The page gives up on a result that doesn't settle in 10 seconds. A synchronous busy loop is stopped by the runner's 15-second wait, and the tab stays busy until the loop ends or the agent closes the browser (the error says so). The page cuts its own answer at 192K characters, and the server cuts the masked text to 64 KB with a note.
++- **What it does not protect against.** A person who takes over the browser from the live view, without being asked, after a script ran: their input could be read until the browser restarts. Masking can't catch a credential it doesn't know the shape or value of. A script can still change the page, click or call the site itself with the agent's session there, as `browser_do` can.
+diff --git a/packages/config/src/schema.ts b/packages/config/src/schema.ts
+index dc6eab33c3630ec16ae1af4da6a5409e21cd8b02..6cf14a280c8ca59445e7d6726889a8322cea3f3c 100644
+--- a/packages/config/src/schema.ts
++++ b/packages/config/src/schema.ts
+@@ -519,6 +519,12 @@ export const envVars = {
+       "How many background works (long tasks agents moved out of a conversation) may run at once in one workspace. Past it a new one waits in line and starts by itself when one ends. Each agent runs at most 3 at once.",
+     section: "Agents",
+   },
++  BROWSER_EVALUATE: {
++    schema: z.stringbool().default(false),
++    description:
++      "Offers agents with browser access the `browser_evaluate` tool: it runs a JavaScript expression in the page their browser is on and returns its JSON result (64 KB at most, 10 seconds), for editor APIs and page state. The script has the page's own powers, so it is never offered to an agent with a site list, never runs in a shared profile, and never shares a browser session with a typed password or code or a person's input (the agent closes its browser in between). Off (default): the tool is not offered and has no row on the access page.",
++    section: "Agents",
++  },
+   AGENT_CONTEXT_MESSAGES: {
+     schema: z.coerce.number().int().min(1).max(500).default(30),
+     description: "How many recent channel (or thread) messages are included in an agent's context.",
+diff --git a/packages/engine/src/access.ts b/packages/engine/src/access.ts
+index 76825c37ea47eb7de684a440337d61ad3c4821a5..8225326c892c3e7ff90b3affbc9fc70f5b85ee11 100644
+--- a/packages/engine/src/access.ts
++++ b/packages/engine/src/access.ts
+@@ -2,7 +2,15 @@ import { and, asc, type Database, type Executor, eq, inArray, isNull, or, schema
+ import { getAgent } from "./agents";
+ import { managesAgent, ownsAgent, REACH_COLUMNS } from "./audience";
+ import { recordAudit } from "./audit";
+-import { BROWSER_SCOPE, BROWSER_TOOL_INFO, BROWSER_TOOLS, DESKTOP_SCOPE, DESKTOP_TOOL_INFO } from "./browser/types";
++import {
++  BROWSER_EVALUATE_INFO,
++  BROWSER_EVALUATE_TOOL,
++  BROWSER_SCOPE,
++  BROWSER_TOOL_INFO,
++  BROWSER_TOOLS,
++  DESKTOP_SCOPE,
++  DESKTOP_TOOL_INFO,
++} from "./browser/types";
+ import { caches } from "./cache";
+ import { CONNECTOR_CATALOG } from "./connectors/catalog";
+ import { connectorGrantValidator, toolPrefixOfConnection } from "./connectors/connections";
+@@ -136,6 +144,15 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
+   [DESKTOP_SCOPE]: Object.keys(DESKTOP_TOOL_INFO),
+ };
+ 
++/**
++ * Lists `browser_evaluate` with the browser's tools on the access page, or takes it off (`BROWSER_EVALUATE`, set once
++ * when the server starts): a tool the server doesn't offer has no row there.
++ */
++export function listBrowserEvaluate(on: boolean) {
++  const rest = (BUILTIN_TOOLS[BROWSER_SCOPE] ?? []).filter((name) => name !== BROWSER_EVALUATE_TOOL);
++  BUILTIN_TOOLS[BROWSER_SCOPE] = on ? [...rest, BROWSER_EVALUATE_TOOL] : rest;
++}
++
+ /**
+  * Tools a built-in scope carries with no row of their own on the access page: turned off with their scope.
+  */
+@@ -386,6 +403,7 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
+     description: "Makes a strong password on its computer and keeps it in the Vault as a key, never seeing it.",
+   },
+   ...BROWSER_TOOL_INFO,
++  [BROWSER_EVALUATE_TOOL]: BROWSER_EVALUATE_INFO,
+   ...DESKTOP_TOOL_INFO,
+ };
+ 
+diff --git a/packages/engine/src/browser/evaluate.ts b/packages/engine/src/browser/evaluate.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..7dc4f27d34ad8545df455015b2f57ed45d944b5b
+--- /dev/null
++++ b/packages/engine/src/browser/evaluate.ts
+@@ -0,0 +1,119 @@
++/**
++ * `browser_evaluate` (ADR 0040, `BROWSER_EVALUATE`): one JavaScript expression run in the agent's current page through
++ * the runner's own `eval` command. The runner is not changed: what bounds the call lives here, on the server.
++ */
++import type { BrowserBatchCommand } from "@agenteschat/adapters";
++import { redactCredentials } from "../tool-detail";
++
++/** What the page's answer to the model holds at most (UTF-8 bytes). */
++export const EVALUATE_MAX_BYTES = 64 * 1024;
++/** The expression's own size: it travels base64 inside one runner command (`BROWSER_LIMITS.args`). */
++export const EVALUATE_MAX_EXPRESSION = 16_000;
++/** The page gives up on a result that doesn't settle in this long; the runner's wait follows it. */
++export const EVALUATE_PAGE_SECONDS = 10;
++export const EVALUATE_COMMAND_SECONDS = EVALUATE_PAGE_SECONDS + 5;
++/** The page cuts its own answer here, so a huge value never crosses the socket whole (masked before it is cut again). */
++const PAGE_CUT_CHARS = EVALUATE_MAX_BYTES * 3;
++
++const b64 = (js: string) => Buffer.from(js, "utf8").toString("base64");
++const evalCommand = (js: string, seconds: number): BrowserBatchCommand => ({
++  command: "eval",
++  args: ["-b", b64(js)],
++  timeoutSeconds: seconds,
++});
++
++/** The expression, awaited, serialised as JSON in the page and cut there; failures and time-outs come back as text. */
++export const evaluateCommand = (expression: string): BrowserBatchCommand =>
++  evalCommand(
++    `(async () => {
++      const cut = ${PAGE_CUT_CHARS};
++      try {
++        const value = await Promise.race([
++          (async () => (${expression}\n))(),
++          new Promise((_, no) => setTimeout(() => no(new Error("the script took longer than ${EVALUATE_PAGE_SECONDS} seconds")), ${EVALUATE_PAGE_SECONDS * 1000})),
++        ]);
++        let text;
++        try { text = JSON.stringify(value); } catch (e) { text = String(value); }
++        if (text === undefined) text = String(value);
++        return JSON.stringify({ ok: true, text: text.slice(0, cut), length: text.length });
++      } catch (e) {
++        return JSON.stringify({ ok: false, error: String((e && e.message) || e).slice(0, 500) });
++      }
++    })()`,
++    EVALUATE_COMMAND_SECONDS,
++  );
++
++/** What a runner's `eval` answer holds as text (a string, or an object with the value as `result`). */
++function answerText(data: unknown): string | null {
++  if (typeof data === "string") return data;
++  if (data && typeof data === "object") {
++    const result = (data as Record<string, unknown>).result;
++    if (typeof result === "string") return result;
++    if (result !== undefined && result !== null) return JSON.stringify(result);
++  }
++  return null;
++}
++
++function parsed(data: unknown): Record<string, unknown> | null {
++  const text = answerText(data);
++  if (text === null) return null;
++  try {
++    const v: unknown = JSON.parse(text);
++    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
++  } catch {
++    return null;
++  }
++}
++
++/** An `evaluateCommand` answer: its text (masked, cut to the cap, with a note when cut) or the page's error. */
++export function evaluated(data: unknown): { ok: true; text: string; cut: boolean } | { ok: false; error: string } {
++  const v = parsed(data);
++  if (!v) return { ok: false, error: "The page gave no result." };
++  if (v.ok !== true) return { ok: false, error: redactCredentials(String(v.error ?? "The script failed.")) };
++  // Masked whole, then cut: a key split at the cap would otherwise slip past the masks.
++  const masked = redactCredentials(String(v.text ?? ""));
++  const bytes = Buffer.from(masked, "utf8");
++  if (bytes.length <= EVALUATE_MAX_BYTES) return { ok: true, text: masked, cut: false };
++  const head = bytes.subarray(0, EVALUATE_MAX_BYTES).toString("utf8").replace(/�+$/, "");
++  return { ok: true, text: head, cut: true };
++}
++
++/** A secret or a person's hands asked in a browser a script ran in (`createScriptGuard`). */
++export const SCRIPTED_TEXT =
++  "A script ran in your browser since it last started, so nothing was typed or asked: it could read what goes in next. Close your browser (browser_close; logins stay), open the page again and do it there.";
++
++/**
++ * What keeps a script and a credential apart in an agent's own browser (ADR 0040 addendum of 2026-12-01): one Chrome,
++ * from one `browser_close` to the next. A script can leave listeners behind, in that page or in a same-site tab it
++ * opened, that would read what is typed next; and it can read back what was typed before. So:
++ * - after a script ran, no secret is typed and no person is asked in, until the browser restarts;
++ * - after a secret was typed (or a person had the browser, which `handedBackSince` tells), no script runs until then.
++ * A browser this server never saw restart (it started before the server did) may hold either: no script runs in it
++ * until the agent closes it once. Kept in memory per agent browser (`screenKey`); a restart forgets toward refusing.
++ */
++export function createScriptGuard(now: () => number = Date.now) {
++  const kept = new Map<string, { scripted: boolean; typed: boolean; since: Date }>();
++  return {
++    /** When this browser last restarted clean, or null when it may hold a secret or a person's input. */
++    cleanSince(key: string): Date | null {
++      const s = kept.get(key);
++      return s && !s.typed ? s.since : null;
++    },
++    /** Whether a script ran in this browser since it last restarted. */
++    scripted(key: string): boolean {
++      return kept.get(key)?.scripted === true;
++    },
++    ran(key: string) {
++      const s = kept.get(key);
++      if (s) s.scripted = true;
++    },
++    typed(key: string) {
++      const s = kept.get(key);
++      if (s) s.typed = true;
++    },
++    /** The agent closed its browser: no page, script or typed value of before is left in it. */
++    closed(key: string) {
++      kept.set(key, { scripted: false, typed: false, since: new Date(now()) });
++    },
++  };
++}
+diff --git a/packages/engine/src/browser/handoff.ts b/packages/engine/src/browser/handoff.ts
+index 51ac7ffefc034fb10111b9929e890482530fdacd..a2c4f731e0b10443cd282c33fd240ee7bf7e4639 100644
+--- a/packages/engine/src/browser/handoff.ts
++++ b/packages/engine/src/browser/handoff.ts
+@@ -68,6 +68,7 @@ import { SandboxUnavailableError } from "../sandbox";
+ import { closedRefusal } from "../standing";
+ import { grantedScopeKeys, isAllowed, toolAccess } from "../tools/scopes";
+ import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "../tools/types";
++import { SCRIPTED_TEXT } from "./evaluate";
+ import { getBrowserProfile, runBrowserProfile } from "./profiles";
+ import { agentBrowserStatus, browserUnavailableText } from "./status";
+ import {
+@@ -943,7 +944,12 @@ async function browserUrl(hub: MachineCaller, machineId: string, agent: { id: st
+ }
+ 
+ export function createBrowserHandoffToolSource(
+-  deps: { pubsub?: PubSub; machines?: { hub: MachineCaller } } = {},
++  deps: {
++    pubsub?: PubSub;
++    machines?: { hub: MachineCaller };
++    /** A script ran in the agent's own browser since it last started (`browser_evaluate`): no person is asked in. */
++    scripted?: (ctx: ToolContext) => Promise<boolean>;
++  } = {},
+ ): ToolSource {
+   const hub = deps.machines?.hub;
+   /** The computer a request goes to, or why it can't be asked there. */
+@@ -1002,6 +1008,8 @@ export function createBrowserHandoffToolSource(
+         isError: true,
+       };
+     }
++    // A script's listeners would read what the person types (its browser may show on the desktop too).
++    if (await deps.scripted?.(ctx)) return { content: SCRIPTED_TEXT, isError: true };
+     const place = await places[screen](ctx);
+     if ("unavailable" in place) return { content: place.unavailable, isError: true };
+     if (!place.online) {
+diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
+index 4ddc718ea899ee9efbaa2d3a5a35fcff09fd8da9..e5309cf02cc1a65e4bb3e5f09822030224c5250b 100644
+--- a/packages/engine/src/browser/tools.ts
++++ b/packages/engine/src/browser/tools.ts
+@@ -91,6 +91,14 @@ import {
+   vaultPlaceName,
+ } from "../vault";
+ import type { BrowserPageReader } from "../web-tools";
++import {
++  createScriptGuard,
++  EVALUATE_MAX_BYTES,
++  EVALUATE_MAX_EXPRESSION,
++  evaluateCommand,
++  evaluated,
++  SCRIPTED_TEXT,
++} from "./evaluate";
+ import {
+   ASK_PERSON_TOOL,
+   agentUsesScreen,
+@@ -128,7 +136,13 @@ import {
+   observationOf,
+   type VaultTyping,
+ } from "./surface";
+-import { BROWSER_SCOPE, BROWSER_TOOL_INFO, type BrowserToolName } from "./types";
++import {
++  BROWSER_EVALUATE_INFO,
++  BROWSER_EVALUATE_TOOL,
++  BROWSER_SCOPE,
++  BROWSER_TOOL_INFO,
++  type BrowserToolName,
++} from "./types";
+ 
+ export {
+   type AgentBrowserStatus,
+@@ -310,6 +324,8 @@ export interface BrowserToolDeps {
+   errors?: ErrorReporter;
+   /** The Vault (ADR 0144): a `type_secret` with `login` types a saved login. Without it, logins are refused. */
+   vault?: VaultDeps;
++  /** `BROWSER_EVALUATE`: offers `browser_evaluate`. Off (default): the tool is not offered to any agent. */
++  evaluate?: boolean;
+ }
+ 
+ /** One report per computer and kind of Chrome failure this often, at most: an agent may try again and again. */
+@@ -779,7 +795,11 @@ const NO_JUDGE: Judge = {
+  * are typed by the runner from what `request_secret` delivered: the value
+  * never reaches the server.
+  */
+-export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { readPage: BrowserPageReader } {
++export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
++  readPage: BrowserPageReader;
++  /** Whether a script ran in the agent's own browser since it last started: no person is asked in then. */
++  scripted: (ctx: ToolContext) => Promise<boolean>;
++} {
+   const hub = deps.machines?.hub;
+   const judge = deps.judge ?? NO_JUDGE;
+   const targets = deps.targets ?? createTargetCache();
+@@ -787,6 +807,8 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+   /** The page each agent last saw: what changes are counted from, and the first target found on. */
+   const seen = createLookMemory(now);
+   const seenKey = screenKey;
++  /** A script and a credential never meet in one Chrome of the agent's own (`browser_evaluate`). */
++  const scripts = createScriptGuard(now);
+ 
+   /** Bia's card says she waits for Ada's profile, and stops saying it once she has it (or gave up). */
+   const announceWait = (
+@@ -1260,6 +1282,10 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       steps[i] = resolved;
+       pasted.set(resolved, { given, length: file.text.length });
+     }
++    const typesSecret = steps.some((s) => s.do === "type_secret");
++    if (typesSecret && !linked.profile && scripts.scripted(await seenKey(ctx))) {
++      return { content: SCRIPTED_TEXT, isError: true };
++    }
+     // A secret is typed only on the site the person gave it for: found before anything runs.
+     const sites = new Map<string, string>();
+     const logins = new Set<string>();
+@@ -1339,6 +1365,8 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       r.typed = `${file.given} (${file.length} characters)`;
+     }
+     options.onReport?.(report);
++    // A script could read a typed secret back: none runs in this browser until it restarts.
++    if (typesSecret && !linked.profile) scripts.typed(key);
+     // The agent has seen the page (the report shows it), or opened one of its own; not when a person
+     // changed it meanwhile (the read-first guard stays for the next call).
+     if (!handedBack && (report.after || report.steps.some((s) => s.status === "done" && s.step.do === "open"))) {
+@@ -1402,6 +1430,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       }
+       const linked = await linkFor(ctx);
+       if (!linked.ok) return { content: linked.text, isError: true };
++      if (!linked.profile && scripts.scripted(await seenKey(ctx))) return { content: SCRIPTED_TEXT, isError: true };
+       const at = await linked.link.act({ command: "get", args: ["url"], timeoutSeconds: COMMAND_SECONDS });
+       const website = at.ok ? pageOrigin(urlOf(at.data)) : null;
+       if (!website?.startsWith("https://")) {
+@@ -1499,7 +1528,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+   }
+ 
+   const tool = (
+-    name: Exclude<BrowserToolName, "browser_ask_person">,
++    name: Exclude<BrowserToolName, "browser_ask_person"> | typeof BROWSER_EVALUATE_TOOL,
+     description: string,
+     inputSchema: JsonSchema,
+     execute: (input: Record<string, unknown>, ctx: ToolContext) => Promise<ToolOutput>,
+@@ -1583,6 +1612,76 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+     additionalProperties: false,
+   });
+ 
++  /**
++   * `browser_evaluate` (only with `BROWSER_EVALUATE`): the runner's `eval` on the current page of the agent's own
++   * browser, for an agent with no site list. Never where a secret or a person's input may be (`scripts`); the answer is
++   * masked on the computer and here, and cut to 64 KB.
++   */
++  function evaluateTool(): ToolDefinition {
++    return tool(
++      BROWSER_EVALUATE_TOOL,
++      `${BROWSER_EVALUATE_INFO.description} Give one JavaScript expression (an async one is awaited); you get its JSON result, cut at ${EVALUATE_MAX_BYTES / 1024} KB, within 10 seconds. It runs with the page's own powers: use it for what browser_read can't see (an editor's API, page state), never to read secrets. It runs only in your own browser, never in one where a password or code was typed or a person took over until you close it (browser_close; logins stay). After it, close the browser before you type a password or ask a person in.`,
++      {
++        type: "object",
++        properties: {
++          expression: {
++            type: "string",
++            minLength: 1,
++            maxLength: EVALUATE_MAX_EXPRESSION,
++            description: "A JavaScript expression (`monaco.editor.getModels()[0].getValue().length`).",
++          },
++        },
++        required: ["expression"],
++        additionalProperties: false,
++      },
++      async (input, ctx) => {
++        const expression = str(input.expression);
++        if (!expression.trim() || expression.length > EVALUATE_MAX_EXPRESSION) {
++          return {
++            content: `Give one expression of up to ${EVALUATE_MAX_EXPRESSION.toLocaleString("en-US")} characters.`,
++            isError: true,
++          };
++        }
++        // The site list is checked on the page's address only: a script's own requests would go past it.
++        const agent = await getAgentCached(ctx.db, ctx.orgId, ctx.agentId);
++        if ((agent?.browserAllowedDomains ?? []).length > 0) {
++          return { content: "You may use only some sites, so no script runs in your browser.", isError: true };
++        }
++        const linked = await linkFor(ctx);
++        if (!linked.ok) return { content: linked.text, isError: true };
++        if (linked.profile) {
++          return {
++            content: `No script runs in the shared profile "${linked.profile.name}": switch to your own browser (browser_profile "own").`,
++            isError: true,
++          };
++        }
++        const key = await seenKey(ctx);
++        const since = scripts.cleanSince(key);
++        if (!since || (await handedBackSince(ctx.db, ctx, since))) {
++          return {
++            content:
++              "Your browser may hold a password, a code or a person's input, so nothing ran. Close it (browser_close; logins stay), open the page again and try again.",
++            isError: true,
++          };
++        }
++        scripts.ran(key);
++        const r = await linked.link.act(evaluateCommand(expression));
++        // A script that never yields (a busy loop) holds the page past the time bound: a restart frees it.
++        if (!r.ok) {
++          return {
++            content: `${neutralizeUntrusted(r.text)} If the page stays stuck, close your browser (browser_close; logins stay).`,
++            isError: true,
++          };
++        }
++        const out = evaluated(r.data);
++        if (!out.ok) return { content: neutralizeUntrusted(out.error), isError: true };
++        const note = out.cut ? `\n(Cut at ${EVALUATE_MAX_BYTES / 1024} KB: the result is longer.)` : "";
++        return { content: `${wrapPage(out.text || "(empty)")}${note}` };
++      },
++      { onThePage: true },
++    );
++  }
++
+   const definitions: ToolDefinition[] = [
+     tool(
+       "browser_do",
+@@ -2080,15 +2179,20 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       `${BROWSER_TOOL_INFO.browser_close.description} To restart your browser, close it and open the page again with browser_open. While a person has your browser, close it only when the person using it asks you to restart it: that ends their turn. It also closes by itself after a while unused.`,
+       { type: "object", properties: {}, additionalProperties: false },
+       async (_input, ctx) => {
+-        seen.forget(await seenKey(ctx));
+-        return run(
++        const key = await seenKey(ctx);
++        seen.forget(key);
++        const own = !(await runBrowserProfile(ctx.db, ctx));
++        const out = await run(
+           ctx,
+           { command: "close", args: [], timeoutSeconds: COMMAND_SECONDS },
+           () => "Closed. Logins stay saved.",
+         );
++        if (own && !out.isError) scripts.closed(key);
++        return out;
+       },
+       { restarts: true },
+     ),
++    ...(deps.evaluate ? [evaluateTool()] : []),
+   ];
+ 
+   /**
+@@ -2183,6 +2287,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+   return {
+     name: "browser",
+     readPage,
++    scripted: async (ctx) => scripts.scripted(await seenKey(ctx)),
+     async tools(ctx) {
+       if (!hub) return [];
+       // Most agents have no browser: the cached grants decide before any machine lookup. Without them the
+@@ -2192,7 +2297,11 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+       const profiles = await agentBrowserProfiles(ctx.db, ctx.orgId, ctx.agentId);
+       const status = await machineOf(ctx);
+       if (!status.available && profiles.length === 0) return [];
+-      const offered = profiles.length > 0 ? [...definitions, profileTool(profiles)] : definitions;
++      // A site list is checked on the page's address only, never on a script's own requests: no scripts there.
++      const agent = deps.evaluate ? await getAgentCached(ctx.db, ctx.orgId, ctx.agentId) : null;
++      const listed = (agent?.browserAllowedDomains ?? []).length > 0;
++      const mine = listed ? definitions.filter((t) => t.name !== BROWSER_EVALUATE_TOOL) : definitions;
++      const offered = profiles.length > 0 ? [...mine, profileTool(profiles)] : mine;
+       // A browser password needs `request_secret`: the computer's tools offer it when the agent may run code
+       // there; otherwise this source does, bound to one site (one tool by that name either way).
+       const sandboxOffers =
+diff --git a/packages/engine/src/browser/types.ts b/packages/engine/src/browser/types.ts
+index 7e1bb93667036cefed49f429af3585882f789cb9..8872898fb7e2ac60c3bbe89aff67b9990e3193a2 100644
+--- a/packages/engine/src/browser/types.ts
++++ b/packages/engine/src/browser/types.ts
+@@ -36,6 +36,16 @@ export const BROWSER_TOOLS = [
+ 
+ export type BrowserToolName = (typeof BROWSER_TOOLS)[number];
+ 
++/**
++ * The tool that runs a script on the page (`BROWSER_EVALUATE`): not in `BROWSER_TOOLS`, so it is offered, and listed on
++ * the access page, only where the server turned it on.
++ */
++export const BROWSER_EVALUATE_TOOL = "browser_evaluate";
++export const BROWSER_EVALUATE_INFO = {
++  label: "Run a script on the page",
++  description: "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state).",
++};
++
+ /** Labels and descriptions (English); the app translates them by tool name. */
+ export const BROWSER_TOOL_INFO: Record<BrowserToolName, { label: string; description: string }> = {
+   browser_do: {
+diff --git a/packages/engine/test/access.test.ts b/packages/engine/test/access.test.ts
+index 51180a73c1654bfb6131e5ef333809f04fdc1db4..6fe23be6a68937176f92a596ecc71230b4cdea23 100644
+--- a/packages/engine/test/access.test.ts
++++ b/packages/engine/test/access.test.ts
+@@ -13,6 +13,7 @@ import {
+   ForbiddenError,
+   getAgentAccess,
+   grantKey,
++  listBrowserEvaluate,
+   postPersonMessage,
+   resolveApps,
+   setAgentAccess,
+@@ -269,3 +270,19 @@ test("every tool the Acesso page lists has its label and description, in English
+   expect(listed.filter((name) => !worded(en, name))).toEqual([]);
+   expect(listed.filter((name) => !worded(ptBR, name))).toEqual([]);
+ });
++
++test("browser_evaluate has a row on the access page only while BROWSER_EVALUATE is on", async () => {
++  f = await setup();
++  const rows = async () =>
++    (await getAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id)).builtins.flatMap((b) => b.tools.map((t) => t.name));
++  expect(await rows()).not.toContain("browser_evaluate");
++  expect((await accessMatrix(f.db, f.owner.id, f.org.id)).tools.map((t) => t.name)).not.toContain("browser_evaluate");
++  listBrowserEvaluate(true);
++  try {
++    expect(await rows()).toContain("browser_evaluate");
++    expect(await rows()).toContain("browser_do");
++  } finally {
++    listBrowserEvaluate(false);
++  }
++  expect(await rows()).not.toContain("browser_evaluate");
++});
+diff --git a/packages/engine/test/browser-profiles.test.ts b/packages/engine/test/browser-profiles.test.ts
+index f6a44109ca7783d16ac45f95f9187a5fec16966a..8ef81398a41bad5ba5e1443bb847a30c79cf463f 100644
+--- a/packages/engine/test/browser-profiles.test.ts
++++ b/packages/engine/test/browser-profiles.test.ts
+@@ -111,7 +111,7 @@ async function runOf(agentId: string): Promise<ToolContext> {
+   };
+ }
+ 
+-async function profilesSetup() {
++async function profilesSetup(options: { evaluate?: boolean } = {}) {
+   const holder: { hub?: MachineCaller } = {};
+   const source = createBrowserToolSource({
+     machines: {
+@@ -126,6 +126,7 @@ async function profilesSetup() {
+     } as Fixture["pubsub"],
+     profileWaitMs: 150,
+     profilePollMs: 30,
++    ...(options.evaluate ? { evaluate: true } : {}),
+   });
+   f = await setup({ toolSources: [source] });
+   const paired = await pairMachine({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, { name: "Laptop" });
+@@ -597,3 +598,21 @@ test("the chat's trail says which profile each step ran in", () => {
+     ["browser_read", null],
+   ]);
+ });
++
++test("browser_evaluate never runs in a shared profile: its logins are the workspace's", async () => {
++  const b = await profilesSetup({ evaluate: true });
++  await b.profile([f.agent.id]);
++  const ada = await runOf(f.agent.id);
++  await b.call(ada, "browser_close", {});
++  await b.call(ada, "browser_profile", { name: "Shop chat" });
++  const before = b.ops().length;
++  const out = await b.call(ada, "browser_evaluate", { expression: "document.cookie" });
++  expect(out).toMatchObject({ isError: true });
++  expect(out.content).toContain('No script runs in the shared profile "Shop chat"');
++  expect(
++    b
++      .ops()
++      .slice(before)
++      .some((c) => c.op === "browser.act" && c.command === "eval"),
++  ).toBe(false);
++});
+diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
+index 30228660906df2e77c608021d83104edcaa0369b..6591ebd9c3963c5f02c7e249f4a472c9490fdd90 100644
+--- a/packages/engine/test/browser-tools.test.ts
++++ b/packages/engine/test/browser-tools.test.ts
+@@ -24,6 +24,7 @@ import {
+   BROWSER_TOOLS,
+   browserErrorText,
+   cleanBrowserDomains,
++  createBrowserHandoffToolSource,
+   createBrowserToolSource,
+   createFakeJudge,
+   DESKTOP_SCOPE,
+@@ -99,7 +100,7 @@ function fakeHub(state: { machineId: string; orgId: string }) {
+ }
+ 
+ async function browserSetup(
+-  options: { judge?: Judge; vision?: boolean; now?: () => number; errors?: ErrorReporter } = {},
++  options: { judge?: Judge; vision?: boolean; now?: () => number; errors?: ErrorReporter; evaluate?: boolean } = {},
+ ) {
+   const holder: { hub?: MachineCaller } = {};
+   const source = createBrowserToolSource({
+@@ -113,6 +114,7 @@ async function browserSetup(
+     ...(options.vision ? { vision: () => true } : {}),
+     ...(options.now ? { now: options.now } : {}),
+     ...(options.errors ? { errors: options.errors } : {}),
++    ...(options.evaluate ? { evaluate: true } : {}),
+     publicUrl: "http://localhost:3000",
+   });
+   f = await setup({ toolSources: [source] });
+@@ -133,7 +135,18 @@ async function browserSetup(
+     const n = fake.calls.length;
+     return () => fake.calls.slice(n).filter((c): c is Act => c.op === "browser.act");
+   };
+-  return { ...fake, machineId: paired.machineId, ctx, names, call, since, readPage: source.readPage };
++  return {
++    ...fake,
++    machineId: paired.machineId,
++    ctx,
++    names,
++    call,
++    since,
++    readPage: source.readPage,
++    scripted: source.scripted,
++    /** A tool of this source as defined, past the gateway's list. */
++    definition: async (name: string) => (await source.tools(ctx)).find((t) => t.name === name),
++  };
+ }
+ 
+ /** What a runner answers a settle, a wait and a look with (and the action itself). */
+@@ -1516,3 +1529,171 @@ test("browser_open's viewport sizes the page before it loads, on a computer that
+   expect(old.content).toContain("The computer MacBook needs an update to change the page size.");
+   expect(since()).toEqual([]);
+ });
++
++/** The runner's `eval` for `browser_evaluate` answers with `text` as the script's JSON; everything else as before. */
++function scriptedPage(b: Awaited<ReturnType<typeof browserSetup>>, page: { text: string }) {
++  const ran: string[] = [];
++  b.s.respond = (request) => {
++    if (request.op !== "browser.act" || request.command !== "eval" || request.args[0] !== "-b") return b.s.reply;
++    const script = Buffer.from(String(request.args[1]), "base64").toString("utf8");
++    if (!script.includes("JSON.stringify(value)")) return b.s.reply;
++    ran.push(script);
++    return ok({ result: JSON.stringify({ ok: true, text: page.text, length: page.text.length }) });
++  };
++  return ran;
++}
++
++/** A secret delivered to the test computer for one site, so `browser_type_secret` types it. */
++async function deliveredSecret(b: Awaited<ReturnType<typeof browserSetup>>) {
++  await f.db.insert(schema.secretRequests).values({
++    orgId: f.org.id,
++    runId: b.ctx.runId,
++    agentId: f.agent.id,
++    channelId: f.general.id,
++    toolUseId: "tu_secret",
++    requestedForUserId: f.owner.id,
++    name: "STRIPE_TEST_PASSWORD",
++    purpose: "Stripe test login",
++    targetKind: "env",
++    machineId: b.machineId,
++    publicKey: "pk",
++    status: "delivered",
++    site: "https://dashboard.stripe.com",
++    expiresAt: new Date(Date.now() + 60_000),
++  });
++}
++
++const evals = (b: Awaited<ReturnType<typeof browserSetup>>) =>
++  b.calls.filter((c): c is Act => c.op === "browser.act" && c.command === "eval");
++
++test("browser_evaluate: offered only with BROWSER_EVALUATE and no site list; one eval with a time bound", async () => {
++  const off = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  expect(await off.names()).not.toContain("browser_evaluate");
++  expect(off.calls).toHaveLength(0);
++  await f.close();
++
++  const b = await browserSetup({ evaluate: true });
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  expect(await b.names()).toContain("browser_evaluate");
++  await b.call("browser_close", {});
++  const ran = scriptedPage(b, { text: '{"lines":42}' });
++  const out = await b.call("browser_evaluate", { expression: "editor.lineCount()" });
++  expect(out.isError).toBeUndefined();
++  expect(out.content).toContain('{"lines":42}');
++  expect(ran).toHaveLength(1);
++  expect(ran[0]).toContain("editor.lineCount()");
++  expect(evals(b).at(-1)?.timeoutSeconds).toBe(15);
++
++  // A site list holds only the page's address, never a script's own requests: no tool, and the tool itself refuses.
++  const evaluate = await b.definition("browser_evaluate");
++  if (!evaluate) throw new Error("no browser_evaluate");
++  await setAgentBrowserDomains(f.db, b.hub, f.owner.id, f.org.id, f.agent.id, ["shop.example.com"]);
++  expect(await b.names()).not.toContain("browser_evaluate");
++  expect(await b.call("browser_evaluate", { expression: "fetch('https://elsewhere.example')" })).toMatchObject({
++    isError: true,
++  });
++  const direct = await evaluate.execute({ expression: "fetch('https://elsewhere.example')" }, b.ctx);
++  expect(direct).toMatchObject({ isError: true });
++  expect(direct.content).toContain("only some sites");
++  expect(ran).toHaveLength(1);
++});
++
++test("browser_evaluate runs only in a browser restarted since a secret, a person or the server's own start", async () => {
++  const b = await browserSetup({ evaluate: true });
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  await deliveredSecret(b);
++  const ran = scriptedPage(b, { text: '"ok"' });
++  // A browser that may have started before this server: unknown, so refused until it is closed once.
++  const unknown = await b.call("browser_evaluate", { expression: "document.title" });
++  expect(unknown).toMatchObject({ isError: true });
++  expect(unknown.content).toContain("Close it (browser_close");
++  expect(ran).toHaveLength(0);
++
++  await b.call("browser_close", {});
++  expect((await b.call("browser_evaluate", { expression: "document.title" })).isError).toBeUndefined();
++  expect(ran).toHaveLength(1);
++
++  // After a script, no secret is typed (its listeners would read it) until the browser restarts.
++  const typedAfter = await b.call("browser_type_secret", { target: "e2", secret: "STRIPE_TEST_PASSWORD" });
++  expect(typedAfter).toMatchObject({ isError: true });
++  expect(typedAfter.content).toContain("A script ran in your browser");
++  expect(b.calls.some((c) => c.op === "browser.act" && c.command === "agentes:type_secret")).toBe(false);
++  // Nor is a person asked in.
++  const ask = createBrowserHandoffToolSource({ machines: { hub: b.hub }, scripted: b.scripted });
++  const askTool = (await ask.tools(b.ctx)).find((t) => t.name === "browser_ask_person");
++  if (!askTool) throw new Error("no browser_ask_person");
++  const asked = await askTool.execute({ instructions: "Sign in to Stripe" }, b.ctx);
++  expect(asked).toMatchObject({ isError: true });
++  expect(asked.content).toContain("A script ran in your browser");
++  expect(await f.db.select().from(schema.browserHandoffs)).toEqual([]);
++
++  // Restarted: the secret goes in, and from then on no script runs until the next restart.
++  await b.call("browser_close", {});
++  expect(
++    (await b.call("browser_type_secret", { target: "e2", secret: "STRIPE_TEST_PASSWORD" })).isError,
++  ).toBeUndefined();
++  const afterSecret = await b.call("browser_evaluate", { expression: "document.querySelector('input').value" });
++  expect(afterSecret).toMatchObject({ isError: true });
++  expect(afterSecret.content).toContain("may hold a password");
++  expect(ran).toHaveLength(1);
++  await b.call("browser_close", {});
++  expect((await b.call("browser_evaluate", { expression: "document.title" })).isError).toBeUndefined();
++  expect(ran).toHaveLength(2);
++});
++
++test("browser_evaluate is refused once a person had the browser since it restarted", async () => {
++  const b = await browserSetup({ evaluate: true });
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  const ran = scriptedPage(b, { text: '"ok"' });
++  await b.call("browser_close", {});
++  await new Promise((r) => setTimeout(r, 5));
++  // A person took the browser and gave it back.
++  const [h] = await f.db
++    .insert(schema.browserHandoffs)
++    .values({
++      orgId: f.org.id,
++      agentId: f.agent.id,
++      machineId: b.machineId,
++      kind: "takeover",
++      status: "done",
++      controllerUserId: f.owner.id,
++      resolvedAt: new Date(),
++      pageReadAt: new Date(),
++      expiresAt: new Date(Date.now() + 60_000),
++    })
++    .returning();
++  expect(h).toBeDefined();
++  const refused = await b.call("browser_evaluate", { expression: "document.title" });
++  expect(refused).toMatchObject({ isError: true });
++  expect(refused.content).toContain("a person's input");
++  expect(ran).toHaveLength(0);
++});
++
++test("browser_evaluate answers at most 64 KB, masked, and the run's history keeps only the masked answer", async () => {
++  const key = `sk_live_${"a".repeat(24)}`;
++  const b = await browserSetup({ evaluate: true });
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  await b.call("browser_close", {});
++  scriptedPage(b, { text: JSON.stringify(`${key} ${"x".repeat(200_000)}`) });
++  const big = await b.call("browser_evaluate", { expression: "document.body.innerText" });
++  expect(big.isError).toBeUndefined();
++  expect(big.content).toContain("Cut at 64 KB");
++  expect(big.content).not.toContain(key);
++  // The cap is on the result's bytes; the page's wrapper and the note add a few hundred.
++  expect(Buffer.byteLength(big.content)).toBeLessThan(64 * 1024 + 1024);
++
++  scriptedPage(b, { text: JSON.stringify({ token: key }) });
++  const small = await b.call("browser_evaluate", { expression: "window.config" });
++  expect(small.content).toContain("token");
++  expect(small.content).not.toContain(key);
++  expect(small.content).not.toContain("Cut at");
++  // The run's steps (what the transcript and run history show) hold the masked answers only.
++  const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.runId, b.ctx.runId));
++  const results = steps.filter(
++    (s) => s.kind === "tool_result" && (s.data as { name?: string }).name === "browser_evaluate",
++  );
++  expect(results).toHaveLength(2);
++  expect((results.at(-1)?.data as { content?: string } | undefined)?.content).toContain("token");
++  expect(JSON.stringify(steps)).not.toContain(key);
++});
+diff --git a/packages/engine/test/run-policy.test.ts b/packages/engine/test/run-policy.test.ts
+index 742ab6dc5387a93081fbeb85c918553ab0915033..12534b4247f9d6db3a5c9c903dbaf9080c3e325d 100644
+--- a/packages/engine/test/run-policy.test.ts
++++ b/packages/engine/test/run-policy.test.ts
+@@ -141,6 +141,16 @@ describe("run policy table", () => {
+       });
+   });
+ 
++  test("browser_evaluate is decided as browser_do is, for every kind of run (it acts in the page)", () => {
++    expect(toolKind(builtIn("browser_evaluate", "browser:use"))).toEqual(
++      toolKind(builtIn("browser_do", "browser:use")),
++    );
++    for (const who of [person, unattended, reportWoke, routine("read"), routine("act")])
++      expect(toolPolicy(who, builtIn("browser_evaluate", "browser:use"))).toEqual(
++        toolPolicy(who, builtIn("browser_do", "browser:use")),
++      );
++  });
++
+   test("unattended: it works as the agent itself, with every tool a person's run has but hand_off", () => {
+     for (const tool of [
+       builtIn("react"),
+diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
+index 3c4b7732ec0d5fbcf3032c2bce0d06a0c06e7696..ea5d05e43601a697b3697f9a9a89f4e8c4a4cc9f 100644
+--- a/packages/i18n/src/en.ts
++++ b/packages/i18n/src/en.ts
+@@ -21564,6 +21564,10 @@ export const en = {
+       label: "Close the browser",
+       description: "Closes the agent's browser. Logins stay saved.",
+     },
++    browser_evaluate: {
++      label: "Run a script on the page",
++      description: "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state).",
++    },
+     browser_profile: {
+       label: "Switch browser profile",
+       description: "Switches between the agent's own browser and the shared profiles it may use.",
+diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
+index 9e26dccb433a05ea55ea151dbadb16639633ede9..38c8484700d1d6d81f8e0ae5c65e73aba082e469 100644
+--- a/packages/i18n/src/locales/de.json
++++ b/packages/i18n/src/locales/de.json
+@@ -20594,6 +20594,10 @@
+       "label": "Browser schließen",
+       "description": "Schließt den Browser des Agenten. Anmeldungen bleiben gespeichert."
+     },
++    "browser_evaluate": {
++      "label": "Skript auf der Seite ausführen",
++      "description": "Führt einen JavaScript-Ausdruck auf der aktuellen Seite aus und gibt das Ergebnis zurück (Editor-APIs, Seitenzustand)."
++    },
+     "browser_profile": {
+       "label": "Browserprofil wechseln",
+       "description": "Wechselt zwischen dem eigenen Browser des Agenten und den geteilten Profilen, die er nutzen darf."
+diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/de.source.json
++++ b/packages/i18n/src/locales/de.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
+index 90649dd743e4e2d182029dba806efefae0091bc4..ddbab51941855cc776050956f077620ebb5ee017 100644
+--- a/packages/i18n/src/locales/es.json
++++ b/packages/i18n/src/locales/es.json
+@@ -21139,6 +21139,10 @@
+       "label": "Cerrar el navegador",
+       "description": "Cierra el navegador del agente. Las sesiones quedan guardadas."
+     },
++    "browser_evaluate": {
++      "label": "Ejecutar un script en la página",
++      "description": "Ejecuta una expresión de JavaScript en la página actual y devuelve su resultado (API de editores, estado de la página)."
++    },
+     "browser_profile": {
+       "label": "Cambiar perfil del navegador",
+       "description": "Cambia entre el navegador propio del agente y los perfiles compartidos que puede usar."
+diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/es.source.json
++++ b/packages/i18n/src/locales/es.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
+index 0a55d7ed7e5b3924ba91db4446a46167b58f1659..f36ce48a4b7b017481d56ddced010fd982e43c05 100644
+--- a/packages/i18n/src/locales/fr.json
++++ b/packages/i18n/src/locales/fr.json
+@@ -21231,6 +21231,10 @@
+       "label": "Fermer le navigateur",
+       "description": "Ferme le navigateur de l'agent. Les connexions restent enregistrées."
+     },
++    "browser_evaluate": {
++      "label": "Exécuter un script sur la page",
++      "description": "Exécute une expression JavaScript dans la page actuelle et renvoie son résultat (API d'éditeurs, état de la page)."
++    },
+     "browser_profile": {
+       "label": "Changer de profil de navigateur",
+       "description": "Passe du navigateur propre à l'agent aux profils partagés qu'il peut utiliser, et inversement."
+diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/fr.source.json
++++ b/packages/i18n/src/locales/fr.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
+index aaf10b473cc19e71e3ae8a74d3f10470f8d2efa3..c7ed670d9478146f4499b890bf1a38ba51d3ae65 100644
+--- a/packages/i18n/src/locales/id.json
++++ b/packages/i18n/src/locales/id.json
+@@ -19967,6 +19967,10 @@
+       "label": "Tutup browser",
+       "description": "Menutup browser agen. Login tetap tersimpan."
+     },
++    "browser_evaluate": {
++      "label": "Jalankan skrip di halaman",
++      "description": "Menjalankan ekspresi JavaScript di halaman saat ini dan mengembalikan hasilnya (API editor, status halaman)."
++    },
+     "browser_profile": {
+       "label": "Ganti profil browser",
+       "description": "Beralih antara browser milik agen sendiri dan profil bersama yang boleh dipakainya."
+diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/id.source.json
++++ b/packages/i18n/src/locales/id.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
+index 2a9d252e5aa6ccd842b8ec4e38056aa1bdb3265e..3d3c2b51b3f4871c501606e4d389f775015b8272 100644
+--- a/packages/i18n/src/locales/it.json
++++ b/packages/i18n/src/locales/it.json
+@@ -21245,6 +21245,10 @@
+       "label": "Chiudi il browser",
+       "description": "Chiude il browser dell'agente. Gli accessi restano salvati."
+     },
++    "browser_evaluate": {
++      "label": "Esegui uno script nella pagina",
++      "description": "Esegue un'espressione JavaScript nella pagina attuale e restituisce il risultato (API degli editor, stato della pagina)."
++    },
+     "browser_profile": {
+       "label": "Cambia profilo del browser",
+       "description": "Passa dal browser dell'agente ai profili condivisi che può usare, e viceversa."
+diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/it.source.json
++++ b/packages/i18n/src/locales/it.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
+index df793e49218ddf284ef6335a5b38223b2704b61c..84d0c9e758c4a6dd744016bf9d8e1599419f419e 100644
+--- a/packages/i18n/src/locales/ja.json
++++ b/packages/i18n/src/locales/ja.json
+@@ -19907,6 +19907,10 @@
+       "label": "ブラウザを閉じる",
+       "description": "エージェントのブラウザを閉じます。ログイン情報は保存されたままです。"
+     },
++    "browser_evaluate": {
++      "label": "ページ上でスクリプトを実行",
++      "description": "現在のページで JavaScript の式を実行し、その結果を返します(エディターの API、ページの状態)。"
++    },
+     "browser_profile": {
+       "label": "ブラウザのプロファイルを切り替え",
+       "description": "エージェント専用のブラウザと、使える共有プロファイルを切り替えます。"
+diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/ja.source.json
++++ b/packages/i18n/src/locales/ja.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
+index da9ca398ea4fd445380aad221b02f436e9108f43..b1ed6edf5f0c7c55f5c63f08595044da4d38263d 100644
+--- a/packages/i18n/src/locales/ko.json
++++ b/packages/i18n/src/locales/ko.json
+@@ -19899,6 +19899,10 @@
+       "label": "브라우저 닫기",
+       "description": "에이전트의 브라우저를 닫아요. 로그인은 유지돼요."
+     },
++    "browser_evaluate": {
++      "label": "페이지에서 스크립트 실행",
++      "description": "현재 페이지에서 JavaScript 식을 실행하고 결과를 돌려줍니다(편집기 API, 페이지 상태)."
++    },
+     "browser_profile": {
+       "label": "브라우저 프로필 전환",
+       "description": "에이전트 자신의 브라우저와 사용할 수 있는 공유 프로필 사이를 전환해요."
+diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/ko.source.json
++++ b/packages/i18n/src/locales/ko.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
+index 8f22269e55582e2b1e6111540216e854c9714ac2..568a8f83265610acdd49df14fefb00f331f3ce74 100644
+--- a/packages/i18n/src/locales/nl.json
++++ b/packages/i18n/src/locales/nl.json
+@@ -20666,6 +20666,10 @@
+       "label": "Browser sluiten",
+       "description": "Sluit de browser van de agent. Logins blijven bewaard."
+     },
++    "browser_evaluate": {
++      "label": "Script op de pagina uitvoeren",
++      "description": "Voert een JavaScript-expressie uit op de huidige pagina en geeft het resultaat terug (editor-API's, paginastatus)."
++    },
+     "browser_profile": {
+       "label": "Browserprofiel wisselen",
+       "description": "Wisselt tussen de eigen browser van de agent en de gedeelde profielen die hij mag gebruiken."
+diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/nl.source.json
++++ b/packages/i18n/src/locales/nl.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
+index a9698fd7c7f8c25ba68d5f37cd6cacf63ed00f9e..0177d18f1dfc661af88f4648c7865a1baea745c9 100644
+--- a/packages/i18n/src/locales/pl.json
++++ b/packages/i18n/src/locales/pl.json
+@@ -21873,6 +21873,10 @@
+       "label": "Zamknij przeglądarkę",
+       "description": "Zamyka przeglądarkę agenta. Logowania zostają zapisane."
+     },
++    "browser_evaluate": {
++      "label": "Uruchom skrypt na stronie",
++      "description": "Uruchamia wyrażenie JavaScript na bieżącej stronie i zwraca jego wynik (API edytorów, stan strony)."
++    },
+     "browser_profile": {
+       "label": "Zmień profil przeglądarki",
+       "description": "Przełącza między własną przeglądarką agenta a współdzielonymi profilami, których może używać."
+diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/pl.source.json
++++ b/packages/i18n/src/locales/pl.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
+index 16f8c8895865412cf177cf2c6e4065115eb77238..4d9f8b3cb9233a903e45f15be2ed8590e879516a 100644
+--- a/packages/i18n/src/locales/ru.json
++++ b/packages/i18n/src/locales/ru.json
+@@ -21804,6 +21804,10 @@
+       "label": "Закрыть браузер",
+       "description": "Закрывает браузер агента. Входы в аккаунты сохраняются."
+     },
++    "browser_evaluate": {
++      "label": "Выполнить скрипт на странице",
++      "description": "Выполняет выражение JavaScript на текущей странице и возвращает результат (API редакторов, состояние страницы)."
++    },
+     "browser_profile": {
+       "label": "Сменить профиль браузера",
+       "description": "Переключается между собственным браузером агента и общими профилями, которыми ему можно пользоваться."
+diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/ru.source.json
++++ b/packages/i18n/src/locales/ru.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
+index a6a62d9b86720688433f5c0ccb6b4b4072bc4163..378eca7efedb2fb17be09aaf834883bcb26bcb5e 100644
+--- a/packages/i18n/src/locales/tr.json
++++ b/packages/i18n/src/locales/tr.json
+@@ -20508,6 +20508,10 @@
+       "label": "Tarayıcıyı kapat",
+       "description": "Ajanın tarayıcısını kapatır. Oturumlar kayıtlı kalır."
+     },
++    "browser_evaluate": {
++      "label": "Sayfada betik çalıştır",
++      "description": "Geçerli sayfada bir JavaScript ifadesi çalıştırır ve sonucunu döndürür (düzenleyici API'leri, sayfa durumu)."
++    },
+     "browser_profile": {
+       "label": "Tarayıcı profili değiştir",
+       "description": "Ajanın kendi tarayıcısı ile kullanabileceği paylaşılan profiller arasında geçiş yapar."
+diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/tr.source.json
++++ b/packages/i18n/src/locales/tr.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
+index 8c878ec68f465b3348c6014c17773476d821d177..bdf47e6a88827b9b1ceb09535c5c722a1eda8a7a 100644
+--- a/packages/i18n/src/locales/zh-Hans.json
++++ b/packages/i18n/src/locales/zh-Hans.json
+@@ -19983,6 +19983,10 @@
+       "label": "关闭浏览器",
+       "description": "关闭智能体的浏览器，登录状态会保留。"
+     },
++    "browser_evaluate": {
++      "label": "在页面上运行脚本",
++      "description": "在当前页面运行一段 JavaScript 表达式并返回结果(编辑器 API、页面状态)。"
++    },
+     "browser_profile": {
+       "label": "切换浏览器配置文件",
+       "description": "在智能体自己的浏览器和它可以使用的共享配置文件之间切换。"
+diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..07d8485142fdad070ddf8f49b470e267e1ad54d4 100644
+--- a/packages/i18n/src/locales/zh-Hans.source.json
++++ b/packages/i18n/src/locales/zh-Hans.source.json
+@@ -50410,6 +50410,12 @@
+   "builtinTools.browser_close.description": {
+     "value": "Closes the agent's browser. Logins stay saved."
+   },
++  "builtinTools.browser_evaluate.label": {
++    "value": "Run a script on the page"
++  },
++  "builtinTools.browser_evaluate.description": {
++    "value": "Runs a JavaScript expression in the current page and returns its result (editor APIs, page state)."
++  },
+   "builtinTools.browser_profile.label": {
+     "value": "Switch browser profile"
+   },
+diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
+index 78e6db5b484966603f00290acadfb240b46df1cf..3041fee3b14132fa4e01024c64148f3b2737048f 100644
+--- a/packages/i18n/src/pt-BR.ts
++++ b/packages/i18n/src/pt-BR.ts
+@@ -21343,6 +21343,11 @@ export const ptBR = {
+       label: "Fechar o navegador",
+       description: "Fecha o navegador do agente. Os logins continuam salvos.",
+     },
++    browser_evaluate: {
++      label: "Executar um script na página",
++      description:
++        "Executa uma expressão JavaScript na página atual e devolve o resultado (APIs de editores, estado da página).",
++    },
+     browser_profile: {
+       label: "Trocar o perfil do navegador",
+       description: "Troca entre o navegador do próprio agente e os perfis compartilhados que ele pode usar.",

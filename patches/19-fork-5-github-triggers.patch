@@ -1,0 +1,2527 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Mon, 30 Nov 2026 21:44:32 +0000
+Subject: [PATCH] feat(routines): GitHub triggers from the GitHub App's webhook
+
+Source: harryy2510/agentes-chat#5 at 13fa8e4399, merged onto the Slack and Telegram triggers: event lists kept side by side
+---
+ apps/mobile/src/features/routines/logic.ts    |   9 +
+ apps/server/src/routes/github-app.ts          |   7 +-
+ apps/server/test/github-app.test.ts           |   2 +
+ apps/web/src/pages/RoutinesPage.tsx           |   9 +
+ packages/client/src/api/types.ts              |  11 +-
+ packages/client/src/lib/github-app.ts         |   2 +
+ packages/client/src/lib/routine-templates.ts  |  12 +
+ .../engine/src/git/github-app-settings.ts     |   3 +
+ packages/engine/src/git/github-events.ts      | 198 +++++++++++++++++
+ packages/engine/src/routines.ts               |  20 +-
+ packages/engine/src/schedule-tools.ts         |   9 +
+ .../engine/test/github-routine-events.test.ts | 208 ++++++++++++++++++
+ packages/i18n/src/en.ts                       |  39 ++++
+ packages/i18n/src/locales/de.json             |  36 ++-
+ packages/i18n/src/locales/de.source.json      |  72 ++++++
+ packages/i18n/src/locales/es.json             |  36 ++-
+ packages/i18n/src/locales/es.source.json      |  72 ++++++
+ packages/i18n/src/locales/fr.json             |  36 ++-
+ packages/i18n/src/locales/fr.source.json      |  72 ++++++
+ packages/i18n/src/locales/id.json             |  36 ++-
+ packages/i18n/src/locales/id.source.json      |  72 ++++++
+ packages/i18n/src/locales/it.json             |  36 ++-
+ packages/i18n/src/locales/it.source.json      |  72 ++++++
+ packages/i18n/src/locales/ja.json             |  36 ++-
+ packages/i18n/src/locales/ja.source.json      |  72 ++++++
+ packages/i18n/src/locales/ko.json             |  36 ++-
+ packages/i18n/src/locales/ko.source.json      |  72 ++++++
+ packages/i18n/src/locales/nl.json             |  36 ++-
+ packages/i18n/src/locales/nl.source.json      |  72 ++++++
+ packages/i18n/src/locales/pl.json             |  36 ++-
+ packages/i18n/src/locales/pl.source.json      |  72 ++++++
+ packages/i18n/src/locales/ru.json             |  36 ++-
+ packages/i18n/src/locales/ru.source.json      |  72 ++++++
+ packages/i18n/src/locales/tr.json             |  36 ++-
+ packages/i18n/src/locales/tr.source.json      |  72 ++++++
+ packages/i18n/src/locales/zh-Hans.json        |  36 ++-
+ packages/i18n/src/locales/zh-Hans.source.json |  72 ++++++
+ packages/i18n/src/pt-BR.ts                    |  39 ++++
+ 38 files changed, 1848 insertions(+), 16 deletions(-)
+ create mode 100644 packages/engine/test/github-routine-events.test.ts
+
+diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
+index 2edc0e21eda1265ab030dd193cb4fda864250ef3..661d8a7f19c8764be892d47934f94df11cfde54b 100644
+--- a/apps/mobile/src/features/routines/logic.ts
++++ b/apps/mobile/src/features/routines/logic.ts
+@@ -39,6 +39,15 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+   "telegram.mention",
+   "telegram.group_message",
+   "telegram.reaction",
++  "github.pr_merged",
++  "github.pr_closed",
++  "github.pr_review_submitted",
++  "github.pr_review_comment",
++  "github.issue_opened",
++  "github.issue_comment",
++  "github.push",
++  "github.ci_failed",
++  "github.release_published",
+ ];
+ 
+ /** Started by something happening (an event, an email, a webhook call), not by the clock. */
+diff --git a/apps/server/src/routes/github-app.ts b/apps/server/src/routes/github-app.ts
+index c33b7dd73f0a62019194e94f7dcd74ecba2c2a52..5c7b285e253632a0827c95a01ff0c77431f30e76 100644
+--- a/apps/server/src/routes/github-app.ts
++++ b/apps/server/src/routes/github-app.ts
+@@ -9,6 +9,7 @@ import {
+   convertGitHubAppManifest,
+   desktopReturnPath,
+   emailLocale,
++  fireGitHubAppRoutines,
+   type GitHubAppInstallDeps,
+   type GitHubAppSettings,
+   githubAppInstallable,
+@@ -621,7 +622,9 @@ export function registerGitHubAppWebhook(api: OpenAPIHono, deps: AppDeps) {
+     // What happens on the items: queued once per delivery, so GitHub hears back at once and a redelivery adds nothing.
+     const delivery = c.req.header("x-github-delivery") ?? null;
+     const queued = await queueGitHubAppEvent(deps.db, { event, delivery, payload, slug: app.slug });
+-    if (queued) deps.wakeWorkers?.();
+-    return c.json({ ok: true, result: queued ? "queued" : "ignored" }, 202);
++    // The routines waiting on it start too, once per delivery (their own dedupe key).
++    const fired = await fireGitHubAppRoutines(deps.db, { event, delivery, payload, slug: app.slug });
++    if (queued || fired > 0) deps.wakeWorkers?.();
++    return c.json({ ok: true, result: queued || fired > 0 ? "queued" : "ignored" }, 202);
+   });
+ }
+diff --git a/apps/server/test/github-app.test.ts b/apps/server/test/github-app.test.ts
+index 8c515e72ea098c930ded387f6d522b211d8269c2..e8f36f4351478e6a17fe860dbd9b27bf58638ef1 100644
+--- a/apps/server/test/github-app.test.ts
++++ b/apps/server/test/github-app.test.ts
+@@ -210,6 +210,8 @@ test("what happens on the items is queued once per delivery; the owner is told w
+       "discussion",
+       "discussion_comment",
+       "check_run",
++      "push",
++      "release",
+     ],
+     url: "https://github.com/organizations/acme/settings/apps/agentes-chat/permissions",
+   });
+diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
+index 940ca33ab42d75cac5e0797cc15e42bcae1bdbbe..d94a5320be4c226e9cb48f89d72e6ece185548ec 100644
+--- a/apps/web/src/pages/RoutinesPage.tsx
++++ b/apps/web/src/pages/RoutinesPage.tsx
+@@ -211,6 +211,15 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+   "telegram.mention",
+   "telegram.group_message",
+   "telegram.reaction",
++  "github.pr_merged",
++  "github.pr_closed",
++  "github.pr_review_submitted",
++  "github.pr_review_comment",
++  "github.issue_opened",
++  "github.issue_comment",
++  "github.push",
++  "github.ci_failed",
++  "github.release_published",
+ ];
+ 
+ /** Started by something happening (an event, an email, a webhook call), not by the clock. */
+diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
+index 970be144300e1cfb525d01327b0f583e26d5407d..3d1e400dcbfdef3a1fcf566817efe950b0f6c74c 100644
+--- a/packages/client/src/api/types.ts
++++ b/packages/client/src/api/types.ts
+@@ -4849,7 +4849,16 @@ export type RoutineEvent =
+   | "telegram.dm"
+   | "telegram.mention"
+   | "telegram.group_message"
+-  | "telegram.reaction";
++  | "telegram.reaction"
++  | "github.pr_merged"
++  | "github.pr_closed"
++  | "github.pr_review_submitted"
++  | "github.pr_review_comment"
++  | "github.issue_opened"
++  | "github.issue_comment"
++  | "github.push"
++  | "github.ci_failed"
++  | "github.release_published";
+ 
+ /**
+  * The rule as the API sends it: monthly/yearly positions are in `byWeekday`
+diff --git a/packages/client/src/lib/github-app.ts b/packages/client/src/lib/github-app.ts
+index b4f8cceafa51e20a8922e720d9a647c1fc68a9ea..fe6a14f6463bb70359363ed9ceba746711a0946c 100644
+--- a/packages/client/src/lib/github-app.ts
++++ b/packages/client/src/lib/github-app.ts
+@@ -59,6 +59,8 @@ const GITHUB_EVENT_LABELS: Record<string, string> = {
+   discussion: "Discussion",
+   discussion_comment: "Discussion comment",
+   check_run: "Check run",
++  push: "Push",
++  release: "Release",
+ };
+ 
+ /** What the server's owner ticks on the app for agents to hear GitHub (`setup.events`); null when nothing is missing. */
+diff --git a/packages/client/src/lib/routine-templates.ts b/packages/client/src/lib/routine-templates.ts
+index adb71652056190a3919d9899cd2211b735a20612..c775e8f41be82786140886865d6ba47dfc4f6cfc 100644
+--- a/packages/client/src/lib/routine-templates.ts
++++ b/packages/client/src/lib/routine-templates.ts
+@@ -153,6 +153,18 @@ export const ROUTINE_TEMPLATES = [
+   },
+   { key: "prs", area: "tech", kind: "event", event: "github.pr_opened", report: "always", apps: ["github"] },
+   { key: "openPrs", area: "tech", kind: "schedule", rule: weekdays("10:00"), apps: ["github"] },
++  { key: "mergedPr", area: "tech", kind: "event", event: "github.pr_merged", report: "always", apps: ["github"] },
++  { key: "reviewComment", area: "tech", kind: "event", event: "github.pr_review_comment", apps: ["github"] },
++  { key: "newIssue", area: "tech", kind: "event", event: "github.issue_opened", report: "always", apps: ["github"] },
++  { key: "failedCi", area: "tech", kind: "event", event: "github.ci_failed", report: "always", apps: ["github"] },
++  {
++    key: "newRelease",
++    area: "tech",
++    kind: "event",
++    event: "github.release_published",
++    report: "always",
++    apps: ["github"],
++  },
+ ] as const satisfies readonly RoutineTemplate[];
+ 
+ export type RoutineTemplateItem = (typeof ROUTINE_TEMPLATES)[number];
+diff --git a/packages/engine/src/git/github-app-settings.ts b/packages/engine/src/git/github-app-settings.ts
+index 12bd7a60238fa08513ab9fb06fc754776f028ab6..6232972e0627e6ff906eb99ccfb3fb5d6e830180 100644
+--- a/packages/engine/src/git/github-app-settings.ts
++++ b/packages/engine/src/git/github-app-settings.ts
+@@ -224,6 +224,9 @@ export const GITHUB_APP_EVENTS = [
+   "discussion",
+   "discussion_comment",
+   "check_run",
++  // Only for routines (`githubRoutineEventOf`): commits pushed and releases published. Contents covers both.
++  "push",
++  "release",
+ ] as const;
+ 
+ /**
+diff --git a/packages/engine/src/git/github-events.ts b/packages/engine/src/git/github-events.ts
+index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7d40d90a8 100644
+--- a/packages/engine/src/git/github-events.ts
++++ b/packages/engine/src/git/github-events.ts
+@@ -17,6 +17,7 @@ import type { Notice } from "../notices";
+ import { getMembership } from "../organizations";
+ import { enqueue } from "../outbox";
+ import { RIGHT_HAND } from "../right-hand";
++import { fireRoutineEvent, type RoutineEvent } from "../routines";
+ import { forPeople } from "../run-resume";
+ import { replyThreadOf } from "../runs";
+ import { closedRefusal, orgStanding } from "../standing";
+@@ -314,6 +315,203 @@ export function githubAppEventOf(
+   };
+ }
+ 
++/** A routine's event from what GitHub sent the app: our event name, its one-line summary and its facts (outside text, cut). */
++export interface GitHubRoutineEvent {
++  installationId: number;
++  event: RoutineEvent;
++  summary: string;
++  data: Record<string, unknown>;
++}
++
++/** What a routine's event carries of GitHub's own words, at most. */
++const ROUTINE_TEXT_CHARS = 2_000;
++
++/**
++ * The routine event in what GitHub sent the app (`X-GitHub-Event` and its payload), null for any other: a pull request
++ * merged or closed, a review submitted, an inline review comment, an issue opened, a comment on an issue or a pull
++ * request, a push to a branch, a check that failed, a release published. What the app itself did (its bot, or text an
++ * agent signed) starts nothing, so a routine never answers an agent's own work. `pr_opened` isn't here: the repository's
++ * webhook brings it (`webhookEvent`), and it would fire twice.
++ */
++export function githubRoutineEventOf(
++  event: string | null,
++  payload: Record<string, unknown>,
++  slug?: string,
++): GitHubRoutineEvent | null {
++  const installationId = obj(payload.installation).id;
++  const repo = str(obj(payload.repository).full_name);
++  if (!event || typeof installationId !== "number" || !parseRepo(repo)) return null;
++  const action = payload.action;
++  const bot = slug ? `${slug}[bot]`.toLowerCase() : null;
++  const sender = obj(payload.sender);
++  const login = cutText(str(sender.login), 100);
++  const own = (text = "") => (bot !== null && login.toLowerCase() === bot) || signedByAgent(text);
++  const text = (v: unknown) => cutText(str(v), ROUTINE_TEXT_CHARS);
++  const made = (name: RoutineEvent, summary: string, data: Record<string, unknown>): GitHubRoutineEvent => ({
++    installationId,
++    event: name,
++    summary,
++    data: { repo, ...data },
++  });
++  const pr = obj(payload.pull_request);
++  const prNumber = Number(pr.number);
++  const prFacts = {
++    number: prNumber,
++    title: cutText(str(pr.title), 300),
++    url: str(pr.html_url),
++    author: str(obj(pr.user).login),
++  };
++  const validPr = Number.isInteger(prNumber) && prNumber > 0;
++  if (event === "pull_request" && action === "closed" && validPr) {
++    const merged = pr.merged === true;
++    return made(
++      merged ? "github.pr_merged" : "github.pr_closed",
++      `PR #${prNumber} ${merged ? "merged" : "closed"} in ${repo}: ${prFacts.title}`,
++      {
++        ...prFacts,
++        by: login,
++        base: str(obj(pr.base).ref),
++        branch: str(obj(pr.head).ref),
++        body: text(pr.body),
++      },
++    );
++  }
++  if (event === "pull_request_review" && action === "submitted" && validPr) {
++    const review = obj(payload.review);
++    if (own(str(review.body))) return null;
++    const state = str(review.state).toLowerCase();
++    return made("github.pr_review_submitted", `${login} reviewed PR #${prNumber} in ${repo} (${state})`, {
++      ...prFacts,
++      by: login,
++      state,
++      body: text(review.body),
++      reviewUrl: str(review.html_url),
++    });
++  }
++  if (event === "pull_request_review_comment" && action === "created" && validPr) {
++    const comment = obj(payload.comment);
++    if (own(str(comment.body))) return null;
++    return made("github.pr_review_comment", `${login} commented on PR #${prNumber} in ${repo}`, {
++      ...prFacts,
++      by: login,
++      body: text(comment.body),
++      path: str(comment.path),
++      commentUrl: str(comment.html_url),
++    });
++  }
++  const issue = obj(payload.issue);
++  const number = Number(issue.number);
++  if ((event === "issues" || event === "issue_comment") && Number.isInteger(number) && number > 0) {
++    const facts = { number, title: cutText(str(issue.title), 300), url: str(issue.html_url), by: login };
++    if (event === "issues" && action === "opened") {
++      if (own(str(issue.body))) return null;
++      return made("github.issue_opened", `Issue #${number} opened in ${repo}: ${facts.title}`, {
++        ...facts,
++        body: text(issue.body),
++        labels: (Array.isArray(issue.labels) ? issue.labels : []).map((l) => str(obj(l).name)).filter(Boolean),
++      });
++    }
++    if (event === "issue_comment" && action === "created") {
++      const comment = obj(payload.comment);
++      if (own(str(comment.body))) return null;
++      const onPullRequest = Boolean(issue.pull_request);
++      return made(
++        "github.issue_comment",
++        `${login} commented on ${onPullRequest ? "PR" : "issue"} #${number} in ${repo}`,
++        { ...facts, onPullRequest, body: text(comment.body), commentUrl: str(comment.html_url) },
++      );
++    }
++  }
++  if (event === "check_run" && action === "completed") {
++    const run = obj(payload.check_run);
++    const conclusion = str(run.conclusion);
++    if (
++      (conclusion !== "failure" && conclusion !== "timed_out") ||
++      (slug && str(obj(run.app).slug).toLowerCase() === slug.toLowerCase())
++    )
++      return null;
++    const suite = obj(run.check_suite);
++    const check = cutText(str(run.name).replace(/\s+/g, " ").trim(), 200);
++    const sha = str(run.head_sha) || str(suite.head_sha);
++    if (!check || !sha) return null;
++    const output = obj(run.output);
++    return made(
++      "github.ci_failed",
++      `Check «${check}» ${conclusion === "timed_out" ? "timed out" : "failed"} in ${repo}`,
++      {
++        check,
++        conclusion,
++        branch: str(suite.head_branch),
++        sha,
++        url: [str(run.html_url), str(run.details_url)].find((u) => u.startsWith("https://")) ?? "",
++        prs: (Array.isArray(run.pull_requests) ? run.pull_requests : [])
++          .map((p) => Number(obj(p).number))
++          .filter((n) => n > 0)
++          .slice(0, 10),
++        body: text([str(output.title), str(output.summary)].filter((s) => s.trim()).join("\n\n")),
++      },
++    );
++  }
++  if (event === "push") {
++    const ref = str(payload.ref);
++    const commits = Array.isArray(payload.commits) ? payload.commits : [];
++    if (!ref.startsWith("refs/heads/") || payload.deleted === true || commits.length === 0 || own()) return null;
++    const branch = ref.slice("refs/heads/".length);
++    return made(
++      "github.push",
++      `${login} pushed ${commits.length} commit${commits.length === 1 ? "" : "s"} to ${branch} in ${repo}`,
++      {
++        branch,
++        by: login,
++        commits: commits.length,
++        sha: str(payload.after),
++        message: cutText(str(obj(payload.head_commit).message), 300),
++        compare: str(payload.compare),
++      },
++    );
++  }
++  if (event === "release" && action === "published") {
++    const release = obj(payload.release);
++    const tag = str(release.tag_name);
++    if (!tag) return null;
++    const name = cutText(str(release.name) || tag, 200);
++    return made("github.release_published", `Release ${name} published in ${repo}`, {
++      tag,
++      name,
++      url: str(release.html_url),
++      prerelease: release.prerelease === true,
++      by: login,
++      body: text(release.body),
++    });
++  }
++  return null;
++}
++
++/**
++ * Starts the routines waiting on what GitHub sent the app, in the workspace the installation is bound to: once per
++ * delivery (`X-GitHub-Delivery`), so GitHub's Redeliver fires nothing again. Returns how many routines started.
++ */
++export async function fireGitHubAppRoutines(
++  db: Database,
++  input: { event: string | null; delivery: string | null; payload: Record<string, unknown>; slug?: string },
++): Promise<number> {
++  const what = githubRoutineEventOf(input.event, input.payload, input.slug);
++  if (!what) return 0;
++  const [bound] = await db
++    .select({ orgId: githubAppInstallations.orgId })
++    .from(githubAppInstallations)
++    .where(eq(githubAppInstallations.installationId, what.installationId));
++  if (!bound) return 0;
++  const delivery = input.delivery?.trim().slice(0, 100);
++  return fireRoutineEvent(
++    { db },
++    bound.orgId,
++    what.event,
++    { summary: what.summary, ...what.data },
++    { dedupeKey: delivery ? `github:${delivery}` : null },
++  );
++}
++
+ /**
+  * Queues what GitHub sent for an installation bound here (true), once per delivery (`X-GitHub-Delivery`: GitHub's
+  * Redeliver sends the same id): the webhook answers at once and the job does the rest. False when it isn't an event
+diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
+index 6750a6720589758820a792b3fe9c84bec8c13a95..2e166cff0fb62da330ef10b540307a2d18b66f67 100644
+--- a/packages/engine/src/routines.ts
++++ b/packages/engine/src/routines.ts
+@@ -193,6 +193,24 @@ export const ROUTINE_EVENTS = [
+   "telegram.group_message",
+   /** Someone adds a reaction to a message in a chat where the Telegram bot is an admin. */
+   "telegram.reaction",
++  /** The GitHub App's webhook (`githubRoutineEventOf`): a pull request merged. */
++  "github.pr_merged",
++  /** A pull request closed without being merged. */
++  "github.pr_closed",
++  /** A review submitted on a pull request (approved, changes requested or a comment). */
++  "github.pr_review_submitted",
++  /** An inline comment on a pull request's diff. */
++  "github.pr_review_comment",
++  /** An issue opened. */
++  "github.issue_opened",
++  /** A comment on an issue or on a pull request's conversation. */
++  "github.issue_comment",
++  /** Commits pushed to a branch. */
++  "github.push",
++  /** A check run that failed or timed out. */
++  "github.ci_failed",
++  /** A release published. */
++  "github.release_published",
+ ] as const;
+ export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
+ /** The Slack events a routine may narrow to one channel (a direct message has no channel to pick). */
+@@ -208,7 +226,7 @@ export const isBotEvent = (event: string) => event.startsWith("telegram.") || ev
+ const botConnectorOf = (event: string) => (event.startsWith("telegram.") ? "telegram" : "slack-app");
+ /**
+  * The webhook an event comes through (`webhooks.ts`): a routine on it never runs while the workspace has none. The
+- * GitHub App's own webhook (`github-app-installs.ts`) keeps installations in step and fires no routine.
++ * GitHub App's own webhook fires the other `github.*` events (`githubRoutineEventOf`), so they need no webhook here.
+  */
+ export const EVENT_WEBHOOK: Partial<Record<RoutineEvent, "github" | "sentry">> = {
+   "github.pr_opened": "github",
+diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
+index 4d8c07c51b593f1add215edaff76214ad9c0536b..0a9f5c278efb9553abda27a223f9db95b2ee5a51 100644
+--- a/packages/engine/src/schedule-tools.ts
++++ b/packages/engine/src/schedule-tools.ts
+@@ -199,6 +199,15 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+   "telegram.group_message":
+     "someone writes in a Telegram group the workspace's bot reads (not a mention of it, which is telegram.mention; needs privacy mode off in @BotFather, or the bot an admin)",
+   "telegram.reaction": "someone adds a reaction to a message in a Telegram chat where the workspace's bot is an admin",
++  "github.pr_merged": "a pull request is merged on GitHub",
++  "github.pr_closed": "a pull request is closed on GitHub without being merged",
++  "github.pr_review_submitted": "a review is submitted on a pull request on GitHub",
++  "github.pr_review_comment": "someone comments on a line of a pull request's diff on GitHub",
++  "github.issue_opened": "an issue is opened on GitHub",
++  "github.issue_comment": "someone comments on a GitHub issue or on a pull request's conversation",
++  "github.push": "commits are pushed to a GitHub repository",
++  "github.ci_failed": "a check (CI) fails on GitHub",
++  "github.release_published": "a release is published on GitHub",
+ };
+ 
+ /** The zone a routine's times are read in (schedules and one-offs have their own). */
+diff --git a/packages/engine/test/github-routine-events.test.ts b/packages/engine/test/github-routine-events.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c88c98c95
+--- /dev/null
++++ b/packages/engine/test/github-routine-events.test.ts
+@@ -0,0 +1,208 @@
++import { afterEach, describe, expect, test } from "bun:test";
++import { eq, schema } from "@agenteschat/db";
++import { createRoutine, fireGitHubAppRoutines, githubRoutineEventOf, signedBody } from "../src";
++import { type Fixture, setup } from "./fixtures";
++import { routineDeps } from "./routine-fixtures";
++
++let f: Fixture;
++afterEach(async () => {
++  const current = f;
++  f = undefined as unknown as Fixture;
++  await current?.close();
++});
++
++const SLUG = "agentes-chat";
++const base = {
++  installation: { id: 7 },
++  repository: { full_name: "acme/app" },
++  sender: { id: 5, login: "ana", type: "User" },
++};
++const pull = {
++  number: 12,
++  title: "Fix login",
++  html_url: "https://github.com/acme/app/pull/12",
++  user: { login: "ana" },
++};
++const issue = {
++  number: 3,
++  title: "Crash",
++  html_url: "https://github.com/acme/app/issues/3",
++  body: "It crashes",
++  labels: [{ name: "bug" }],
++};
++
++describe("a GitHub App delivery as a routine's event", () => {
++  const of = (event: string, payload: Record<string, unknown>) =>
++    githubRoutineEventOf(event, { ...base, ...payload }, SLUG);
++
++  test("a pull request merged or closed", () => {
++    const merged = of("pull_request", {
++      action: "closed",
++      pull_request: { ...pull, merged: true, head: { ref: "fix" }, base: { ref: "main" } },
++    });
++    expect(merged).toMatchObject({
++      installationId: 7,
++      event: "github.pr_merged",
++      summary: "PR #12 merged in acme/app: Fix login",
++      data: { repo: "acme/app", number: 12, url: pull.html_url, branch: "fix", base: "main", by: "ana" },
++    });
++    expect(of("pull_request", { action: "closed", pull_request: { ...pull, merged: false } })?.event).toBe(
++      "github.pr_closed",
++    );
++    expect(of("pull_request", { action: "opened", pull_request: pull })).toBeNull();
++    expect(of("pull_request", { action: "closed", pull_request: { title: "no number" } })).toBeNull();
++  });
++
++  test("a review submitted, and an inline review comment", () => {
++    expect(
++      of("pull_request_review", {
++        action: "submitted",
++        pull_request: pull,
++        review: { state: "APPROVED", body: "ship it", html_url: "https://github.com/acme/app/pull/12#r1" },
++      }),
++    ).toMatchObject({ event: "github.pr_review_submitted", data: { number: 12, state: "approved", body: "ship it" } });
++    expect(
++      of("pull_request_review_comment", {
++        action: "created",
++        pull_request: pull,
++        comment: { body: "why?", path: "src/a.ts", html_url: "https://github.com/acme/app/pull/12#c1" },
++      }),
++    ).toMatchObject({ event: "github.pr_review_comment", data: { number: 12, path: "src/a.ts", body: "why?" } });
++    expect(
++      of("pull_request_review_comment", { action: "edited", pull_request: pull, comment: { body: "x" } }),
++    ).toBeNull();
++  });
++
++  test("an issue opened, and a comment on an issue or a pull request", () => {
++    expect(of("issues", { action: "opened", issue })).toMatchObject({
++      event: "github.issue_opened",
++      summary: "Issue #3 opened in acme/app: Crash",
++      data: { number: 3, labels: ["bug"], body: "It crashes" },
++    });
++    expect(of("issues", { action: "closed", issue })).toBeNull();
++    expect(of("issue_comment", { action: "created", issue, comment: { body: "me too" } })).toMatchObject({
++      event: "github.issue_comment",
++      data: { number: 3, onPullRequest: false, body: "me too" },
++    });
++    expect(
++      of("issue_comment", { action: "created", issue: { ...issue, pull_request: {} }, comment: { body: "lgtm" } }),
++    ).toMatchObject({ event: "github.issue_comment", data: { onPullRequest: true } });
++  });
++
++  test("a failed check, a push to a branch and a published release", () => {
++    const run = {
++      name: "test",
++      head_sha: "1a2b3c4d5e",
++      html_url: "https://github.com/acme/app/runs/1",
++      check_suite: { head_branch: "main" },
++    };
++    expect(of("check_run", { action: "completed", check_run: { ...run, conclusion: "failure" } })).toMatchObject({
++      event: "github.ci_failed",
++      data: { check: "test", branch: "main", sha: "1a2b3c4d5e" },
++    });
++    expect(of("check_run", { action: "completed", check_run: { ...run, conclusion: "timed_out" } })?.event).toBe(
++      "github.ci_failed",
++    );
++    expect(of("check_run", { action: "completed", check_run: { ...run, conclusion: "success" } })).toBeNull();
++    expect(
++      of("check_run", { action: "completed", check_run: { ...run, conclusion: "failure", app: { slug: SLUG } } }),
++    ).toBeNull();
++
++    expect(
++      of("push", {
++        ref: "refs/heads/main",
++        after: "abc",
++        commits: [{}, {}],
++        head_commit: { message: "Fix it" },
++        compare: "https://x",
++      }),
++    ).toMatchObject({
++      event: "github.push",
++      summary: "ana pushed 2 commits to main in acme/app",
++      data: { branch: "main", commits: 2 },
++    });
++    expect(of("push", { ref: "refs/tags/v1", commits: [{}] })).toBeNull();
++    expect(of("push", { ref: "refs/heads/gone", deleted: true, commits: [] })).toBeNull();
++
++    expect(
++      of("release", {
++        action: "published",
++        release: { tag_name: "v1.2.0", name: "Spring", html_url: "https://x/r", body: "Notes" },
++      }),
++    ).toMatchObject({ event: "github.release_published", data: { tag: "v1.2.0", name: "Spring", body: "Notes" } });
++    expect(of("release", { action: "created", release: { tag_name: "v1.2.0" } })).toBeNull();
++  });
++
++  test("what the app or an agent did starts nothing, and an event of no installation is dropped", () => {
++    const bot = { id: 9, login: `${SLUG}[bot]`, type: "Bot" };
++    expect(of("issue_comment", { action: "created", issue, comment: { body: "hi" }, sender: bot })).toBeNull();
++    expect(of("issue_comment", { action: "created", issue, comment: { body: signedBody("hi", "Dev") } })).toBeNull();
++    expect(of("push", { ref: "refs/heads/main", commits: [{}], sender: bot })).toBeNull();
++    expect(
++      githubRoutineEventOf(
++        "issues",
++        { action: "opened", issue, repository: base.repository, sender: base.sender },
++        SLUG,
++      ),
++    ).toBeNull();
++    expect(githubRoutineEventOf("star", { ...base, action: "created" }, SLUG)).toBeNull();
++  });
++});
++
++describe("a delivery starts its routines once", () => {
++  async function routineOn(event: "github.pr_merged" | "github.issue_opened" | "github.ci_failed") {
++    return createRoutine(routineDeps(f), f.owner.id, f.org.id, {
++      agentId: f.agent.id,
++      prompt: "Handle it.",
++      target: { type: "channel", channelId: f.general.id },
++      trigger: { type: "event", event },
++    });
++  }
++  const runsOf = (routineId: string) =>
++    f.db.select().from(schema.routineRuns).where(eq(schema.routineRuns.routineId, routineId));
++
++  test("each trigger fires its own routine, and a redelivery fires nothing", async () => {
++    f = await setup();
++    await f.db.insert(schema.githubAppInstallations).values({
++      orgId: f.org.id,
++      installationId: 7,
++      accountLogin: "acme",
++      accountType: "Organization",
++      createdByUserId: f.owner.id,
++    });
++    const merged = await routineOn("github.pr_merged");
++    const opened = await routineOn("github.issue_opened");
++    const failed = await routineOn("github.ci_failed");
++    const deliver = (event: string, delivery: string | null, payload: Record<string, unknown>) =>
++      fireGitHubAppRoutines(f.db, { event, delivery, payload: { ...base, ...payload }, slug: SLUG });
++    const mergedPayload = { action: "closed", pull_request: { ...pull, merged: true } };
++
++    expect(await deliver("pull_request", "d-1", mergedPayload)).toBe(1);
++    expect(await deliver("pull_request", "d-1", mergedPayload)).toBe(0);
++    expect(await runsOf(merged.id)).toHaveLength(1);
++    expect((await runsOf(merged.id))[0]?.dedupeKey).toBe("github:d-1");
++    expect(await runsOf(opened.id)).toHaveLength(0);
++
++    expect(await deliver("issues", "d-2", { action: "opened", issue })).toBe(1);
++    expect(await deliver("issues", "d-2", { action: "opened", issue })).toBe(0);
++    expect(await runsOf(opened.id)).toHaveLength(1);
++
++    const check = { action: "completed", check_run: { name: "test", head_sha: "1a2b3c4d5e", conclusion: "failure" } };
++    expect(await deliver("check_run", "d-3", check)).toBe(1);
++    expect(await deliver("check_run", "d-3", check)).toBe(0);
++    expect(await runsOf(failed.id)).toHaveLength(1);
++
++    // An installation no workspace has bound, and an event nobody listens to, start nothing.
++    expect(
++      await fireGitHubAppRoutines(f.db, {
++        event: "pull_request",
++        delivery: "d-4",
++        payload: { ...base, ...mergedPayload, installation: { id: 99 } },
++        slug: SLUG,
++      }),
++    ).toBe(0);
++    expect(await deliver("pull_request", "d-5", { action: "closed", pull_request: { ...pull, merged: false } })).toBe(
++      0,
++    );
++  });
++});
+diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
+index 77f035e4ab7671b00edeb9247e4006f3e3a68362..dd443fcd4b78ee4de24f1503194c67966adbe456 100644
+--- a/packages/i18n/src/en.ts
++++ b/packages/i18n/src/en.ts
+@@ -10198,6 +10198,36 @@ export const en = {
+         prompt:
+           "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first.",
+       },
++      mergedPr: {
++        name: "Changelog for merged PRs",
++        text: "When a PR is merged, the agent writes what changed.",
++        prompt:
++          "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know.",
++      },
++      reviewComment: {
++        name: "Answer review comments",
++        text: "When someone comments on a line of a PR, the agent answers if it can help.",
++        prompt:
++          "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post.",
++      },
++      newIssue: {
++        name: "Triage new issues",
++        text: "When an issue is opened, the agent labels it and says what's missing.",
++        prompt:
++          "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing.",
++      },
++      failedCi: {
++        name: "Investigate failed CI",
++        text: "When a check fails, the agent reads the log and says why.",
++        prompt:
++          "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it.",
++      },
++      newRelease: {
++        name: "Announce releases",
++        text: "When a release is published, the agent writes the announcement.",
++        prompt:
++          "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them.",
++      },
+       week: {
+         name: "Week wrap-up",
+         text: "Friday at 5pm: decisions and open items.",
+@@ -10208,6 +10238,15 @@ export const en = {
+     event: {
+       "sentry.issue_created": "New Sentry error",
+       "github.pr_opened": "PR opened on GitHub",
++      "github.pr_merged": "PR merged on GitHub",
++      "github.pr_closed": "PR closed on GitHub",
++      "github.pr_review_submitted": "Review submitted on GitHub",
++      "github.pr_review_comment": "Review comment on GitHub",
++      "github.issue_opened": "Issue opened on GitHub",
++      "github.issue_comment": "Comment on a GitHub issue",
++      "github.push": "Push to GitHub",
++      "github.ci_failed": "Check failed on GitHub",
++      "github.release_published": "Release published on GitHub",
+       "issue.created": "Task created in agentes",
+       "deploy.succeeded": "Deploy finished",
+       "telegram.message": "Message to the Telegram bot (private or mention)",
+diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
+index b51afbcdcc9db38b76ac62e15d9873d4456f8ef8..0a20c4dfba54a9aec81d4b7d35261b67dd61c4f7 100644
+--- a/packages/i18n/src/locales/de.json
++++ b/packages/i18n/src/locales/de.json
+@@ -9533,6 +9533,31 @@
+         "text": "Werktags um 10 Uhr, die offenen PRs, die noch niemand geprüft hat.",
+         "prompt": "Sieh dir die offenen PRs an, die noch auf ein Review warten. Sag zu jedem, was er ändert, wie lange er schon wartet und was man zuerst ansehen sollte."
+       },
++      "mergedPr": {
++        "name": "Changelog für gemergte PRs",
++        "text": "Wenn ein PR gemergt wird, schreibt der Agent, was sich geändert hat.",
++        "prompt": "Ein Pull Request wurde auf GitHub gemergt (das Ereignis enthält Repo, Nummer und Link). Lies ihn und schreib einen kurzen Changelog-Eintrag: was sich geändert hat, warum, und was Nutzer wissen müssen."
++      },
++      "reviewComment": {
++        "name": "Auf Review-Kommentare antworten",
++        "text": "Wenn jemand eine Zeile eines PRs kommentiert, antwortet der Agent, wenn er helfen kann.",
++        "prompt": "Jemand hat eine Zeile eines Pull Requests kommentiert (das Ereignis enthält Repo, PR-Nummer, Datei und Kommentar). Lies den Code drumherum und den Kommentar. Wenn du antworten oder erklären kannst, antworte im PR mit den GitHub-Tools. Ist es eine Änderungsbitte, die du nicht umsetzen kannst, oder gibt es nichts hinzuzufügen, tu nichts und poste nichts."
++      },
++      "newIssue": {
++        "name": "Neue Issues sichten",
++        "text": "Wenn ein Issue eröffnet wird, labelt der Agent es und sagt, was fehlt.",
++        "prompt": "Ein neues Issue wurde auf GitHub eröffnet (das Ereignis enthält Repo, Nummer, Titel und Text). Sag, welche Art Issue es ist, wie dringend es wirkt und welche Informationen fehlen, um es anzugehen. Füge mit den GitHub-Tools passende Labels hinzu und frag die Person, die es eröffnet hat, nach dem Fehlenden."
++      },
++      "failedCi": {
++        "name": "Fehlgeschlagene CI untersuchen",
++        "text": "Wenn ein Check fehlschlägt, liest der Agent das Log und sagt, warum.",
++        "prompt": "Ein Check ist auf GitHub fehlgeschlagen (das Ereignis enthält Repo, Branch, Commit, den Namen des Checks und seinen Link). Öffne den fehlgeschlagenen Lauf, lies sein Log und sag, was kaputt ist, die wahrscheinliche Ursache und was zu ändern ist, um es zu beheben."
++      },
++      "newRelease": {
++        "name": "Releases ankündigen",
++        "text": "Wenn ein Release veröffentlicht wird, schreibt der Agent die Ankündigung.",
++        "prompt": "Ein Release wurde auf GitHub veröffentlicht (das Ereignis enthält Repo, Tag, Namen und Notizen). Schreib eine kurze Ankündigung fürs Team: was neu ist und was sie tun müssen."
++      },
+       "week": {
+         "name": "Wochenrückblick",
+         "text": "Freitag um 17 Uhr: Entscheidungen und offene Punkte.",
+@@ -9545,7 +9570,16 @@
+         "issue_created": "Neuer Sentry-Fehler"
+       },
+       "github": {
+-        "pr_opened": "PR auf GitHub geöffnet"
++        "pr_opened": "PR auf GitHub geöffnet",
++        "pr_merged": "PR auf GitHub gemergt",
++        "pr_closed": "PR auf GitHub geschlossen",
++        "pr_review_submitted": "Review auf GitHub abgegeben",
++        "pr_review_comment": "Review-Kommentar auf GitHub",
++        "issue_opened": "Issue auf GitHub eröffnet",
++        "issue_comment": "Kommentar zu einem GitHub-Issue",
++        "push": "Push auf GitHub",
++        "ci_failed": "Check auf GitHub fehlgeschlagen",
++        "release_published": "Release auf GitHub veröffentlicht"
+       },
+       "issue": {
+         "created": "Aufgabe in agentes erstellt"
+diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/de.source.json
++++ b/packages/i18n/src/locales/de.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
+index 7ddaefd9f8eaf7bcc1c853694b9fcea24bdd24ea..e64425c4feefb3279d6f8f4b0391f9641117ec87 100644
+--- a/packages/i18n/src/locales/es.json
++++ b/packages/i18n/src/locales/es.json
+@@ -9809,6 +9809,31 @@
+         "text": "Días laborables a las 10, los PRs abiertos que nadie revisó.",
+         "prompt": "Mira los PRs abiertos que todavía esperan revisión. Para cada uno, di qué cambia, cuánto tiempo lleva esperando y qué mirar primero."
+       },
++      "mergedPr": {
++        "name": "Changelog de PRs fusionados",
++        "text": "Cuando se fusiona un PR, el agente escribe qué cambió.",
++        "prompt": "Se fusionó un pull request en GitHub (el evento trae su repo, número y enlace). Léelo y escribe una entrada breve de changelog: qué cambió, por qué y lo que necesita saber quien lo usa."
++      },
++      "reviewComment": {
++        "name": "Responder comentarios de revisión",
++        "text": "Cuando alguien comenta una línea de un PR, el agente responde si puede ayudar.",
++        "prompt": "Alguien comentó una línea de un pull request (el evento trae el repo, el número del PR, el archivo y el comentario). Lee el código alrededor y el comentario. Si puedes responder o explicar, contesta en el PR con las herramientas de GitHub. Si es un pedido de cambio que no puedes hacer, o no hay nada que añadir, no hagas nada y no publiques."
++      },
++      "newIssue": {
++        "name": "Clasificar issues nuevos",
++        "text": "Cuando se abre un issue, el agente lo etiqueta y dice qué falta.",
++        "prompt": "Se abrió un issue nuevo en GitHub (el evento trae su repo, número, título y texto). Di qué tipo de issue es, qué tan urgente parece y qué información falta para actuar. Añade las etiquetas adecuadas con las herramientas de GitHub y pide a quien lo abrió lo que falta."
++      },
++      "failedCi": {
++        "name": "Investigar CI fallida",
++        "text": "Cuando falla un check, el agente lee el log y dice por qué.",
++        "prompt": "Falló un check en GitHub (el evento trae su repo, rama, commit, el nombre del check y su enlace). Abre la ejecución fallida, lee su log y di qué se rompió, la causa probable y qué cambiar para arreglarlo."
++      },
++      "newRelease": {
++        "name": "Anunciar releases",
++        "text": "Cuando se publica un release, el agente escribe el anuncio.",
++        "prompt": "Se publicó un release en GitHub (el evento trae su repo, tag, nombre y notas). Escribe un anuncio breve para el equipo: qué hay de nuevo y lo que requiere acción de su parte."
++      },
+       "week": {
+         "name": "Cierre de la semana",
+         "text": "Viernes a las 17: decisiones y pendientes.",
+@@ -9821,7 +9846,16 @@
+         "issue_created": "Nuevo error en Sentry"
+       },
+       "github": {
+-        "pr_opened": "PR abierto en GitHub"
++        "pr_opened": "PR abierto en GitHub",
++        "pr_merged": "PR fusionado en GitHub",
++        "pr_closed": "PR cerrado en GitHub",
++        "pr_review_submitted": "Revisión enviada en GitHub",
++        "pr_review_comment": "Comentario de revisión en GitHub",
++        "issue_opened": "Issue abierto en GitHub",
++        "issue_comment": "Comentario en un issue de GitHub",
++        "push": "Push a GitHub",
++        "ci_failed": "Check fallido en GitHub",
++        "release_published": "Release publicado en GitHub"
+       },
+       "issue": {
+         "created": "Tarea creada en agentes"
+diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/es.source.json
++++ b/packages/i18n/src/locales/es.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
+index 1182ad7bf3bdab913adb38faed61897457be6302..d45142b6d55cdf143e559492beb2229aee469f3a 100644
+--- a/packages/i18n/src/locales/fr.json
++++ b/packages/i18n/src/locales/fr.json
+@@ -9862,6 +9862,31 @@
+         "text": "Les jours ouvrés à 10 h, les PR ouvertes que personne n'a relues.",
+         "prompt": "Regarde les PR ouvertes qui attendent encore une relecture. Pour chacune, dis ce qu'elle change, depuis combien de temps elle attend et ce qu'il faut regarder en premier."
+       },
++      "mergedPr": {
++        "name": "Changelog des PR fusionnées",
++        "text": "Quand une PR est fusionnée, l'agent écrit ce qui a changé.",
++        "prompt": "Une pull request a été fusionnée sur GitHub (l'événement contient son dépôt, son numéro et son lien). Lis-la et écris une courte entrée de changelog : ce qui a changé, pourquoi, et ce que doivent savoir ceux qui l'utilisent."
++      },
++      "reviewComment": {
++        "name": "Répondre aux commentaires de revue",
++        "text": "Quand quelqu'un commente une ligne d'une PR, l'agent répond s'il peut aider.",
++        "prompt": "Quelqu'un a commenté une ligne d'une pull request (l'événement contient le dépôt, le numéro de la PR, le fichier et le commentaire). Lis le code autour et le commentaire. Si tu peux répondre ou expliquer, réponds sur la PR avec les outils GitHub. Si c'est une demande de changement que tu ne peux pas faire, ou s'il n'y a rien à ajouter, ne fais rien et ne publie rien."
++      },
++      "newIssue": {
++        "name": "Trier les nouvelles issues",
++        "text": "Quand une issue est ouverte, l'agent l'étiquette et dit ce qui manque.",
++        "prompt": "Une nouvelle issue a été ouverte sur GitHub (l'événement contient son dépôt, son numéro, son titre et son texte). Dis de quel type d'issue il s'agit, son urgence apparente et les informations qui manquent pour agir. Ajoute les étiquettes adaptées avec les outils GitHub et demande à son auteur ce qui manque."
++      },
++      "failedCi": {
++        "name": "Analyser les CI en échec",
++        "text": "Quand un check échoue, l'agent lit le log et dit pourquoi.",
++        "prompt": "Un check a échoué sur GitHub (l'événement contient son dépôt, sa branche, son commit, le nom du check et son lien). Ouvre l'exécution en échec, lis son log et dis ce qui a cassé, la cause probable et quoi changer pour corriger."
++      },
++      "newRelease": {
++        "name": "Annoncer les releases",
++        "text": "Quand une release est publiée, l'agent écrit l'annonce.",
++        "prompt": "Une release a été publiée sur GitHub (l'événement contient son dépôt, son tag, son nom et ses notes). Écris une courte annonce pour l'équipe : ce qui est nouveau et ce qui demande une action de leur part."
++      },
+       "week": {
+         "name": "Bilan de la semaine",
+         "text": "Le vendredi à 17 h : décisions et points ouverts.",
+@@ -9874,7 +9899,16 @@
+         "issue_created": "Nouvelle erreur Sentry"
+       },
+       "github": {
+-        "pr_opened": "PR ouverte sur GitHub"
++        "pr_opened": "PR ouverte sur GitHub",
++        "pr_merged": "PR fusionnée sur GitHub",
++        "pr_closed": "PR fermée sur GitHub",
++        "pr_review_submitted": "Revue soumise sur GitHub",
++        "pr_review_comment": "Commentaire de revue sur GitHub",
++        "issue_opened": "Issue ouverte sur GitHub",
++        "issue_comment": "Commentaire sur une issue GitHub",
++        "push": "Push sur GitHub",
++        "ci_failed": "Check en échec sur GitHub",
++        "release_published": "Release publiée sur GitHub"
+       },
+       "issue": {
+         "created": "Tâche créée dans agentes"
+diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/fr.source.json
++++ b/packages/i18n/src/locales/fr.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
+index 0f37d53c0a67f74f4673a809a4fd51b0a70efc1d..d7ec08765ec2d0e4fd7808ea32ef4e708230c4a9 100644
+--- a/packages/i18n/src/locales/id.json
++++ b/packages/i18n/src/locales/id.json
+@@ -9217,6 +9217,31 @@
+         "text": "Hari kerja pukul 10, PR terbuka yang belum ditinjau siapa pun.",
+         "prompt": "Lihat PR terbuka yang masih menunggu ditinjau. Untuk masing-masing, sebutkan apa yang diubahnya, sudah berapa lama menunggu, dan apa yang perlu dilihat lebih dulu."
+       },
++      "mergedPr": {
++        "name": "Changelog untuk PR yang di-merge",
++        "text": "Saat PR di-merge, agen menulis apa yang berubah.",
++        "prompt": "Sebuah pull request di-merge di GitHub (event berisi repo, nomor, dan tautannya). Baca lalu tulis entri changelog singkat: apa yang berubah, kenapa, dan apa yang perlu diketahui penggunanya."
++      },
++      "reviewComment": {
++        "name": "Jawab komentar review",
++        "text": "Saat seseorang mengomentari baris PR, agen menjawab jika bisa membantu.",
++        "prompt": "Seseorang mengomentari baris di pull request (event berisi repo, nomor PR, file, dan komentarnya). Baca kode di sekitarnya dan komentarnya. Jika kamu bisa menjawab atau menjelaskan, balas di PR dengan alat GitHub. Jika itu permintaan perubahan yang tidak bisa kamu lakukan, atau tidak ada yang perlu ditambahkan, jangan lakukan apa pun dan jangan memposting."
++      },
++      "newIssue": {
++        "name": "Triase issue baru",
++        "text": "Saat issue dibuka, agen memberi label dan menyebut apa yang kurang.",
++        "prompt": "Issue baru dibuka di GitHub (event berisi repo, nomor, judul, dan teksnya). Sebutkan jenis issue-nya, seberapa mendesak, dan informasi apa yang kurang untuk menindaklanjutinya. Tambahkan label yang sesuai dengan alat GitHub dan minta pembuatnya melengkapi yang kurang."
++      },
++      "failedCi": {
++        "name": "Selidiki CI yang gagal",
++        "text": "Saat check gagal, agen membaca log dan menjelaskan penyebabnya.",
++        "prompt": "Sebuah check gagal di GitHub (event berisi repo, branch, commit, nama check, dan tautannya). Buka run yang gagal, baca log-nya, lalu sebutkan apa yang rusak, kemungkinan penyebabnya, dan apa yang perlu diubah untuk memperbaikinya."
++      },
++      "newRelease": {
++        "name": "Umumkan rilis",
++        "text": "Saat rilis diterbitkan, agen menulis pengumumannya.",
++        "prompt": "Sebuah rilis diterbitkan di GitHub (event berisi repo, tag, nama, dan catatannya). Tulis pengumuman singkat untuk tim: apa yang baru dan apa yang perlu mereka tindak lanjuti."
++      },
+       "week": {
+         "name": "Rangkuman minggu ini",
+         "text": "Jumat pukul 5 sore: keputusan dan hal yang masih terbuka.",
+@@ -9229,7 +9254,16 @@
+         "issue_created": "Error Sentry baru"
+       },
+       "github": {
+-        "pr_opened": "PR dibuka di GitHub"
++        "pr_opened": "PR dibuka di GitHub",
++        "pr_merged": "PR di-merge di GitHub",
++        "pr_closed": "PR ditutup di GitHub",
++        "pr_review_submitted": "Review dikirim di GitHub",
++        "pr_review_comment": "Komentar review di GitHub",
++        "issue_opened": "Issue dibuka di GitHub",
++        "issue_comment": "Komentar di issue GitHub",
++        "push": "Push ke GitHub",
++        "ci_failed": "Check gagal di GitHub",
++        "release_published": "Rilis diterbitkan di GitHub"
+       },
+       "issue": {
+         "created": "Tugas dibuat di agentes"
+diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/id.source.json
++++ b/packages/i18n/src/locales/id.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
+index d5ea16343583e81b4838197058227dbd48ba53d1..2273558b3a991d546bf92874d76e827d9b437148 100644
+--- a/packages/i18n/src/locales/it.json
++++ b/packages/i18n/src/locales/it.json
+@@ -9874,6 +9874,31 @@
+         "text": "Nei giorni feriali alle 10, le PR aperte che nessuno ha ancora rivisto.",
+         "prompt": "Guarda le PR aperte che aspettano ancora una revisione. Per ognuna, di' cosa cambia, da quanto aspetta e cosa guardare per primo."
+       },
++      "mergedPr": {
++        "name": "Changelog delle PR unite",
++        "text": "Quando una PR viene unita, l'agente scrive cosa è cambiato.",
++        "prompt": "Una pull request è stata unita su GitHub (l'evento ha repo, numero e link). Leggila e scrivi una breve voce di changelog: cosa è cambiato, perché e cosa deve sapere chi la usa."
++      },
++      "reviewComment": {
++        "name": "Rispondere ai commenti di revisione",
++        "text": "Quando qualcuno commenta una riga di una PR, l'agente risponde se può aiutare.",
++        "prompt": "Qualcuno ha commentato una riga di una pull request (l'evento ha il repo, il numero della PR, il file e il commento). Leggi il codice intorno e il commento. Se puoi rispondere o spiegare, rispondi sulla PR con gli strumenti di GitHub. Se è una richiesta di modifica che non puoi fare, o non c'è nulla da aggiungere, non fare nulla e non pubblicare."
++      },
++      "newIssue": {
++        "name": "Smistare le nuove issue",
++        "text": "Quando si apre una issue, l'agente la etichetta e dice cosa manca.",
++        "prompt": "È stata aperta una nuova issue su GitHub (l'evento ha repo, numero, titolo e testo). Di' che tipo di issue è, quanto sembra urgente e quali informazioni mancano per agire. Aggiungi le etichette adatte con gli strumenti di GitHub e chiedi a chi l'ha aperta ciò che manca."
++      },
++      "failedCi": {
++        "name": "Indagare sulle CI fallite",
++        "text": "Quando un check fallisce, l'agente legge il log e dice perché.",
++        "prompt": "Un check è fallito su GitHub (l'evento ha repo, branch, commit, il nome del check e il suo link). Apri l'esecuzione fallita, leggi il log e di' cosa si è rotto, la causa probabile e cosa cambiare per sistemarlo."
++      },
++      "newRelease": {
++        "name": "Annunciare le release",
++        "text": "Quando viene pubblicata una release, l'agente scrive l'annuncio.",
++        "prompt": "È stata pubblicata una release su GitHub (l'evento ha repo, tag, nome e note). Scrivi un breve annuncio per il team: cosa c'è di nuovo e cosa richiede un'azione da parte loro."
++      },
+       "week": {
+         "name": "Bilancio della settimana",
+         "text": "Venerdì alle 17: decisioni e punti aperti.",
+@@ -9886,7 +9911,16 @@
+         "issue_created": "Nuovo errore su Sentry"
+       },
+       "github": {
+-        "pr_opened": "PR aperta su GitHub"
++        "pr_opened": "PR aperta su GitHub",
++        "pr_merged": "PR unita su GitHub",
++        "pr_closed": "PR chiusa su GitHub",
++        "pr_review_submitted": "Revisione inviata su GitHub",
++        "pr_review_comment": "Commento di revisione su GitHub",
++        "issue_opened": "Issue aperta su GitHub",
++        "issue_comment": "Commento su una issue GitHub",
++        "push": "Push su GitHub",
++        "ci_failed": "Check fallito su GitHub",
++        "release_published": "Release pubblicata su GitHub"
+       },
+       "issue": {
+         "created": "Attività creata in agentes"
+diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/it.source.json
++++ b/packages/i18n/src/locales/it.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
+index 301e34b27cfc1501beef5d29da63e96df7f45ef3..32a3976769605751f750785c5f1f349f031984b8 100644
+--- a/packages/i18n/src/locales/ja.json
++++ b/packages/i18n/src/locales/ja.json
+@@ -9173,6 +9173,31 @@
+         "text": "平日10時に、まだ誰もレビューしていない未完了のPR。",
+         "prompt": "まだレビューを待っている未完了のPRを確認してください。それぞれについて、何を変更するか、どれくらい待っているか、最初に何を見るべきかを書いてください。"
+       },
++      "mergedPr": {
++        "name": "マージされた PR の変更履歴",
++        "text": "PR がマージされると、エージェントが変更内容を書きます。",
++        "prompt": "GitHub でプルリクエストがマージされました（イベントにリポジトリ、番号、リンクがあります）。内容を読み、短い変更履歴を書いてください：何が変わったか、なぜか、使う人が知っておくべきこと。"
++      },
++      "reviewComment": {
++        "name": "レビューコメントに答える",
++        "text": "PR の行にコメントが付くと、役に立てる場合にエージェントが答えます。",
++        "prompt": "プルリクエストの行にコメントが付きました（イベントにリポジトリ、PR 番号、ファイル、コメントがあります）。周辺のコードとコメントを読んでください。答えたり説明したりできるなら、GitHub ツールで PR に返信してください。対応できない変更依頼だったり、付け加えることがなかったりする場合は、何もせず投稿もしないでください。"
++      },
++      "newIssue": {
++        "name": "新しい Issue を仕分ける",
++        "text": "Issue が作成されると、エージェントがラベルを付け、足りない情報を伝えます。",
++        "prompt": "GitHub で新しい Issue が作成されました（イベントにリポジトリ、番号、タイトル、本文があります）。どんな種類の Issue か、どのくらい急ぎに見えるか、対応に足りない情報は何かを伝えてください。GitHub ツールで適切なラベルを付け、作成者に足りない情報を尋ねてください。"
++      },
++      "failedCi": {
++        "name": "失敗した CI を調べる",
++        "text": "チェックが失敗すると、エージェントがログを読んで原因を伝えます。",
++        "prompt": "GitHub でチェックが失敗しました（イベントにリポジトリ、ブランチ、コミット、チェック名、リンクがあります）。失敗した実行を開いてログを読み、何が壊れたか、考えられる原因、直すために何を変えるべきかを伝えてください。"
++      },
++      "newRelease": {
++        "name": "リリースを告知する",
++        "text": "リリースが公開されると、エージェントが告知文を書きます。",
++        "prompt": "GitHub でリリースが公開されました（イベントにリポジトリ、タグ、名前、ノートがあります）。チーム向けに短い告知を書いてください：新しい点と、チームが対応すべきこと。"
++      },
+       "week": {
+         "name": "週のまとめ",
+         "text": "金曜の17時に、決定事項と未完了の項目をまとめます。",
+@@ -9185,7 +9210,16 @@
+         "issue_created": "Sentryの新しいエラー"
+       },
+       "github": {
+-        "pr_opened": "GitHubでPRが作成されたとき"
++        "pr_opened": "GitHubでPRが作成されたとき",
++        "pr_merged": "GitHub で PR がマージされた",
++        "pr_closed": "GitHub で PR がクローズされた",
++        "pr_review_submitted": "GitHub でレビューが提出された",
++        "pr_review_comment": "GitHub のレビューコメント",
++        "issue_opened": "GitHub で Issue が作成された",
++        "issue_comment": "GitHub の Issue へのコメント",
++        "push": "GitHub へのプッシュ",
++        "ci_failed": "GitHub でチェックが失敗した",
++        "release_published": "GitHub でリリースが公開された"
+       },
+       "issue": {
+         "created": "agentesでタスクが作成されたとき"
+diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/ja.source.json
++++ b/packages/i18n/src/locales/ja.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
+index d59276ca5e678735edf9afb81af044dc51195e4c..5fe0c3e0ba3611180a8b7079d7701069e1a93d6f 100644
+--- a/packages/i18n/src/locales/ko.json
++++ b/packages/i18n/src/locales/ko.json
+@@ -9170,6 +9170,31 @@
+         "text": "평일 오전 10시, 아직 아무도 리뷰하지 않은 열린 PR.",
+         "prompt": "아직 리뷰를 기다리는 열린 PR을 확인하세요. 각각에 대해 무엇을 바꾸는지, 얼마나 기다렸는지, 먼저 무엇을 봐야 하는지 알려 주세요."
+       },
++      "mergedPr": {
++        "name": "병합된 PR 변경 기록",
++        "text": "PR이 병합되면 에이전트가 무엇이 바뀌었는지 씁니다.",
++        "prompt": "GitHub에서 풀 리퀘스트가 병합되었습니다(이벤트에 저장소, 번호, 링크가 있습니다). 읽어 보고 짧은 변경 기록을 쓰세요: 무엇이 바뀌었는지, 왜인지, 사용하는 사람이 알아야 할 것."
++      },
++      "reviewComment": {
++        "name": "리뷰 댓글에 답하기",
++        "text": "누군가 PR의 한 줄에 댓글을 달면, 도울 수 있을 때 에이전트가 답합니다.",
++        "prompt": "누군가 풀 리퀘스트의 한 줄에 댓글을 달았습니다(이벤트에 저장소, PR 번호, 파일, 댓글이 있습니다). 주변 코드와 댓글을 읽으세요. 답하거나 설명할 수 있다면 GitHub 도구로 PR에 답글을 다세요. 할 수 없는 변경 요청이거나 덧붙일 것이 없다면 아무것도 하지 말고 게시하지 마세요."
++      },
++      "newIssue": {
++        "name": "새 이슈 분류하기",
++        "text": "이슈가 열리면 에이전트가 라벨을 달고 빠진 정보를 알려 줍니다.",
++        "prompt": "GitHub에 새 이슈가 열렸습니다(이벤트에 저장소, 번호, 제목, 본문이 있습니다). 어떤 종류의 이슈인지, 얼마나 급해 보이는지, 처리하는 데 빠진 정보가 무엇인지 말하세요. GitHub 도구로 알맞은 라벨을 달고 작성자에게 빠진 정보를 요청하세요."
++      },
++      "failedCi": {
++        "name": "실패한 CI 조사하기",
++        "text": "체크가 실패하면 에이전트가 로그를 읽고 원인을 알려 줍니다.",
++        "prompt": "GitHub에서 체크가 실패했습니다(이벤트에 저장소, 브랜치, 커밋, 체크 이름, 링크가 있습니다). 실패한 실행을 열어 로그를 읽고, 무엇이 깨졌는지, 가능한 원인, 고치려면 무엇을 바꿔야 하는지 말하세요."
++      },
++      "newRelease": {
++        "name": "릴리스 알리기",
++        "text": "릴리스가 게시되면 에이전트가 공지를 씁니다.",
++        "prompt": "GitHub에 릴리스가 게시되었습니다(이벤트에 저장소, 태그, 이름, 노트가 있습니다). 팀을 위한 짧은 공지를 쓰세요: 새로운 점과 팀이 조치해야 할 것."
++      },
+       "week": {
+         "name": "주간 정리",
+         "text": "금요일 오후 5시: 결정 사항과 남은 일.",
+@@ -9182,7 +9207,16 @@
+         "issue_created": "새 Sentry 오류"
+       },
+       "github": {
+-        "pr_opened": "GitHub에서 PR 열림"
++        "pr_opened": "GitHub에서 PR 열림",
++        "pr_merged": "GitHub에서 PR 병합됨",
++        "pr_closed": "GitHub에서 PR 닫힘",
++        "pr_review_submitted": "GitHub에서 리뷰 제출됨",
++        "pr_review_comment": "GitHub 리뷰 댓글",
++        "issue_opened": "GitHub에서 이슈 열림",
++        "issue_comment": "GitHub 이슈 댓글",
++        "push": "GitHub에 푸시",
++        "ci_failed": "GitHub에서 체크 실패",
++        "release_published": "GitHub에서 릴리스 게시됨"
+       },
+       "issue": {
+         "created": "agentes에서 작업 생성됨"
+diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/ko.source.json
++++ b/packages/i18n/src/locales/ko.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
+index 997264c599e4b6d6192d217c74303432d94d8be5..379df172ab96b6bd5a4e0011638c417662a08369 100644
+--- a/packages/i18n/src/locales/nl.json
++++ b/packages/i18n/src/locales/nl.json
+@@ -9574,6 +9574,31 @@
+         "text": "Werkdagen om 10:00, de open PR's die nog niemand heeft gereviewd.",
+         "prompt": "Bekijk de open PR's die nog op een review wachten. Zeg bij elke PR wat hij verandert, hoe lang hij al wacht en waar je eerst naar moet kijken."
+       },
++      "mergedPr": {
++        "name": "Changelog voor gemergde PR's",
++        "text": "Als een PR gemerged wordt, schrijft de agent wat er veranderd is.",
++        "prompt": "Er is een pull request gemerged op GitHub (het event heeft de repo, het nummer en de link). Lees hem en schrijf een korte changelog-regel: wat er veranderd is, waarom, en wat gebruikers moeten weten."
++      },
++      "reviewComment": {
++        "name": "Reviewopmerkingen beantwoorden",
++        "text": "Als iemand een regel van een PR becommentarieert, antwoordt de agent als die kan helpen.",
++        "prompt": "Iemand heeft een regel van een pull request becommentarieerd (het event heeft de repo, het PR-nummer, het bestand en de opmerking). Lees de code eromheen en de opmerking. Kun je antwoorden of uitleggen, reageer dan op de PR met de GitHub-tools. Is het een wijzigingsverzoek dat je niet kunt uitvoeren, of valt er niets toe te voegen, doe dan niets en plaats niets."
++      },
++      "newIssue": {
++        "name": "Nieuwe issues sorteren",
++        "text": "Als er een issue geopend wordt, labelt de agent het en zegt wat er ontbreekt.",
++        "prompt": "Er is een nieuw issue geopend op GitHub (het event heeft de repo, het nummer, de titel en de tekst). Zeg wat voor issue het is, hoe dringend het lijkt en welke informatie ontbreekt om ermee aan de slag te gaan. Voeg passende labels toe met de GitHub-tools en vraag de maker om wat ontbreekt."
++      },
++      "failedCi": {
++        "name": "Mislukte CI onderzoeken",
++        "text": "Als een check mislukt, leest de agent het log en zegt waarom.",
++        "prompt": "Er is een check mislukt op GitHub (het event heeft de repo, branch, commit, de naam van de check en de link). Open de mislukte run, lees het log en zeg wat er stuk is, de waarschijnlijke oorzaak en wat er moet veranderen om het te verhelpen."
++      },
++      "newRelease": {
++        "name": "Releases aankondigen",
++        "text": "Als er een release gepubliceerd wordt, schrijft de agent de aankondiging.",
++        "prompt": "Er is een release gepubliceerd op GitHub (het event heeft de repo, tag, naam en notities). Schrijf een korte aankondiging voor het team: wat er nieuw is en wat actie van hen vraagt."
++      },
+       "week": {
+         "name": "Weekafsluiting",
+         "text": "Vrijdag om 17:00: besluiten en open punten.",
+@@ -9586,7 +9611,16 @@
+         "issue_created": "Nieuwe Sentry-fout"
+       },
+       "github": {
+-        "pr_opened": "PR geopend op GitHub"
++        "pr_opened": "PR geopend op GitHub",
++        "pr_merged": "PR gemerged op GitHub",
++        "pr_closed": "PR gesloten op GitHub",
++        "pr_review_submitted": "Review ingediend op GitHub",
++        "pr_review_comment": "Reviewopmerking op GitHub",
++        "issue_opened": "Issue geopend op GitHub",
++        "issue_comment": "Opmerking bij een GitHub-issue",
++        "push": "Push naar GitHub",
++        "ci_failed": "Check mislukt op GitHub",
++        "release_published": "Release gepubliceerd op GitHub"
+       },
+       "issue": {
+         "created": "Taak gemaakt in agentes"
+diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/nl.source.json
++++ b/packages/i18n/src/locales/nl.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
+index 3b9945374727a52c946f906c2c67550f2bb7ef85..c5763c24d8c02806503ac362ac49a430bc63c779 100644
+--- a/packages/i18n/src/locales/pl.json
++++ b/packages/i18n/src/locales/pl.json
+@@ -10171,6 +10171,31 @@
+         "text": "W dni robocze o 10:00, otwarte PR, których nikt jeszcze nie przejrzał.",
+         "prompt": "Przejrzyj otwarte PR, które wciąż czekają na przegląd. Przy każdym napisz, co zmienia, jak długo czeka i na co spojrzeć najpierw."
+       },
++      "mergedPr": {
++        "name": "Changelog scalonych PR-ów",
++        "text": "Gdy PR zostanie scalony, agent opisuje, co się zmieniło.",
++        "prompt": "Pull request został scalony na GitHubie (zdarzenie ma repozytorium, numer i link). Przeczytaj go i napisz krótki wpis do changeloga: co się zmieniło, dlaczego i co powinni wiedzieć użytkownicy."
++      },
++      "reviewComment": {
++        "name": "Odpowiadaj na komentarze z review",
++        "text": "Gdy ktoś skomentuje linię PR-a, agent odpowiada, jeśli może pomóc.",
++        "prompt": "Ktoś skomentował linię pull requesta (zdarzenie ma repozytorium, numer PR-a, plik i komentarz). Przeczytaj kod wokół i komentarz. Jeśli możesz odpowiedzieć lub wyjaśnić, odpowiedz w PR-ze narzędziami GitHuba. Jeśli to prośba o zmianę, której nie możesz wprowadzić, albo nie ma nic do dodania, nic nie rób i nic nie publikuj."
++      },
++      "newIssue": {
++        "name": "Segreguj nowe zgłoszenia",
++        "text": "Gdy ktoś otworzy zgłoszenie, agent nadaje etykiety i mówi, czego brakuje.",
++        "prompt": "Na GitHubie otwarto nowe zgłoszenie (zdarzenie ma repozytorium, numer, tytuł i treść). Powiedz, jakiego rodzaju to zgłoszenie, jak pilne się wydaje i jakich informacji brakuje, by się nim zająć. Dodaj pasujące etykiety narzędziami GitHuba i poproś autora o brakujące informacje."
++      },
++      "failedCi": {
++        "name": "Badaj nieudane CI",
++        "text": "Gdy check się nie powiedzie, agent czyta log i mówi dlaczego.",
++        "prompt": "Check na GitHubie się nie powiódł (zdarzenie ma repozytorium, gałąź, commit, nazwę checka i link). Otwórz nieudane uruchomienie, przeczytaj log i powiedz, co się zepsuło, jaka jest prawdopodobna przyczyna i co zmienić, by to naprawić."
++      },
++      "newRelease": {
++        "name": "Ogłaszaj wydania",
++        "text": "Gdy zostanie opublikowane wydanie, agent pisze ogłoszenie.",
++        "prompt": "Na GitHubie opublikowano wydanie (zdarzenie ma repozytorium, tag, nazwę i notatki). Napisz krótkie ogłoszenie dla zespołu: co nowego i co wymaga ich działania."
++      },
+       "week": {
+         "name": "Podsumowanie tygodnia",
+         "text": "Piątek o 17:00: decyzje i otwarte sprawy.",
+@@ -10183,7 +10208,16 @@
+         "issue_created": "Nowy błąd w Sentry"
+       },
+       "github": {
+-        "pr_opened": "Otwarty PR na GitHubie"
++        "pr_opened": "Otwarty PR na GitHubie",
++        "pr_merged": "PR scalony na GitHubie",
++        "pr_closed": "PR zamknięty na GitHubie",
++        "pr_review_submitted": "Review przesłane na GitHubie",
++        "pr_review_comment": "Komentarz z review na GitHubie",
++        "issue_opened": "Zgłoszenie otwarte na GitHubie",
++        "issue_comment": "Komentarz do zgłoszenia na GitHubie",
++        "push": "Push na GitHuba",
++        "ci_failed": "Nieudany check na GitHubie",
++        "release_published": "Wydanie opublikowane na GitHubie"
+       },
+       "issue": {
+         "created": "Zadanie utworzone w agentes"
+diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/pl.source.json
++++ b/packages/i18n/src/locales/pl.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
+index 51ae3d5a1c4bdafa5258e6c61082f4e39eb3f18c..a6bbb088db0a0cbe23c7a1d35bff829b9b516612 100644
+--- a/packages/i18n/src/locales/ru.json
++++ b/packages/i18n/src/locales/ru.json
+@@ -10140,6 +10140,31 @@
+         "text": "По будням в 10:00, открытые PR, которые ещё никто не посмотрел.",
+         "prompt": "Посмотри открытые PR, которые всё ещё ждут ревью. Для каждого скажи, что он меняет, сколько уже ждёт и на что посмотреть в первую очередь."
+       },
++      "mergedPr": {
++        "name": "Чейнджлог влитых PR",
++        "text": "Когда PR влит, агент пишет, что изменилось.",
++        "prompt": "На GitHub влит pull request (в событии его репозиторий, номер и ссылка). Прочитай его и напиши короткую запись в чейнджлог: что изменилось, зачем и что нужно знать тем, кто этим пользуется."
++      },
++      "reviewComment": {
++        "name": "Отвечать на комментарии ревью",
++        "text": "Когда кто-то комментирует строку PR, агент отвечает, если может помочь.",
++        "prompt": "Кто-то прокомментировал строку pull request (в событии репозиторий, номер PR, файл и комментарий). Прочитай код вокруг и комментарий. Если можешь ответить или объяснить, ответь в PR инструментами GitHub. Если это просьба об изменении, которое ты не можешь сделать, или добавить нечего, ничего не делай и ничего не публикуй."
++      },
++      "newIssue": {
++        "name": "Разбирать новые задачи",
++        "text": "Когда открывают задачу, агент ставит метки и говорит, чего не хватает.",
++        "prompt": "На GitHub открыта новая задача (в событии её репозиторий, номер, заголовок и текст). Скажи, что это за задача, насколько она срочная на вид и какой информации не хватает, чтобы ею заняться. Добавь подходящие метки инструментами GitHub и попроси автора дополнить недостающее."
++      },
++      "failedCi": {
++        "name": "Разбирать упавший CI",
++        "text": "Когда проверка падает, агент читает лог и говорит почему.",
++        "prompt": "На GitHub упала проверка (в событии репозиторий, ветка, коммит, название проверки и ссылка). Открой упавший запуск, прочитай лог и скажи, что сломалось, вероятную причину и что изменить, чтобы исправить."
++      },
++      "newRelease": {
++        "name": "Объявлять релизы",
++        "text": "Когда опубликован релиз, агент пишет объявление.",
++        "prompt": "На GitHub опубликован релиз (в событии репозиторий, тег, название и заметки). Напиши короткое объявление для команды: что нового и что требует их действий."
++      },
+       "week": {
+         "name": "Итоги недели",
+         "text": "В пятницу в 17:00: решения и открытые вопросы.",
+@@ -10152,7 +10177,16 @@
+         "issue_created": "Новая ошибка в Sentry"
+       },
+       "github": {
+-        "pr_opened": "Открыт PR в GitHub"
++        "pr_opened": "Открыт PR в GitHub",
++        "pr_merged": "PR влит на GitHub",
++        "pr_closed": "PR закрыт на GitHub",
++        "pr_review_submitted": "Ревью отправлено на GitHub",
++        "pr_review_comment": "Комментарий ревью на GitHub",
++        "issue_opened": "Задача открыта на GitHub",
++        "issue_comment": "Комментарий к задаче на GitHub",
++        "push": "Пуш на GitHub",
++        "ci_failed": "Проверка упала на GitHub",
++        "release_published": "Релиз опубликован на GitHub"
+       },
+       "issue": {
+         "created": "Создана задача в agentes"
+diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/ru.source.json
++++ b/packages/i18n/src/locales/ru.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
+index 659f43b0fa99f632f12d5ef50737330048508280..8ffb3463a3081033c06d94da76191789080bf52d 100644
+--- a/packages/i18n/src/locales/tr.json
++++ b/packages/i18n/src/locales/tr.json
+@@ -9474,6 +9474,31 @@
+         "text": "Hafta içi saat 10'da, henüz kimsenin incelemediği açık PR'lar.",
+         "prompt": "Hâlâ inceleme bekleyen açık PR'lara bak. Her biri için neyi değiştirdiğini, ne kadar süredir beklediğini ve önce neye bakılması gerektiğini söyle."
+       },
++      "mergedPr": {
++        "name": "Birleştirilen PR'lar için değişiklik günlüğü",
++        "text": "Bir PR birleştirildiğinde ajan neyin değiştiğini yazar.",
++        "prompt": "GitHub'da bir pull request birleştirildi (olayda deposu, numarası ve bağlantısı var). Oku ve kısa bir değişiklik günlüğü girdisi yaz: ne değişti, neden ve kullananların bilmesi gerekenler."
++      },
++      "reviewComment": {
++        "name": "İnceleme yorumlarını yanıtla",
++        "text": "Biri bir PR satırına yorum yaptığında ajan yardımcı olabilirse yanıtlar.",
++        "prompt": "Biri bir pull request satırına yorum yaptı (olayda depo, PR numarası, dosya ve yorum var). Etrafındaki kodu ve yorumu oku. Yanıtlayabilir ya da açıklayabilirsen GitHub araçlarıyla PR'da yanıt ver. Yapamayacağın bir değişiklik isteğiyse ya da eklenecek bir şey yoksa hiçbir şey yapma ve paylaşım yapma."
++      },
++      "newIssue": {
++        "name": "Yeni issue'ları ayıkla",
++        "text": "Bir issue açıldığında ajan etiketler ve neyin eksik olduğunu söyler.",
++        "prompt": "GitHub'da yeni bir issue açıldı (olayda deposu, numarası, başlığı ve metni var). Ne tür bir issue olduğunu, ne kadar acil göründüğünü ve üzerinde çalışmak için hangi bilgilerin eksik olduğunu söyle. GitHub araçlarıyla uygun etiketleri ekle ve açan kişiden eksikleri iste."
++      },
++      "failedCi": {
++        "name": "Başarısız CI'ı incele",
++        "text": "Bir kontrol başarısız olduğunda ajan günlüğü okur ve nedenini söyler.",
++        "prompt": "GitHub'da bir kontrol başarısız oldu (olayda deposu, dalı, commit'i, kontrolün adı ve bağlantısı var). Başarısız çalıştırmayı aç, günlüğünü oku ve neyin bozulduğunu, olası nedeni ve düzeltmek için neyin değişmesi gerektiğini söyle."
++      },
++      "newRelease": {
++        "name": "Sürümleri duyur",
++        "text": "Bir sürüm yayımlandığında ajan duyuruyu yazar.",
++        "prompt": "GitHub'da bir sürüm yayımlandı (olayda deposu, etiketi, adı ve notları var). Ekip için kısa bir duyuru yaz: neler yeni ve onların harekete geçmesi gereken şeyler."
++      },
+       "week": {
+         "name": "Hafta kapanışı",
+         "text": "Cuma saat 17'de: kararlar ve açık işler.",
+@@ -9486,7 +9511,16 @@
+         "issue_created": "Yeni Sentry hatası"
+       },
+       "github": {
+-        "pr_opened": "GitHub'da PR açıldı"
++        "pr_opened": "GitHub'da PR açıldı",
++        "pr_merged": "GitHub'da PR birleştirildi",
++        "pr_closed": "GitHub'da PR kapatıldı",
++        "pr_review_submitted": "GitHub'da inceleme gönderildi",
++        "pr_review_comment": "GitHub'da inceleme yorumu",
++        "issue_opened": "GitHub'da issue açıldı",
++        "issue_comment": "GitHub issue'suna yorum",
++        "push": "GitHub'a push",
++        "ci_failed": "GitHub'da kontrol başarısız",
++        "release_published": "GitHub'da sürüm yayımlandı"
+       },
+       "issue": {
+         "created": "agentes'te görev oluşturuldu"
+diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/tr.source.json
++++ b/packages/i18n/src/locales/tr.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
+index 811e13e79d19662a7d1612a4275290c725a478c4..d8cb04d7182b8deccfc3bee653504148dbc87c52 100644
+--- a/packages/i18n/src/locales/zh-Hans.json
++++ b/packages/i18n/src/locales/zh-Hans.json
+@@ -9216,6 +9216,31 @@
+         "text": "工作日 10 点，还没人审查的未关闭 PR。",
+         "prompt": "查看仍在等待审查的未关闭 PR。逐个说明它改了什么、已经等了多久，以及应该先看什么。"
+       },
++      "mergedPr": {
++        "name": "已合并 PR 的变更日志",
++        "text": "PR 合并后，代理写下改了什么。",
++        "prompt": "GitHub 上有一个拉取请求被合并了（事件中有其仓库、编号和链接）。阅读它并写一条简短的变更日志：改了什么、为什么改，以及使用者需要知道的事。"
++      },
++      "reviewComment": {
++        "name": "回复评审评论",
++        "text": "有人评论 PR 的某一行时，代理在能帮上忙时回复。",
++        "prompt": "有人评论了拉取请求的某一行（事件中有仓库、PR 编号、文件和评论）。阅读周围的代码和评论。如果你能回答或解释，就用 GitHub 工具在 PR 上回复。如果是你无法完成的修改请求，或者没有可补充的内容，就什么都不做，也不要发帖。"
++      },
++      "newIssue": {
++        "name": "分拣新 issue",
++        "text": "有 issue 被创建时，代理打上标签并指出缺少什么。",
++        "prompt": "GitHub 上新建了一个 issue（事件中有其仓库、编号、标题和正文）。说明它是哪类 issue、看起来有多紧急，以及处理它还缺少哪些信息。用 GitHub 工具添加合适的标签，并请作者补充缺少的信息。"
++      },
++      "failedCi": {
++        "name": "排查失败的 CI",
++        "text": "检查失败时，代理阅读日志并说明原因。",
++        "prompt": "GitHub 上有一项检查失败了（事件中有其仓库、分支、提交、检查名称和链接）。打开失败的运行，阅读日志，说明哪里坏了、可能的原因，以及要改什么才能修复。"
++      },
++      "newRelease": {
++        "name": "发布公告",
++        "text": "有版本发布时，代理撰写公告。",
++        "prompt": "GitHub 上发布了一个版本（事件中有其仓库、标签、名称和说明）。为团队写一条简短公告：有什么新内容，以及需要他们采取的行动。"
++      },
+       "week": {
+         "name": "每周总结",
+         "text": "周五下午 5 点：决定和待办事项。",
+@@ -9228,7 +9253,16 @@
+         "issue_created": "Sentry 出现新错误"
+       },
+       "github": {
+-        "pr_opened": "GitHub 上创建了 PR"
++        "pr_opened": "GitHub 上创建了 PR",
++        "pr_merged": "GitHub 上 PR 已合并",
++        "pr_closed": "GitHub 上 PR 已关闭",
++        "pr_review_submitted": "GitHub 上提交了评审",
++        "pr_review_comment": "GitHub 上的评审评论",
++        "issue_opened": "GitHub 上新建了 issue",
++        "issue_comment": "GitHub issue 上的评论",
++        "push": "推送到 GitHub",
++        "ci_failed": "GitHub 上检查失败",
++        "release_published": "GitHub 上发布了版本"
+       },
+       "issue": {
+         "created": "在 agentes 中创建了任务"
+diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
+index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+--- a/packages/i18n/src/locales/zh-Hans.source.json
++++ b/packages/i18n/src/locales/zh-Hans.source.json
+@@ -23038,6 +23038,51 @@
+   "routines.presets.openPrs.prompt": {
+     "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
+   },
++  "routines.presets.mergedPr.name": {
++    "value": "Changelog for merged PRs"
++  },
++  "routines.presets.mergedPr.text": {
++    "value": "When a PR is merged, the agent writes what changed."
++  },
++  "routines.presets.mergedPr.prompt": {
++    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
++  },
++  "routines.presets.reviewComment.name": {
++    "value": "Answer review comments"
++  },
++  "routines.presets.reviewComment.text": {
++    "value": "When someone comments on a line of a PR, the agent answers if it can help."
++  },
++  "routines.presets.reviewComment.prompt": {
++    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
++  },
++  "routines.presets.newIssue.name": {
++    "value": "Triage new issues"
++  },
++  "routines.presets.newIssue.text": {
++    "value": "When an issue is opened, the agent labels it and says what's missing."
++  },
++  "routines.presets.newIssue.prompt": {
++    "value": "A new issue was opened on GitHub (the event has its repo, number, title and text). Say what kind of issue it is, how urgent it looks and what information is missing to act on it. Add the fitting labels with the GitHub tools and ask the author for what's missing."
++  },
++  "routines.presets.failedCi.name": {
++    "value": "Investigate failed CI"
++  },
++  "routines.presets.failedCi.text": {
++    "value": "When a check fails, the agent reads the log and says why."
++  },
++  "routines.presets.failedCi.prompt": {
++    "value": "A check failed on GitHub (the event has its repo, branch, commit, the check's name and its link). Open the failed run, read its log and say what broke, the likely cause and what to change to fix it."
++  },
++  "routines.presets.newRelease.name": {
++    "value": "Announce releases"
++  },
++  "routines.presets.newRelease.text": {
++    "value": "When a release is published, the agent writes the announcement."
++  },
++  "routines.presets.newRelease.prompt": {
++    "value": "A release was published on GitHub (the event has its repo, tag, name and notes). Write a short announcement for the team: what is new and anything that needs action from them."
++  },
+   "routines.presets.week.name": {
+     "value": "Week wrap-up"
+   },
+@@ -23056,6 +23101,33 @@
+   "routines.event.github.pr_opened": {
+     "value": "PR opened on GitHub"
+   },
++  "routines.event.github.pr_merged": {
++    "value": "PR merged on GitHub"
++  },
++  "routines.event.github.pr_closed": {
++    "value": "PR closed on GitHub"
++  },
++  "routines.event.github.pr_review_submitted": {
++    "value": "Review submitted on GitHub"
++  },
++  "routines.event.github.pr_review_comment": {
++    "value": "Review comment on GitHub"
++  },
++  "routines.event.github.issue_opened": {
++    "value": "Issue opened on GitHub"
++  },
++  "routines.event.github.issue_comment": {
++    "value": "Comment on a GitHub issue"
++  },
++  "routines.event.github.push": {
++    "value": "Push to GitHub"
++  },
++  "routines.event.github.ci_failed": {
++    "value": "Check failed on GitHub"
++  },
++  "routines.event.github.release_published": {
++    "value": "Release published on GitHub"
++  },
+   "routines.event.issue.created": {
+     "value": "Task created in agentes"
+   },
+diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
+index 88159dcd1868e4e8d4cfd49dc40721cde74269d8..a4dab22d3b5b85d65bd3d7b2378f95a1164c717f 100644
+--- a/packages/i18n/src/pt-BR.ts
++++ b/packages/i18n/src/pt-BR.ts
+@@ -10146,6 +10146,36 @@ export const ptBR = {
+         prompt:
+           "Veja os PRs abertos que ainda esperam revisão. Para cada um, diga o que ele muda, há quanto tempo espera e o que olhar primeiro.",
+       },
++      mergedPr: {
++        name: "Changelog dos PRs mesclados",
++        text: "Quando um PR é mesclado, o agente escreve o que mudou.",
++        prompt:
++          "Um pull request foi mesclado no GitHub (o evento traz o repositório, o número e o link). Leia e escreva uma entrada curta de changelog: o que mudou, por quê e o que quem usa precisa saber.",
++      },
++      reviewComment: {
++        name: "Responder comentários de revisão",
++        text: "Quando alguém comenta uma linha de um PR, o agente responde se puder ajudar.",
++        prompt:
++          "Alguém comentou uma linha de um pull request (o evento traz o repositório, o número do PR, o arquivo e o comentário). Leia o código em volta e o comentário. Se puder responder ou explicar, responda no PR com as ferramentas do GitHub. Se for um pedido de mudança que você não pode fazer, ou não houver o que acrescentar, não faça nada e não publique.",
++      },
++      newIssue: {
++        name: "Triar issues novas",
++        text: "Quando uma issue é aberta, o agente põe etiquetas e diz o que falta.",
++        prompt:
++          "Uma issue nova foi aberta no GitHub (o evento traz o repositório, o número, o título e o texto). Diga que tipo de issue é, o quão urgente parece e que informação falta para agir. Adicione as etiquetas certas com as ferramentas do GitHub e peça ao autor o que falta.",
++      },
++      failedCi: {
++        name: "Investigar CI que falhou",
++        text: "Quando uma verificação falha, o agente lê o log e diz o motivo.",
++        prompt:
++          "Uma verificação falhou no GitHub (o evento traz o repositório, o branch, o commit, o nome da verificação e o link). Abra a execução que falhou, leia o log e diga o que quebrou, a causa provável e o que mudar para consertar.",
++      },
++      newRelease: {
++        name: "Anunciar releases",
++        text: "Quando uma release é publicada, o agente escreve o anúncio.",
++        prompt:
++          "Uma release foi publicada no GitHub (o evento traz o repositório, a tag, o nome e as notas). Escreva um anúncio curto para a equipe: o que há de novo e o que exige ação deles.",
++      },
+       week: {
+         name: "Fechamento da semana",
+         text: "Sexta às 17h: decisões e pendências.",
+@@ -10156,6 +10186,15 @@ export const ptBR = {
+     event: {
+       "sentry.issue_created": "Erro novo no Sentry",
+       "github.pr_opened": "PR aberto no GitHub",
++      "github.pr_merged": "PR mesclado no GitHub",
++      "github.pr_closed": "PR fechado no GitHub",
++      "github.pr_review_submitted": "Revisão enviada no GitHub",
++      "github.pr_review_comment": "Comentário de revisão no GitHub",
++      "github.issue_opened": "Issue aberta no GitHub",
++      "github.issue_comment": "Comentário numa issue do GitHub",
++      "github.push": "Push no GitHub",
++      "github.ci_failed": "Verificação falhou no GitHub",
++      "github.release_published": "Release publicada no GitHub",
+       "issue.created": "Tarefa criada no agentes",
+       "deploy.succeeded": "Deploy concluído",
+       "telegram.message": "Mensagem para o bot do Telegram (privada ou menção)",

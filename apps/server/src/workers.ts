@@ -60,6 +60,7 @@ import {
   purgeApps,
   purgeDeletedArtifacts,
   purgeDeletedWikiPages,
+  purgeSlackMessages,
   purgeTelegramUpdates,
   queueApprovalDigests,
   queueSurfaceNudges,
@@ -585,6 +586,7 @@ export function startWorkers(deps: WorkerDeps) {
     });
   }
   every("telegramPurge", WORKER_INTERVALS_MS.telegramPurge, () => purgeTelegramUpdates(db));
+  every("slackPurge", WORKER_INTERVALS_MS.telegramPurge, () => purgeSlackMessages(db));
 
   every("wikiPurge", WORKER_INTERVALS_MS.wikiPurge, async () => {
     const purged = await purgeDeletedWikiPages(db);

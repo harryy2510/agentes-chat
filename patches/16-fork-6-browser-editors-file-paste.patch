@@ -1,18 +1,19 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
-Date: Mon, 30 Nov 2026 21:42:48 +0000
-Subject: [PATCH] feat(browser): list editors in browser_read, and paste from a file
+Date: Tue, 1 Dec 2026 11:24:42 +0000
+Subject: [PATCH] feat(browser): list editors in browser_read, and paste from a
+ file
 
-Source: harryy2510/agentes-chat#6 at bc90b030d7 (its own commits on top of #3)
+Source: harryy2510/agentes-chat#6 at bbf1f372a5 (its own commits on top of #3)
 ---
  bun.lock                                   |   1 +
  docs/adr/0054-fast-browser.md              |  14 ++
  packages/engine/package.json               |   3 +-
- packages/engine/src/browser/surface.ts     | 180 +++++++++++++++++-
- packages/engine/src/browser/tools.ts       |  79 +++++++-
+ packages/engine/src/browser/surface.ts     | 179 +++++++++++++++-
+ packages/engine/src/browser/tools.ts       |  79 ++++++-
  packages/engine/src/screen/report.ts       |   2 +
- packages/engine/test/browser-tools.test.ts | 211 ++++++++++++++++++++-
- 7 files changed, 476 insertions(+), 14 deletions(-)
+ packages/engine/test/browser-tools.test.ts | 231 ++++++++++++++++++++-
+ 7 files changed, 485 insertions(+), 24 deletions(-)
 
 diff --git a/bun.lock b/bun.lock
 index ecc2131d4c63797450f655a645e61fe8a322d07a..c2d02e88e811486599c69fd37d2f1edb50a05c11 100644
@@ -63,11 +64,11 @@ index 10e736d0e60a2f14d0b59487bef8c74b97a36232..1871989d7b2af0d85220ad71325c1531
    "license": "AGPL-3.0-only"
  }
 diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
-index 7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5..f8a2732b57e4ffa189eae8cb4cb72e8a317c54d9 100644
+index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b7209c007ac6 100644
 --- a/packages/engine/src/browser/surface.ts
 +++ b/packages/engine/src/browser/surface.ts
-@@ -99,6 +99,147 @@ const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBat
- const SELECT_FOCUSED = "document.activeElement && document.activeElement.select && document.activeElement.select()";
+@@ -96,6 +96,147 @@ const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBat
+ ];
  
  export const BROWSER_PASTE_CHARS = 100_000;
 +/** A `fill` of more than this goes in as one insert, as a paste does. */
@@ -214,7 +215,7 @@ index 7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5..f8a2732b57e4ffa189eae8cb4cb72e8a
  
  const FOCUS_ERROR = "that element can't take focus: target its [contenteditable], textarea or .cm-content";
  const takesText = (node: string) =>
-@@ -110,10 +251,35 @@ const script = (body: string): BrowserBatchCommand => ({
+@@ -107,10 +248,35 @@ const script = (body: string): BrowserBatchCommand => ({
    timeoutSeconds: COMMAND_SECONDS,
  });
  
@@ -250,7 +251,7 @@ index 7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5..f8a2732b57e4ffa189eae8cb4cb72e8a
    return script(
      `const matches = document.querySelectorAll(${JSON.stringify(selector)});
       if (matches.length !== 1) throw new Error("the CSS selector must match one element");
-@@ -173,18 +339,18 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
+@@ -170,18 +336,18 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
    const [first = '""', ...rest] = pasteParts(text);
    const insert = (value: string) =>
      `if (!document.execCommand("insertText", false, ${value})) throw new Error("Couldn't insert text at the current focus");`;
@@ -272,21 +273,22 @@ index 7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5..f8a2732b57e4ffa189eae8cb4cb72e8a
          `${key} const paste = window[key];
           if (!paste) throw new Error("The browser lost the pending paste");
           paste.value += ${part};
-@@ -228,6 +394,14 @@ export function actionCommands(
+@@ -225,11 +391,12 @@ export function actionCommands(
        if (isPoint(action.at)) throw new Error("a box is ticked by its element, not by a point on the page");
        return [c(action.kind, ref(action.at))];
      case "fill":
-+      // A long text (a `file:` paste) is too big for one command's argument: focus, select what is there and insert.
-+      if (action.text.length > LONG_FILL_CHARS) {
-+        return [
-+          ...targetFocus(action.at),
-+          deepScript(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
-+          ...pasteCommands(action.text),
-+        ];
-+      }
-       return isPoint(action.at)
+-      // A point is focused and checked like a paste's, then what the field holds is selected and replaced in one insert.
+-      return isPoint(action.at)
++      // A point, or a long text (a `file:` paste) too big for one command's argument: the target is focused and checked
++      // like a paste's, then what the field holds is selected and replaced in one insert.
++      return isPoint(action.at) || action.text.length > LONG_FILL_CHARS
          ? [
-             ...clickAt(action.at),
+             ...targetFocus(action.at),
+-            script(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
++            deepScript(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
+             ...pasteCommands(action.text),
+           ]
+         : [c("fill", ref(action.at), action.text)];
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
 index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff09fd8da9 100644
 --- a/packages/engine/src/browser/tools.ts
@@ -467,7 +469,7 @@ index 13a32fa5b550c1b74cc9875bc9a78e07d03755bd..d9a543464b8f3ac959f183a135d117e5
      r.via === "image" ? "found on the screen image" : null,
      r.expected?.met === true ? `✓ ${JSON.stringify(r.step.expect?.trim() ?? "")}` : null,
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 32e53538c010c0d28bb204e7a26cd4e8170c48d0..30228660906df2e77c608021d83104edcaa0369b 100644
+index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0ec415573 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -13,6 +13,7 @@ import {
@@ -720,3 +722,31 @@ index 32e53538c010c0d28bb204e7a26cd4e8170c48d0..30228660906df2e77c608021d83104ed
  test("failed CSS focus stops the plan before any paste can reach the previous field", async () => {
    const b = await browserSetup();
    await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
+@@ -514,14 +719,20 @@ test("worst-case escaping fits the runner command and batch limits, including sc
+       capture: async () => null,
+     },
+   });
+-  const result = await surface.perform({ kind: "type", at: { x: 10, y: 20 }, text }, { settle: true });
+-  expect(result.ok).toBe(true);
+-  expect(batch.length).toBeLessThanOrEqual(BROWSER_LIMITS.batchCommands);
+-  for (const { args } of batch) {
+-    expect(Buffer.byteLength(JSON.stringify(args))).toBeLessThanOrEqual(BROWSER_LIMITS.args / 2);
++  // A type and a long fill (focus, select, then the paste) on a point: the longest batches a paste makes.
++  for (const action of [
++    { kind: "type", at: { x: 10, y: 20 }, text },
++    { kind: "fill", at: { x: 10, y: 20 }, text },
++  ] as const) {
++    const result = await surface.perform(action, { settle: true });
++    expect(result.ok).toBe(true);
++    expect(batch.length).toBeLessThanOrEqual(BROWSER_LIMITS.batchCommands);
++    for (const { args } of batch) {
++      expect(Buffer.byteLength(JSON.stringify(args))).toBeLessThanOrEqual(BROWSER_LIMITS.args / 2);
++    }
++    expect(chunksOf(batch).join("")).toBe(text);
++    expect(batch.filter((c) => evalText(c)?.includes('execCommand("insertText"'))).toHaveLength(1);
+   }
+-  expect(chunksOf(batch).join("")).toBe(text);
+-  expect(batch.filter((c) => evalText(c)?.includes("document.execCommand"))).toHaveLength(1);
+ });
+ 
+ test("a person who takes the browser and gives it back within a step stops the plan, and reading comes first", async () => {

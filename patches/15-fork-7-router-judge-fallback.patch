@@ -1,24 +1,236 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
-Date: Mon, 30 Nov 2026 21:42:48 +0000
-Subject: [PATCH] feat(engine): top-tier fallback with a visible warning when the router's judge fails
+Date: Tue, 1 Dec 2026 11:24:40 +0000
+Subject: [PATCH] feat(engine): top-tier fallback with a visible warning when
+ the router's judge fails
 
-Source: harryy2510/agentes-chat#7 at 3eb24892d1, as is
+Source: harryy2510/agentes-chat#7 at 4645835ea6, as is
 ---
- packages/engine/src/auto-model.ts           | 23 ++++++++--
- packages/engine/src/continuation.ts         | 14 +++---
- packages/engine/src/executor.ts             |  8 +++-
- packages/engine/test/auto-model.test.ts     | 47 +++++++++++++++------
- packages/engine/test/follow-through.test.ts | 26 ++++++++----
- packages/engine/test/run-speed.test.ts      | 10 ++---
- packages/engine/test/usage-pause.test.ts    |  6 +--
- 7 files changed, 96 insertions(+), 38 deletions(-)
+ .../src/features/chat/JudgeFallbackLine.tsx   | 16 ++++
+ apps/mobile/src/features/chat/ToolCalls.tsx   |  5 +-
+ apps/server/src/routes/app/management.ts      | 11 +++
+ apps/web/src/chat/JudgeFallbackLine.tsx       | 15 ++++
+ apps/web/src/components/ToolCalls.tsx         | 12 ++-
+ apps/web/src/pages/agent/ActivityTab.tsx      |  6 ++
+ packages/client/src/api/types.ts              | 10 +++
+ packages/engine/src/auto-model.ts             | 57 ++++++++++++--
+ packages/engine/src/continuation.ts           | 16 ++--
+ packages/engine/src/executor.ts               | 22 +++++-
+ packages/engine/src/judge.ts                  | 10 ++-
+ packages/engine/src/management.ts             |  6 +-
+ packages/engine/src/typing-warm.ts            |  4 +-
+ packages/engine/test/auto-model.test.ts       | 74 ++++++++++++++++---
+ packages/engine/test/follow-through.test.ts   | 32 +++++---
+ packages/engine/test/run-speed.test.ts        | 10 +--
+ packages/engine/test/usage-pause.test.ts      |  6 +-
+ packages/i18n/src/en.ts                       |  7 ++
+ packages/i18n/src/locales/de.json             |  6 ++
+ packages/i18n/src/locales/de.source.json      | 12 +++
+ packages/i18n/src/locales/es.json             |  6 ++
+ packages/i18n/src/locales/es.source.json      | 12 +++
+ packages/i18n/src/locales/fr.json             |  6 ++
+ packages/i18n/src/locales/fr.source.json      | 12 +++
+ packages/i18n/src/locales/id.json             |  6 ++
+ packages/i18n/src/locales/id.source.json      | 12 +++
+ packages/i18n/src/locales/it.json             |  6 ++
+ packages/i18n/src/locales/it.source.json      | 12 +++
+ packages/i18n/src/locales/ja.json             |  6 ++
+ packages/i18n/src/locales/ja.source.json      | 12 +++
+ packages/i18n/src/locales/ko.json             |  6 ++
+ packages/i18n/src/locales/ko.source.json      | 12 +++
+ packages/i18n/src/locales/nl.json             |  6 ++
+ packages/i18n/src/locales/nl.source.json      | 12 +++
+ packages/i18n/src/locales/pl.json             |  6 ++
+ packages/i18n/src/locales/pl.source.json      | 12 +++
+ packages/i18n/src/locales/ru.json             |  6 ++
+ packages/i18n/src/locales/ru.source.json      | 12 +++
+ packages/i18n/src/locales/tr.json             |  6 ++
+ packages/i18n/src/locales/tr.source.json      | 12 +++
+ packages/i18n/src/locales/zh-Hans.json        |  6 ++
+ packages/i18n/src/locales/zh-Hans.source.json | 12 +++
+ packages/i18n/src/pt-BR.ts                    |  6 ++
+ 43 files changed, 489 insertions(+), 52 deletions(-)
+ create mode 100644 apps/mobile/src/features/chat/JudgeFallbackLine.tsx
+ create mode 100644 apps/web/src/chat/JudgeFallbackLine.tsx
 
+diff --git a/apps/mobile/src/features/chat/JudgeFallbackLine.tsx b/apps/mobile/src/features/chat/JudgeFallbackLine.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..65d63dc3269a85155c975048667593634073a9e9
+--- /dev/null
++++ b/apps/mobile/src/features/chat/JudgeFallbackLine.tsx
+@@ -0,0 +1,16 @@
++import type { RunJudgeFallback } from "@agenteschat/client";
++import { useTranslation } from "react-i18next";
++import { Text } from "@/ui";
++
++/** "The model judge timed out, so it ran on opus at high effort": a run whose judge couldn't choose its model. */
++export function JudgeFallbackLine({ fallback }: { fallback: RunJudgeFallback }) {
++  const { t } = useTranslation();
++  return (
++    <Text variant="footnote" tone="muted">
++      {t(`runJudgeFallback.${fallback.cause}` as "runJudgeFallback.timeout", {
++        model: fallback.model ?? t("runJudgeFallback.topTier"),
++        effort: t(`agentPage.work.brain.effortsLower.${fallback.effort}` as "agentPage.work.brain.effortsLower.high"),
++      })}
++    </Text>
++  );
++}
+diff --git a/apps/mobile/src/features/chat/ToolCalls.tsx b/apps/mobile/src/features/chat/ToolCalls.tsx
+index 1a72b98d78b7c24ddf0e5ea55b25a1dad65e87c5..4451fe8ad0d6a6193770081c222dc26d8dd7bf42 100644
+--- a/apps/mobile/src/features/chat/ToolCalls.tsx
++++ b/apps/mobile/src/features/chat/ToolCalls.tsx
+@@ -76,6 +76,7 @@ import { useColors, useOrgId } from "../shared/hooks";
+ import { MONO, tapHaptic } from "../shared/parts";
+ import { AccountSwitchLine } from "./AccountRef";
+ import { CodeCard } from "./CodeCard";
++import { JudgeFallbackLine } from "./JudgeFallbackLine";
+ import { keepOpen, keptOpen } from "./kept-sizes";
+ import { useMessageCardFrame } from "./look";
+ import { MessageText } from "./MessageText";
+@@ -839,8 +840,10 @@ export function SavedTools({
+       : null;
+   const items = work ? toolItemsSaved(work) : [];
+   const switched = runData?.run?.accountSwitch;
+-  // It went on with another account: said here, never in the chat.
++  const fellBack = runData?.run?.judgeFallback;
++  // It went on with another account, or its model judge couldn't choose: said here, never in the chat.
+   const blockItems: BlockItem[] = [
++    ...(fellBack ? [{ kind: "note" as const, key: "judge", node: <JudgeFallbackLine fallback={fellBack} /> }] : []),
+     ...(switched ? [{ kind: "note" as const, key: "account", node: <AccountSwitchLine move={switched} /> }] : []),
+     ...blockItemsOf(items, t, language, logo),
+   ];
+diff --git a/apps/server/src/routes/app/management.ts b/apps/server/src/routes/app/management.ts
+index 7cc1439dd491650432b2a7aaccffca4069408077..bd0894951e34a130da2449204c3d5ac89a049722 100644
+--- a/apps/server/src/routes/app/management.ts
++++ b/apps/server/src/routes/app/management.ts
+@@ -477,6 +477,17 @@ const Run = z
+         description:
+           "It went on with another account than its agent's own: the first it left, the last it moved to, and why (its plan's limit, the pause line of long work, the paid extra usage it would go into, or every run the account takes at once already thinking on it). Said in its details, never in the chat.",
+       }),
++    judgeFallback: z
++      .object({
++        cause: z.enum(["timeout", "error", "none"]),
++        model: z.string().nullable(),
++        effort: z.enum(["low", "medium", "high"]),
++      })
++      .nullable()
++      .openapi({
++        description:
++          "Its model judge couldn't choose (it timed out, failed, or none was available), so it ran on the top tier: the model (null when the provider picks its own) and effort it took instead. Said in its details.",
++      }),
+   })
+   .openapi("Run");
+ 
+diff --git a/apps/web/src/chat/JudgeFallbackLine.tsx b/apps/web/src/chat/JudgeFallbackLine.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f58c19bc4fb6cadf24e494d759e712b56371740a
+--- /dev/null
++++ b/apps/web/src/chat/JudgeFallbackLine.tsx
+@@ -0,0 +1,15 @@
++import type { RunJudgeFallback } from "@agenteschat/client";
++import { useTranslation } from "react-i18next";
++
++/** "The model judge timed out, so it ran on opus at high effort": a run whose judge couldn't choose its model. */
++export function JudgeFallbackLine({ fallback }: { fallback: RunJudgeFallback }) {
++  const { t } = useTranslation();
++  return (
++    <>
++      {t(`runJudgeFallback.${fallback.cause}` as "runJudgeFallback.timeout", {
++        model: fallback.model ?? t("runJudgeFallback.topTier"),
++        effort: t(`agentPage.work.brain.effortsLower.${fallback.effort}` as "agentPage.work.brain.effortsLower.high"),
++      })}
++    </>
++  );
++}
+diff --git a/apps/web/src/components/ToolCalls.tsx b/apps/web/src/components/ToolCalls.tsx
+index a2946c61cf2db9920156bbae7f0f948d45b8a874..072694915192764c4d703e29e0a4c7f6de2a2374 100644
+--- a/apps/web/src/components/ToolCalls.tsx
++++ b/apps/web/src/components/ToolCalls.tsx
+@@ -57,6 +57,7 @@ import type { TFunction } from "i18next";
+ import { type ReactNode, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { AccountSwitchLine } from "@/chat/AccountRef";
++import { JudgeFallbackLine } from "@/chat/JudgeFallbackLine";
+ import { ConnectorIcon } from "@/components/ConnectorIcon";
+ import { CodePanel, formatBytes, OutputView } from "@/components/LiveCode";
+ import { useOrg } from "@/components/org-context";
+@@ -435,10 +436,13 @@ export function SavedTools({
+   const items = work ? toolItemsSaved(work) : [];
+   const toolItems = useBlockItems(items);
+   const switched = run.data?.run?.accountSwitch;
+-  // It went on with another account: said here, never in the chat.
+-  const blockItems: ToolBlockItem[] = switched
+-    ? [{ kind: "note", key: "account", node: <AccountSwitchLine move={switched} /> }, ...toolItems]
+-    : toolItems;
++  const fellBack = run.data?.run?.judgeFallback;
++  // It went on with another account, or its model judge couldn't choose: said here, never in the chat.
++  const blockItems: ToolBlockItem[] = [
++    ...(fellBack ? [{ kind: "note" as const, key: "judge", node: <JudgeFallbackLine fallback={fellBack} /> }] : []),
++    ...(switched ? [{ kind: "note" as const, key: "account", node: <AccountSwitchLine move={switched} /> }] : []),
++    ...toolItems,
++  ];
+   // Nothing more to show than the message does: no tools (lookups and reactions aren't counted), or only the ones
+   // its own cards show (where it browsed).
+   // No `meta.work` (a reply saved before it): a block that loads the run's steps when opened, gone if it called none.
+diff --git a/apps/web/src/pages/agent/ActivityTab.tsx b/apps/web/src/pages/agent/ActivityTab.tsx
+index d2cd8cafda13938d5eaae0958b10e1f5f555d868..52464ee39eced34a3dcce1e37717a8e5cb546574 100644
+--- a/apps/web/src/pages/agent/ActivityTab.tsx
++++ b/apps/web/src/pages/agent/ActivityTab.tsx
+@@ -34,6 +34,7 @@ import type { TFunction } from "i18next";
+ import { useMemo, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { AccountSwitchLine } from "@/chat/AccountRef";
++import { JudgeFallbackLine } from "@/chat/JudgeFallbackLine";
+ import { usd } from "@/components/AgentFields";
+ import { AskAgentButton } from "@/components/AskAgentButton";
+ import { ErrorState, LoadingList } from "@/components/Loading";
+@@ -350,6 +351,11 @@ export function ActivityTab() {
+                               <AccountSwitchLine move={r.accountSwitch} />
+                             </span>
+                           )}
++                          {r.judgeFallback && (
++                            <span className="small muted">
++                              <JudgeFallbackLine fallback={r.judgeFallback} />
++                            </span>
++                          )}
+                           {r.status === "failed" && (
+                             <span className="agp-run__fail ac-iconline">
+                               <Icon name="alert" size={14} />
+diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
+index f19eb3d72a8ba0643724fa0a02f98929fd257dfb..b590660019b5947386dafb69341a706004186e7b 100644
+--- a/packages/client/src/api/types.ts
++++ b/packages/client/src/api/types.ts
+@@ -3488,6 +3488,16 @@ export interface Run {
+   deniedRepo?: string | null;
+   /** It went on with another account than its agent's own, and why (absent: an older server). */
+   accountSwitch?: RunAccountSwitch | null;
++  /** Its model judge couldn't choose, and the top tier it ran on instead (absent: an older server). */
++  judgeFallback?: RunJudgeFallback | null;
++}
++
++export interface RunJudgeFallback {
++  /** The judge timed out, failed, or none was available. */
++  cause: "timeout" | "error" | "none";
++  /** The model it ran on (null: the provider's own pick). */
++  model: string | null;
++  effort: "low" | "medium" | "high";
+ }
+ 
+ /** An account a run thought with: its id, and the name it went by then (with its owner's when not the agent owner's). */
 diff --git a/packages/engine/src/auto-model.ts b/packages/engine/src/auto-model.ts
-index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..77457bbb09f45ba027a613caa044e9e002f6f78c 100644
+index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..4eb7470fe238ef5b46b2033c8eaa9407a068936a 100644
 --- a/packages/engine/src/auto-model.ts
 +++ b/packages/engine/src/auto-model.ts
-@@ -60,15 +60,32 @@ export interface AutoModelRecord extends AutoChoice {
+@@ -15,7 +15,7 @@ import type { BrainKind } from "./brains/types";
+ import { caches } from "./cache";
+ import { defaultCredentials, usableCredentialRow } from "./credentials";
+ import { cutText } from "./format";
+-import type { Judge, JudgeGroup } from "./judge";
++import { ConfidentialJudgeError, type Judge, type JudgeGroup } from "./judge";
+ import { missionOfThread } from "./missions";
+ import { isRightHand } from "./right-hand";
+ import { orgModelProvider } from "./router";
+@@ -60,15 +60,54 @@ export interface AutoModelRecord extends AutoChoice {
    apiModel?: string;
  }
  
@@ -42,8 +254,30 @@ index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..77457bbb09f45ba027a613caa044e9e0
 +  return { tier: "large", effort: "high", reason: `${why[source]}: top tier, high effort.`, source };
 +}
 +
++/**
++ * What a run's CLI is warmed with before its judge answers (`warmAtClaim`): a guess on the everyday model, never
++ * the top-tier fallback (the judge usually answers before the first turn, and a wrong guess only warms again).
++ */
++export function warmGuess(): AutoChoice {
++  return {
++    tier: "medium",
++    effort: "medium",
++    reason: "A guess before the judge answers: medium tier, medium effort.",
++    source: "kept",
++  };
++}
++
++/** A run whose judge couldn't choose (`Transcript.judgeFallback`): why, and the model and effort it took instead. */
++export interface JudgeFallback {
++  cause: "timeout" | "error" | "none";
++  model: string | null;
++  effort: AutoEffort;
++}
++
 +/** The judge couldn't choose: the run went to the top tier (`fallbackChoice`). */
-+export const judgeFailed = (choice: Pick<AutoChoice, "source">) =>
++export const judgeFailed = <T extends Pick<AutoChoice, "source">>(
++  choice: T,
++): choice is T & { source: JudgeFallback["cause"] } =>
 +  choice.source === "timeout" || choice.source === "error" || choice.source === "none";
 +
 +/** The warning a run's trail carries when its judge failed ("No judge model available: using opus at high effort"). */
@@ -54,15 +288,34 @@ index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..77457bbb09f45ba027a613caa044e9e0
  }
  
  /** Never the small tier: with a long tool list, the smallest models miss tools they have and give up on the task. */
+@@ -221,7 +260,15 @@ async function askAutoChoice(
+       },
+       input,
+     );
+-  } catch {
++  } catch (error) {
++    // A confidential thread asks no judge, by design (ADR 0190): no failure, so no top-tier fallback nor its warning.
++    if (error instanceof ConfidentialJudgeError)
++      return {
++        tier: "medium",
++        effort: "medium",
++        reason: "Confidential thread, no judge asked: medium tier, medium effort.",
++        source: "kept",
++      };
+     return fallbackChoice("error");
+   } finally {
+     clearTimeout(timer);
 diff --git a/packages/engine/src/continuation.ts b/packages/engine/src/continuation.ts
-index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc3e8d0a0b4c97594b0cb2cda483b9af10720417 100644
+index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc8c67ad12efb67e02b8a581d23b0bbd06e15902 100644
 --- a/packages/engine/src/continuation.ts
 +++ b/packages/engine/src/continuation.ts
-@@ -13,7 +13,6 @@ import { isAgentOnlyDm } from "./dms";
+@@ -12,8 +12,7 @@ import { publishDelivery } from "./delivery";
+ import { isAgentOnlyDm } from "./dms";
  import { decisionNudge, FOLLOW_THROUGH_NUDGE, FOLLOW_THROUGH_NUDGE_DM, MISSION_ASK_NUDGE } from "./follow-through";
  import { cutText, cutTextEnd } from "./format";
- import { type Judge, JudgeBudgetError } from "./judge";
+-import { type Judge, JudgeBudgetError } from "./judge";
 -import { PLATFORM_CAP } from "./limits";
++import { ConfidentialJudgeError, type Judge, JudgeBudgetError } from "./judge";
  import type { NoticeKind } from "./notices";
  import { notifyRunFailed } from "./notification-producers";
  import { ANSWER_NUDGE } from "./reply-policy";
@@ -76,16 +329,16 @@ index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc3e8d0a0b4c97594b0cb2cda483b9af
  export type ContinuationVerdict = "done" | "continue" | "ask" | "untried" | "secret" | "unbacked";
  
  /**
-@@ -765,11 +767,11 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
-   let verdict: ContinuationVerdict;
+@@ -766,10 +768,12 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
    try {
      verdict = await t.verdict();
--  } catch (error) {
+   } catch (error) {
 -    // Refused past the platform AI for the month, the check would end every turn as done: once per run, the agent
 -    // checks itself instead. Any other failure (no Jev on this server, a judge down or slow) ends as done, or every
 -    // reply there would wait one more turn.
 -    if (canNudge && !t.state.uncheckedNudged && error instanceof Error && error.message === PLATFORM_CAP)
-+  } catch {
++    // A confidential thread asks no judge, by design (ADR 0190): its turn ends as it always did, with no warning.
++    if (error instanceof ConfidentialJudgeError) return { outcome: "done", rule: "judge_error" };
 +    // A check that couldn't run (past the platform AI for the month, no judge model, one down or slow) never ends the
 +    // turn early: once per run, the agent checks itself instead, and the step says the check failed
 +    // (`JUDGE_ERROR_WARNING`). The next failure ends the run as done: bounded.
@@ -94,18 +347,24 @@ index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc3e8d0a0b4c97594b0cb2cda483b9af
          outcome: "continue",
          rule: "untried",
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..e474b12d1f028834af5b57b090bf958246f1041b 100644
+index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824a208eeed 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -68,6 +68,7 @@ import {
+@@ -68,9 +68,13 @@ import {
    chooseAutoModel,
    fallbackChoice,
    inMission,
++  type JudgeFallback,
++  judgeFailed,
 +  judgeWarning,
    keptAutoChoice,
    needsAutoChoice,
    orgAutoModels,
-@@ -230,6 +231,7 @@ import {
++  warmGuess,
+   withAuto,
+ } from "./auto-model";
+ import type { BlockSpecReader } from "./block-state";
+@@ -230,6 +234,7 @@ import {
    decideTurnEnd,
    heldNudge,
    heldReplyRead,
@@ -113,18 +372,50 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..e474b12d1f028834af5b57b090bf9582
    type LearnSignal,
    localPathsCited,
    repeatedCalls,
-@@ -3841,7 +3843,9 @@ async function executeRunInner(
+@@ -942,6 +947,11 @@ export interface Transcript {
+    * one it moved to, as its run's details and Atividade show it. Never a line in the chat: the reply goes on.
+    */
+   accountSwitch?: AccountSwitch;
++  /**
++   * Its judge couldn't pick a model (`judgeFailed`): the top tier it took instead, as its run's details and the reply's
++   * work block show it. Never a line in the chat.
++   */
++  judgeFallback?: JudgeFallback;
+   /** Caught up after a long wait on its plan or budget (`catch-up.ts`): since when it paused; whether it may pass. */
+   catchUp?: { since: number; mayPass?: true };
+   /** The check before that catch-up (`catch-up-triage.ts`): its last verdict, reused while nothing new came in. */
+@@ -2313,7 +2323,7 @@ async function executeRunInner(
+   const routineCalled = (trigger?.meta?.routine as { id?: unknown } | undefined)?.id;
+   // "Automático": the judge picks the run's model tier and effort while the context is built; the
+   // choice is applied once the brain is known, before the first model call. Never blocks: no answer in time
+-  // is medium/medium.
++  // is the top tier at high effort, with a warning on the run (`judgeWarning`).
+   const askAuto = (): Promise<AutoChoice> => {
+     if (!judge) return Promise.resolve(fallbackChoice("none"));
+     const message = trigger?.body ?? topTrigger?.body ?? "";
+@@ -2350,7 +2360,7 @@ async function executeRunInner(
+   /** The computer that said this run's CLI is open (`warmAtClaim`): its first turn there starts no process. */
+   let cliOpenOn: string | null = null;
+   if (warmsAtClaim) {
+-    const guess = previousHere().then((previous) => keptAutoChoice(fallbackChoice("none"), previous));
++    const guess = previousHere().then((previous) => keptAutoChoice(warmGuess(), previous));
+     void warmAtClaim(
+       deps,
+       agent,
+@@ -3841,7 +3851,11 @@ async function executeRunInner(
          reason: choice.reason,
          source: choice.source,
        };
 -      later(() => addRunStep(db, run, "context", { autoModel: chosen }));
 +      // A judge that couldn't choose is never a quiet switch: the run's trail says which model it took instead.
 +      const warning = judgeWarning(choice, chosen.model, chosen.effort);
++      if (warning && judgeFailed(choice))
++        t.judgeFallback = { cause: choice.source, model: chosen.model, effort: chosen.effort ?? choice.effort };
 +      later(() => addRunStep(db, run, "context", { autoModel: chosen, ...(warning ? { warning } : {}) }));
        if (choice.source === "judge" && choice.tier === "small" && choice.effort === "low" && !run.background)
          t.system = [...t.system, { turn: true, found: true, text: QUICK_TURN_NOTE } as ContextBlock];
        later(() => saveTranscript(db, t));
-@@ -6907,6 +6911,7 @@ async function executeRunInner(
+@@ -6907,6 +6921,7 @@ async function executeRunInner(
          later(() =>
            addRunStep(db, run, "context", {
              continuation: recorded,
@@ -132,7 +423,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..e474b12d1f028834af5b57b090bf9582
              ...(decision.outcome === "continue"
                ? {
                    nudged: decision.judgeError
-@@ -7184,6 +7189,7 @@ async function executeRunInner(
+@@ -7184,6 +7199,7 @@ async function executeRunInner(
        later(() =>
          addRunStep(db, run, "context", {
            continuation: recorded,
@@ -140,19 +431,118 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..e474b12d1f028834af5b57b090bf9582
            ...(decision.outcome === "continue"
              ? { nudged: decision.judgeError ? "unchecked" : (nudgedAs ?? (plan.missionId ? "mission_ask" : "ask")) }
              : {}),
+diff --git a/packages/engine/src/judge.ts b/packages/engine/src/judge.ts
+index 3a476f53916f9d89b95e014539fc410172d555d2..75716061347013ae8d4bbf813beff1568c49bac4 100644
+--- a/packages/engine/src/judge.ts
++++ b/packages/engine/src/judge.ts
+@@ -117,7 +117,15 @@ export const judgeCallOf = (error: unknown): Partial<JudgeCallTags> =>
+  * leaves: every caller already does without an answer.
+  */
+ function refuseConfidential(request: Pick<JudgeRequest, "runId" | "kind">) {
+-  if (isConfidentialRun(request.runId)) throw new Error(`judge: ${request.kind} is not asked in a confidential thread`);
++  if (isConfidentialRun(request.runId)) throw new ConfidentialJudgeError(request.kind);
++}
++
++/** A judgment not asked because its run is in a confidential thread (`refuseConfidential`): by design, no failure. */
++export class ConfidentialJudgeError extends Error {
++  constructor(kind: string) {
++    super(`judge: ${kind} is not asked in a confidential thread`);
++    this.name = "ConfidentialJudgeError";
++  }
+ }
+ 
+ const clamp = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+diff --git a/packages/engine/src/management.ts b/packages/engine/src/management.ts
+index 1ac647d2d256c16ae61c68d68c2abbc1162a877a..2a76cde9cd508f1f2ede312865313b1ae58e1739 100644
+--- a/packages/engine/src/management.ts
++++ b/packages/engine/src/management.ts
+@@ -6,7 +6,7 @@ import { getAgent } from "./agents";
+ import { decidableBySql } from "./approvals";
+ import { listsAgentSql, managesAgent, ownsAgent } from "./audience";
+ import { recordAudit } from "./audit";
+-import type { AutoModels } from "./auto-model";
++import type { AutoModels, JudgeFallback } from "./auto-model";
+ import { resolveDefaultBudgetPaused } from "./budget-paused-rows";
+ import { caches } from "./cache";
+ import { noteJoined, writeLeftLine } from "./channel-joins";
+@@ -805,6 +805,8 @@ export interface RunSummary {
+   deniedRepo: string | null;
+   /** It went on with another account than its agent's own (`Transcript.accountSwitch`), if it did. */
+   accountSwitch: AccountSwitch | null;
++  /** Its judge couldn't pick a model, and the top tier it took instead (`Transcript.judgeFallback`), if so. */
++  judgeFallback: JudgeFallback | null;
+ }
+ 
+ /** Run history, newest first, with tokens and cost from the usage records of each run. */
+@@ -837,6 +839,7 @@ export async function listRuns(
+         string | null
+       >`case when jsonb_typeof(${t}->'deniedRepo') = 'string' then ${t}->>'deniedRepo' end`,
+       accountSwitch: sql<AccountSwitch | null>`${t}->'accountSwitch'`,
++      judgeFallback: sql<JudgeFallback | null>`${t}->'judgeFallback'`,
+     })
+     .from(agentRuns)
+     .where(
+@@ -914,6 +917,7 @@ export async function listRuns(
+       repo: r.repo,
+       deniedRepo: r.deniedRepo,
+       accountSwitch: r.accountSwitch ?? null,
++      judgeFallback: r.judgeFallback ?? null,
+     };
+   });
+ }
+diff --git a/packages/engine/src/typing-warm.ts b/packages/engine/src/typing-warm.ts
+index 3b6d332f1d69864c72a3d0eee19a7711e9a67686..9129a97b74dae8184812fd9f03470296088478df 100644
+--- a/packages/engine/src/typing-warm.ts
++++ b/packages/engine/src/typing-warm.ts
+@@ -1,7 +1,7 @@
+ import { and, desc, eq, isNull, schema, sql } from "@agenteschat/db";
+ import { getAgentCached } from "./agents";
+ import { audienceSql } from "./audience";
+-import { fallbackChoice, keptAutoChoice } from "./auto-model";
++import { keptAutoChoice, warmGuess } from "./auto-model";
+ import { brainOf } from "./brain-settings";
+ import { brainSessionId } from "./brains/claude-code";
+ import { dmAgents } from "./dms";
+@@ -102,7 +102,7 @@ export async function warmWhileTyping(deps: EngineDeps, where: TypingWhere, now
+   } as unknown as AgentRun;
+   const guess = previousRunHere(deps.db, run)
+     .catch(() => null)
+-    .then((previous) => keptAutoChoice(fallbackChoice("none"), previous));
++    .then((previous) => keptAutoChoice(warmGuess(), previous));
+   const conversation = where.threadId ?? where.channelId;
+   // What `resolveBrain` names a session it found none to pick up for: this run's own, which the real one won't get.
+   const ownId = brainSessionId(agent.id, `${conversation}:${run.id}`, "claude_code");
 diff --git a/packages/engine/test/auto-model.test.ts b/packages/engine/test/auto-model.test.ts
-index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95cb904ab24 100644
+index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd834d9010 100644
 --- a/packages/engine/test/auto-model.test.ts
 +++ b/packages/engine/test/auto-model.test.ts
-@@ -30,6 +30,7 @@ import {
+@@ -19,6 +19,7 @@ import {
+   autoWanted,
+   type BrainPlan,
+   brainModelForTier,
++  ConfidentialJudgeError,
+   cheapModelForOrg,
+   checkEndpoint,
+   chooseAutoModel,
+@@ -30,7 +31,9 @@ import {
    getAgent,
    isBrainEffortSetting,
    type Judge,
 +  judgeWarning,
    keptAutoChoice,
++  listRuns,
    NEW_AGENT_DEFAULTS,
    needsAutoChoice,
-@@ -153,14 +154,21 @@ describe("chooseAutoModel", () => {
+   normalizeBrainModel,
+@@ -39,6 +42,7 @@ import {
+   updateAgent,
+   updateOrgSettings,
+   ValidationError,
++  warmGuess,
+   withAuto,
+ } from "../src";
+ import { type Fixture, setup } from "./fixtures";
+@@ -153,14 +157,34 @@ describe("chooseAutoModel", () => {
      expect(await chooseAutoModel(judged("medium", 0.4), { ...asked, mission: true })).toMatchObject({ effort: "high" });
    });
  
@@ -175,10 +565,23 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95c
 +      "No judge model available: using claude-opus-5-5 at high effort",
 +    );
 +    expect(judgeWarning(fallbackChoice("kept"), "claude-sonnet-5-5", "medium")).toBeNull();
++    // A confidential thread asks no judge, by design: no failure, so the everyday model and no warning.
++    const confidential: Judge = {
++      name: "confidential",
++      ask: async () => {
++        throw new ConfidentialJudgeError("auto_model");
++      },
++    };
++    const sealed = await chooseAutoModel(confidential, input);
++    expect(sealed).toMatchObject({ tier: "medium", effort: "medium", source: "kept" });
++    expect(judgeWarning(sealed, "claude-sonnet-5-5", "medium")).toBeNull();
++    // A run's CLI is warmed on the everyday model before its judge answers: a guess, never the fallback.
++    expect(warmGuess()).toMatchObject({ tier: "medium", effort: "medium" });
++    expect(judgeWarning(warmGuess(), null, null)).toBeNull();
      // Past 0.8 s the run doesn't wait for it.
      const late: Judge = { name: "late", ask: () => Bun.sleep(900).then(() => ({})) };
      expect(await chooseAutoModel(late, input)).toMatchObject({ source: "timeout" });
-@@ -170,9 +178,9 @@ describe("chooseAutoModel", () => {
+@@ -170,9 +194,9 @@ describe("chooseAutoModel", () => {
          throw new Error("down");
        },
      };
@@ -190,7 +593,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95c
    });
  });
  
-@@ -595,7 +603,7 @@ describe("a run of an agent on Automático", () => {
+@@ -595,7 +619,7 @@ describe("a run of an agent on Automático", () => {
      expect(await ask("@dev revisa o PR")).not.toContain("# A quick turn");
    });
  
@@ -199,7 +602,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95c
      f = await setup({
        judge: (kind) => {
          if (kind === "auto_model") throw new Error("judge down");
-@@ -606,14 +614,29 @@ describe("a run of an agent on Automático", () => {
+@@ -606,14 +630,36 @@ describe("a run of an agent on Automático", () => {
      await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { model: AUTO_MODEL });
      await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "@dev oi" });
      await drainOutbox(f.db, f.handlers);
@@ -218,6 +621,10 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95c
 +      reason: "The judge failed: top tier, high effort.",
      });
 +    expect(step?.data.warning).toBe("The judge failed: using claude-opus-5-5 at high effort");
++    // The run itself keeps it, so its details and Atividade say it.
++    const [run] = await f.db.select().from(schema.agentRuns);
++    const [listed] = await listRuns(f.db, f.owner.id, f.org.id, { runId: run?.id ?? "" });
++    expect(listed?.judgeFallback).toEqual({ cause: "error", model: "claude-opus-5-5", effort: "high" });
 +  });
 +
 +  test("no judge model at all: the top tier, and the warning says no judge model was available", async () => {
@@ -231,14 +638,37 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..23de827d8c540386e87b332baf3ed95c
 +    expect(steps.find((s) => s.data.autoModel)?.data.warning).toBe(
 +      "No judge model available: using claude-opus-5-5 at high effort",
 +    );
++    const [run] = await f.db.select().from(schema.agentRuns);
++    const [listed] = await listRuns(f.db, f.owner.id, f.org.id, { runId: run?.id ?? "" });
++    expect(listed?.judgeFallback).toEqual({ cause: "none", model: "claude-opus-5-5", effort: "high" });
    });
  
    test("an agent with an OpenAI key picks from OpenAI's line", async () => {
+@@ -628,6 +674,10 @@ describe("a run of an agent on Automático", () => {
+     await drainOutbox(f.db, f.handlers);
+     expect(f.provider.calls).toHaveLength(0);
+     expect(f.openaiProvider.calls[0]?.request).toMatchObject({ model: "gpt-6-luna", effort: "high" });
++    // The judge chose: no fallback on the run.
++    const [run] = await f.db.select().from(schema.agentRuns);
++    const [listed] = await listRuns(f.db, f.owner.id, f.org.id, { runId: run?.id ?? "" });
++    expect(listed?.judgeFallback).toBeNull();
+   });
+ 
+   test("a workspace whose only key is DeepSeek's: an agent without a key of its own picks from DeepSeek's line", async () => {
 diff --git a/packages/engine/test/follow-through.test.ts b/packages/engine/test/follow-through.test.ts
-index df8e203db13730c51c1186b0f7ce692450ae5294..e6730b81240f99ddc8e0f54996bf862c82acff19 100644
+index df8e203db13730c51c1186b0f7ce692450ae5294..d86df0ed89b786435030d9fc0062d34dc6bf1899 100644
 --- a/packages/engine/test/follow-through.test.ts
 +++ b/packages/engine/test/follow-through.test.ts
-@@ -1552,11 +1552,19 @@ describe("a turn end's reads and judgment", () => {
+@@ -44,7 +44,7 @@ import {
+   wakeFollowUp,
+ } from "../src";
+ import { advance, decideTurnEnd, type TurnEnd, toolsNamed } from "../src/continuation";
+-import { createLlmJudge, JudgeBudgetError, withJudgeFallback } from "../src/judge";
++import { ConfidentialJudgeError, createLlmJudge, JudgeBudgetError, withJudgeFallback } from "../src/judge";
+ import { personCanPost } from "../src/routine-state";
+ import { addMember, type Fixture, setup } from "./fixtures";
+ 
+@@ -1552,11 +1552,23 @@ describe("a turn end's reads and judgment", () => {
        outcome: "continue",
        rule: "promise",
      });
@@ -251,6 +681,10 @@ index df8e203db13730c51c1186b0f7ce692450ae5294..e6730b81240f99ddc8e0f54996bf862c
 +      rule: "untried",
 +      judgeError: true,
      });
++    // A confidential thread asks no judge, by design: the turn ends as it always did, with no warning.
++    const sealed = (await timed(turn({ verdict: () => Promise.reject(new ConfidentialJudgeError("follow_through")) })))
++      .d;
++    expect(sealed).toEqual({ outcome: "done", rule: "judge_error" });
 +    expect(
 +      (
 +        await timed(
@@ -261,7 +695,7 @@ index df8e203db13730c51c1186b0f7ce692450ae5294..e6730b81240f99ddc8e0f54996bf862c
      expect((await timed(turn({ wakesLater: () => Promise.reject(new Error("db")) }))).d).toMatchObject({
        outcome: "continue",
        rule: "promise",
-@@ -1587,10 +1595,11 @@ describe("a turn end's reads and judgment", () => {
+@@ -1587,10 +1599,11 @@ describe("a turn end's reads and judgment", () => {
      const routine = await decideTurnEnd(turn({ kind: "routine", verdict: down }));
      expect(routine).toMatchObject({ outcome: "continue", rule: "untried", judgeError: true });
      expect(routine.nudge).not.toContain("Not posted yet");
@@ -276,7 +710,7 @@ index df8e203db13730c51c1186b0f7ce692450ae5294..e6730b81240f99ddc8e0f54996bf862c
      });
      const noJudge = withJudgeFallback(
        {
-@@ -1605,8 +1614,9 @@ describe("a turn end's reads and judgment", () => {
+@@ -1605,8 +1618,9 @@ describe("a turn end's reads and judgment", () => {
      const askNoJudge = () => noJudge.ask({ orgId: "org-1", kind: "continuation", state: {}, questions: {} });
      expect(await askNoJudge().catch((e: unknown) => e)).toBeInstanceOf(JevOffError);
      expect(await decideTurnEnd(turn({ verdict: () => askNoJudge().then(() => "done" as const) }))).toMatchObject({
@@ -354,3 +788,518 @@ index 2aca0cf89fd12328552d5fbdc8804c226e14af96..d0f63e34292fdd48d70f9720ae248cd6
      const replies = (await listMessages(f.db, f.owner.id, f.org.id, f.general.id, {})).filter(
        (m) => m.author.type === "agent" && m.body === "feito",
      );
+diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
+index 3c4b7732ec0d5fbcf3032c2bce0d06a0c06e7696..86c143aa5a3eb21b7cc51c17e98817e55af0e990 100644
+--- a/packages/i18n/src/en.ts
++++ b/packages/i18n/src/en.ts
+@@ -5310,6 +5310,13 @@ export const en = {
+     extra: "Went on with the <to/> account because the <from/> account would go into paid extra usage",
+     busy: "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once",
+   },
++  /** A run whose model judge couldn't choose went to the top tier: said in its details (`{{effort}}` is lowercase). */
++  runJudgeFallback: {
++    timeout: "The model judge timed out, so it ran on {{model}} at {{effort}} effort",
++    error: "The model judge failed, so it ran on {{model}} at {{effort}} effort",
++    none: "No model judge was available, so it ran on {{model}} at {{effort}} effort",
++    topTier: "the top model",
++  },
+   channelRefs: {
+     list: "Channels",
+     label: "Channel #{{name}}",
+diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
+index 9e26dccb433a05ea55ea151dbadb16639633ede9..7b8997384e6cf2c3013c527b755377342ad925e0 100644
+--- a/packages/i18n/src/locales/de.json
++++ b/packages/i18n/src/locales/de.json
+@@ -4833,6 +4833,12 @@
+     "extra": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> in die kostenpflichtige Zusatznutzung gehen würde",
+     "busy": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> schon so viele Gespräche gleichzeitig beantwortet hat, wie es kann"
+   },
++  "runJudgeFallback": {
++    "timeout": "Der Modell-Richter hat zu lange gebraucht, daher lief es auf {{model}} mit Aufwand {{effort}}",
++    "error": "Der Modell-Richter ist fehlgeschlagen, daher lief es auf {{model}} mit Aufwand {{effort}}",
++    "none": "Kein Modell-Richter war verfügbar, daher lief es auf {{model}} mit Aufwand {{effort}}",
++    "topTier": "dem stärksten Modell"
++  },
+   "channelRefs": {
+     "list": "Kanäle",
+     "label": "Kanal #{{name}}",
+diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/de.source.json
++++ b/packages/i18n/src/locales/de.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
+index 90649dd743e4e2d182029dba806efefae0091bc4..e450b60261167a61554d4312b5b765dda5970170 100644
+--- a/packages/i18n/src/locales/es.json
++++ b/packages/i18n/src/locales/es.json
+@@ -4983,6 +4983,12 @@
+     "extra": "Siguió con la cuenta <to/> porque la cuenta <from/> entraría en el uso extra de pago",
+     "busy": "Siguió con la cuenta <to/> porque la cuenta <from/> ya estaba respondiendo todas las conversaciones que puede a la vez"
+   },
++  "runJudgeFallback": {
++    "timeout": "El juez de modelo tardó demasiado, así que se ejecutó en {{model}} con esfuerzo {{effort}}",
++    "error": "El juez de modelo falló, así que se ejecutó en {{model}} con esfuerzo {{effort}}",
++    "none": "No había ningún juez de modelo disponible, así que se ejecutó en {{model}} con esfuerzo {{effort}}",
++    "topTier": "el modelo más potente"
++  },
+   "channelRefs": {
+     "list": "Canales",
+     "label": "Canal #{{name}}",
+diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/es.source.json
++++ b/packages/i18n/src/locales/es.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
+index 0a55d7ed7e5b3924ba91db4446a46167b58f1659..922147d0859633b0dedf8085ff94bb8e810489d7 100644
+--- a/packages/i18n/src/locales/fr.json
++++ b/packages/i18n/src/locales/fr.json
+@@ -4992,6 +4992,12 @@
+     "extra": "A continué avec le compte <to/> car le compte <from/> passerait en usage supplémentaire payant",
+     "busy": "A continué avec le compte <to/> car le compte <from/> répondait déjà à autant de conversations qu'il peut à la fois"
+   },
++  "runJudgeFallback": {
++    "timeout": "Le juge de modèle a mis trop de temps, donc l’exécution s’est faite sur {{model}} avec un effort {{effort}}",
++    "error": "Le juge de modèle a échoué, donc l’exécution s’est faite sur {{model}} avec un effort {{effort}}",
++    "none": "Aucun juge de modèle n’était disponible, donc l’exécution s’est faite sur {{model}} avec un effort {{effort}}",
++    "topTier": "le modèle le plus puissant"
++  },
+   "channelRefs": {
+     "list": "Canaux",
+     "label": "Canal #{{name}}",
+diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/fr.source.json
++++ b/packages/i18n/src/locales/fr.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
+index aaf10b473cc19e71e3ae8a74d3f10470f8d2efa3..06d54af619be44ffa4cbcbf2d941d64f1a03c19b 100644
+--- a/packages/i18n/src/locales/id.json
++++ b/packages/i18n/src/locales/id.json
+@@ -4656,6 +4656,12 @@
+     "extra": "Lanjut dengan akun <to/> karena akun <from/> akan masuk ke penggunaan tambahan berbayar",
+     "busy": "Lanjut dengan akun <to/> karena akun <from/> sudah menjawab percakapan sebanyak yang bisa ditanganinya sekaligus"
+   },
++  "runJudgeFallback": {
++    "timeout": "Penilai model terlalu lama, jadi berjalan di {{model}} dengan upaya {{effort}}",
++    "error": "Penilai model gagal, jadi berjalan di {{model}} dengan upaya {{effort}}",
++    "none": "Tidak ada penilai model yang tersedia, jadi berjalan di {{model}} dengan upaya {{effort}}",
++    "topTier": "model terkuat"
++  },
+   "channelRefs": {
+     "list": "Kanal",
+     "label": "Kanal #{{name}}",
+diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/id.source.json
++++ b/packages/i18n/src/locales/id.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
+index 2a9d252e5aa6ccd842b8ec4e38056aa1bdb3265e..3bb57a4c96bf1231c4b844b9b9cbb245d942c1ae 100644
+--- a/packages/i18n/src/locales/it.json
++++ b/packages/i18n/src/locales/it.json
+@@ -4996,6 +4996,12 @@
+     "extra": "Ha continuato con l’account <to/> perché l’account <from/> passerebbe all’uso extra a pagamento",
+     "busy": "Ha continuato con l'account <to/> perché l'account <from/> stava già rispondendo a tutte le conversazioni che può gestire insieme"
+   },
++  "runJudgeFallback": {
++    "timeout": "Il giudice del modello ha impiegato troppo, quindi è stato eseguito su {{model}} con sforzo {{effort}}",
++    "error": "Il giudice del modello non è riuscito, quindi è stato eseguito su {{model}} con sforzo {{effort}}",
++    "none": "Nessun giudice del modello era disponibile, quindi è stato eseguito su {{model}} con sforzo {{effort}}",
++    "topTier": "il modello più potente"
++  },
+   "channelRefs": {
+     "list": "Canali",
+     "label": "Canale #{{name}}",
+diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/it.source.json
++++ b/packages/i18n/src/locales/it.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
+index df793e49218ddf284ef6335a5b38223b2704b61c..1c4a16bec6d6ea800af9c7230dab17d3a72efe91 100644
+--- a/packages/i18n/src/locales/ja.json
++++ b/packages/i18n/src/locales/ja.json
+@@ -4638,6 +4638,12 @@
+     "extra": "<from/> アカウントが有料の追加利用に入るため、<to/> アカウントで続けました",
+     "busy": "<from/> アカウントが同時に応答できる会話数の上限に達していたため、<to/> アカウントで続けました"
+   },
++  "runJudgeFallback": {
++    "timeout": "モデル判定がタイムアウトしたため、{{model}}・{{effort}}の推論量で実行しました",
++    "error": "モデル判定に失敗したため、{{model}}・{{effort}}の推論量で実行しました",
++    "none": "使えるモデル判定がなかったため、{{model}}・{{effort}}の推論量で実行しました",
++    "topTier": "最上位モデル"
++  },
+   "channelRefs": {
+     "list": "チャンネル",
+     "label": "チャンネル#{{name}}",
+diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/ja.source.json
++++ b/packages/i18n/src/locales/ja.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
+index da9ca398ea4fd445380aad221b02f436e9108f43..8cd0e9e25a42f0c538d39ee6014ff4beb3731c7c 100644
+--- a/packages/i18n/src/locales/ko.json
++++ b/packages/i18n/src/locales/ko.json
+@@ -4636,6 +4636,12 @@
+     "extra": "<from/> 계정이 유료 추가 사용량으로 넘어가게 되어 <to/> 계정으로 이어서 했어요",
+     "busy": "<from/> 계정이 동시에 답할 수 있는 대화 수만큼 이미 답하고 있어서 <to/> 계정으로 이어서 진행했습니다"
+   },
++  "runJudgeFallback": {
++    "timeout": "모델 판정이 시간 초과되어 {{model}}에서 {{effort}} 노력으로 실행했어요",
++    "error": "모델 판정이 실패해서 {{model}}에서 {{effort}} 노력으로 실행했어요",
++    "none": "사용할 수 있는 모델 판정이 없어서 {{model}}에서 {{effort}} 노력으로 실행했어요",
++    "topTier": "최상위 모델"
++  },
+   "channelRefs": {
+     "list": "채널",
+     "label": "채널 #{{name}}",
+diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/ko.source.json
++++ b/packages/i18n/src/locales/ko.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
+index 8f22269e55582e2b1e6111540216e854c9714ac2..90c915412a3889434d8c5757c36d54cc3eff27e6 100644
+--- a/packages/i18n/src/locales/nl.json
++++ b/packages/i18n/src/locales/nl.json
+@@ -4830,6 +4830,12 @@
+     "extra": "Ging verder met het account <to/> omdat het account <from/> in betaald extra gebruik zou gaan",
+     "busy": "Ging verder met het account <to/> omdat het account <from/> al zoveel gesprekken tegelijk beantwoordde als het kan"
+   },
++  "runJudgeFallback": {
++    "timeout": "De modelkeuze duurde te lang, dus het draaide op {{model}} met {{effort}} inspanning",
++    "error": "De modelkeuze mislukte, dus het draaide op {{model}} met {{effort}} inspanning",
++    "none": "Er was geen modelkeuze beschikbaar, dus het draaide op {{model}} met {{effort}} inspanning",
++    "topTier": "het sterkste model"
++  },
+   "channelRefs": {
+     "list": "Kanalen",
+     "label": "Kanaal #{{name}}",
+diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/nl.source.json
++++ b/packages/i18n/src/locales/nl.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
+index a9698fd7c7f8c25ba68d5f37cd6cacf63ed00f9e..8224d5391096fbaa6d683debdb172a9bd22a0935 100644
+--- a/packages/i18n/src/locales/pl.json
++++ b/packages/i18n/src/locales/pl.json
+@@ -5153,6 +5153,12 @@
+     "extra": "Kontynuował na koncie <to/>, bo konto <from/> weszłoby w płatne dodatkowe użycie",
+     "busy": "Kontynuowano na koncie <to/>, bo konto <from/> odpowiadało już na tyle rozmów naraz, ile może"
+   },
++  "runJudgeFallback": {
++    "timeout": "Sędzia modelu nie zdążył, więc uruchomiono na {{model}} z wysiłkiem {{effort}}",
++    "error": "Sędzia modelu zawiódł, więc uruchomiono na {{model}} z wysiłkiem {{effort}}",
++    "none": "Żaden sędzia modelu nie był dostępny, więc uruchomiono na {{model}} z wysiłkiem {{effort}}",
++    "topTier": "najmocniejszym modelu"
++  },
+   "channelRefs": {
+     "list": "Kanały",
+     "label": "Kanał #{{name}}",
+diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/pl.source.json
++++ b/packages/i18n/src/locales/pl.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
+index 16f8c8895865412cf177cf2c6e4065115eb77238..1b8bf0cbbe6e724f503e4e1fe7c8e30ba0268fca 100644
+--- a/packages/i18n/src/locales/ru.json
++++ b/packages/i18n/src/locales/ru.json
+@@ -5153,6 +5153,12 @@
+     "extra": "Продолжил на аккаунте <to/>, потому что аккаунт <from/> перешёл бы в платное дополнительное использование",
+     "busy": "Продолжил с аккаунтом <to/>, потому что аккаунт <from/> уже отвечал на максимум разговоров одновременно"
+   },
++  "runJudgeFallback": {
++    "timeout": "Выбор модели занял слишком много времени, поэтому запуск шёл на {{model}} с усилием «{{effort}}»",
++    "error": "Выбор модели не удался, поэтому запуск шёл на {{model}} с усилием «{{effort}}»",
++    "none": "Выбор модели был недоступен, поэтому запуск шёл на {{model}} с усилием «{{effort}}»",
++    "topTier": "самой сильной модели"
++  },
+   "channelRefs": {
+     "list": "Каналы",
+     "label": "Канал #{{name}}",
+diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/ru.source.json
++++ b/packages/i18n/src/locales/ru.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
+index a6a62d9b86720688433f5c0ccb6b4b4072bc4163..0ce339e49de4b9f666f923554857236c4f2d982f 100644
+--- a/packages/i18n/src/locales/tr.json
++++ b/packages/i18n/src/locales/tr.json
+@@ -4802,6 +4802,12 @@
+     "extra": "<from/> hesabı ücretli ek kullanıma geçeceği için <to/> hesabıyla devam etti",
+     "busy": "<from/> hesabı aynı anda yanıtlayabileceği kadar sohbeti zaten yanıtladığı için <to/> hesabıyla devam etti"
+   },
++  "runJudgeFallback": {
++    "timeout": "Model seçici zaman aşımına uğradı, bu yüzden {{model}} üzerinde {{effort}} çabayla çalıştı",
++    "error": "Model seçici başarısız oldu, bu yüzden {{model}} üzerinde {{effort}} çabayla çalıştı",
++    "none": "Kullanılabilir bir model seçici yoktu, bu yüzden {{model}} üzerinde {{effort}} çabayla çalıştı",
++    "topTier": "en güçlü model"
++  },
+   "channelRefs": {
+     "list": "Kanallar",
+     "label": "#{{name}} kanalı",
+diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/tr.source.json
++++ b/packages/i18n/src/locales/tr.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
+index 8c878ec68f465b3348c6014c17773476d821d177..cf1f4b36de9bfdb7c0ec0a4a3c048db245b57c5e 100644
+--- a/packages/i18n/src/locales/zh-Hans.json
++++ b/packages/i18n/src/locales/zh-Hans.json
+@@ -4638,6 +4638,12 @@
+     "extra": "因 <from/> 账号将进入付费额外用量，改用 <to/> 账号继续",
+     "busy": "<from/> 账号已在同时回复它能承担的最多对话，因此改用 <to/> 账号继续"
+   },
++  "runJudgeFallback": {
++    "timeout": "模型评判超时，因此改用 {{model}}，推理强度为{{effort}}",
++    "error": "模型评判失败，因此改用 {{model}}，推理强度为{{effort}}",
++    "none": "没有可用的模型评判，因此改用 {{model}}，推理强度为{{effort}}",
++    "topTier": "最强模型"
++  },
+   "channelRefs": {
+     "list": "频道",
+     "label": "频道 #{{name}}",
+diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
+index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+--- a/packages/i18n/src/locales/zh-Hans.source.json
++++ b/packages/i18n/src/locales/zh-Hans.source.json
+@@ -11817,6 +11817,18 @@
+   "accountSwitch.busy": {
+     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+   },
++  "runJudgeFallback.timeout": {
++    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.error": {
++    "value": "The model judge failed, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.none": {
++    "value": "No model judge was available, so it ran on {{model}} at {{effort}} effort"
++  },
++  "runJudgeFallback.topTier": {
++    "value": "the top model"
++  },
+   "channelRefs.list": {
+     "value": "Channels"
+   },
+diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
+index 78e6db5b484966603f00290acadfb240b46df1cf..a65a3273b63244541f296d578c902756fd3ca321 100644
+--- a/packages/i18n/src/pt-BR.ts
++++ b/packages/i18n/src/pt-BR.ts
+@@ -5182,6 +5182,12 @@ export const ptBR = {
+     extra: "Seguiu na conta <to/> porque a conta <from/> entraria no uso extra pago",
+     busy: "Seguiu na conta <to/> porque a conta <from/> já estava respondendo o máximo de conversas ao mesmo tempo",
+   },
++  runJudgeFallback: {
++    timeout: "O juiz de modelo demorou demais, então rodou no {{model}} com esforço {{effort}}",
++    error: "O juiz de modelo falhou, então rodou no {{model}} com esforço {{effort}}",
++    none: "Nenhum juiz de modelo estava disponível, então rodou no {{model}} com esforço {{effort}}",
++    topTier: "modelo mais forte",
++  },
+   channelRefs: {
+     list: "Canais",
+     label: "Canal #{{name}}",

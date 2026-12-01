@@ -1,0 +1,787 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Tue, 1 Dec 2026 11:24:52 +0000
+Subject: [PATCH] feat(browser): points, css: targets, double clicks and drags
+
+Source: harryy2510/agentes-chat#11 at becc73bf63 (its own commits on top of #8)
+---
+ docs/adr/0054-fast-browser.md               |  31 ++++
+ packages/engine/src/browser/surface.ts      | 178 +++++++++++++++++-
+ packages/engine/src/browser/tools.ts        |  22 ++-
+ packages/engine/src/desktop/surface.ts      |  12 +-
+ packages/engine/src/screen/plan.ts          |  64 ++++++-
+ packages/engine/test/browser-tools.test.ts  | 189 ++++++++++++++++++++
+ packages/engine/test/screen-desktop.test.ts |  35 +++-
+ 7 files changed, 506 insertions(+), 25 deletions(-)
+
+diff --git a/docs/adr/0054-fast-browser.md b/docs/adr/0054-fast-browser.md
+index 19237021f93b6a78c79e971efc7665f057faf053..cba25760f1381edf59108eed50643d27aa6bdfad 100644
+--- a/docs/adr/0054-fast-browser.md
++++ b/docs/adr/0054-fast-browser.md
+@@ -243,3 +243,34 @@ agent's own folder with the runner's existing `read` op (relative path, no `..`;
+ secret files), up to the same 100,000 characters, and inserts it as one edit. A `fill` over 10,000
+ characters selects the field's contents and inserts. The report and trail keep `file:<path>` and the
+ length, never the text. No runner change.
++
++### Points, CSS selectors, double clicks and drags
++
++For what has no numbered element and no words a judge can match (a canvas, a map, an item a list
++leaves out), a browser target can also be:
++
++- A point: `at x,y`, `@x,y` or `point:x,y`, in the window's CSS pixels as `browser_screenshot` shows
++  them. It works for click, hover, fill, type, double_click and drag, and no judge is asked. A bare
++  `1,250` stays words: it could be a price or a row.
++- A CSS selector: `css:<selector>`, for click, hover, fill, select, check, uncheck, double_click and
++  drag. Before the command, one script checks that it is CSS (the runner's tool would also read XPath
++  and refs) and that it matches exactly one element; otherwise the step fails with how many it matched.
++  The `>>>` iframe form stays for focus and type only.
++
++Neither is ever taken by `type_secret`: a password goes only into a field found by its number or name.
++A desktop reads `css:` as words, and its surface refuses a selector that reaches it.
++
++`browser_do` takes two more steps:
++
++- `double_click`. On an element it is the runner's own `dblclick` (trusted events, click count 2). On a
++  point it is two real clicks there, then a `dblclick` event dispatched on the element at that point
++  (into same-origin iframes): the runner's `mouse` has no click count, so its presses alone never make
++  a `dblclick`. That one event is untrusted; a page that checks `isTrusted` needs an element target.
++- `drag`: `{do: "drag", target, to}`, each end a number, words, a point or `css:`. Element ends are
++  measured first, in their own round trip (the source scrolled into view, then `get box` on each end),
++  and the drag runs between their centers. The pointer presses, moves to the drop point in steps about
++  8 pixels apart (10 to 60 moves, so SortableJS-style lists start and follow the drag), rests, moves
++  there once more and lets go. Both HTML5 drag and drop and pointer-event lists see it.
++
++All of it uses commands the runner already allows (`dblclick`, `get box`, `scrollintoview`, `mouse`
++with `--steps`). No runner or protocol change.
+diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
+index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1c8c23741 100644
+--- a/packages/engine/src/browser/surface.ts
++++ b/packages/engine/src/browser/surface.ts
+@@ -86,7 +86,9 @@ export const LOOK: BrowserBatchCommand = { command: "snapshot", args: [], timeou
+ 
+ const ref = (at: { ref: string }) => `@${at.ref.replace(/^@/, "")}`;
+ const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
++const isSelector = (at: ActTarget): at is { selector: string } => "selector" in at;
+ const px = (n: number) => String(Math.max(0, Math.round(n)));
++type Point = { x: number; y: number };
+ 
+ /** A point on the page, clicked like a person: move there, press, release. */
+ const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBatchCommand, BrowserBatchCommand] => [
+@@ -260,6 +262,26 @@ const deepScript = (body: string): BrowserBatchCommand =>
+ const assertFocus = (test: string) => `if (!(${test})) throw new Error(${JSON.stringify(FOCUS_ERROR)});`;
+ const focusedText = takesText("document.activeElement");
+ 
++/**
++ * Before a command takes a `css:` target: the selector is CSS (the runner's tool also reads XPath and refs) and
++ * matches exactly one element of the page, or the step fails with why.
++ */
++function selectorCheck(selector: string): BrowserBatchCommand {
++  if (selector.includes(IFRAME_SEP)) {
++    throw new Error("a css: target inside an iframe (`>>>`) only focuses an editor: use it with type or focus");
++  }
++  return script(
++    `let matches;
++     try { matches = document.querySelectorAll(${JSON.stringify(selector)}); } catch (e) { throw new Error("that isn't a CSS selector"); }
++     if (matches.length !== 1) throw new Error("the CSS selector must match one element (it matches " + matches.length + ")");`,
++  );
++}
++
++/** An element target as the runner's command takes it (`@e7`, or the CSS selector), after its check. */
++function element(at: { ref: string } | { selector: string }): { check: BrowserBatchCommand[]; arg: string } {
++  return "selector" in at ? { check: [selectorCheck(at.selector)], arg: at.selector } : { check: [], arg: ref(at) };
++}
++
+ function selectorFocus(selector: string): BrowserBatchCommand {
+   if (selector.includes(IFRAME_SEP)) {
+     // `iframe-selector >>> editor-selector`: the editor inside a same-origin iframe (one level).
+@@ -287,6 +309,7 @@ function selectorFocus(selector: string): BrowserBatchCommand {
+ }
+ 
+ function targetFocus(at: ActTarget): BrowserBatchCommand[] {
++  if (isSelector(at)) return [selectorFocus(at.selector)];
+   if (isPoint(at)) {
+     const [move, down, up] = clickAt(at);
+     const point = `document.elementFromPoint(${px(at.x)}, ${px(at.y)})`;
+@@ -357,6 +380,118 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
+   ];
+ }
+ 
++/**
++ * A double click on a point: two real clicks there, then the `dblclick` the page's handlers wait for, at that point
++ * (the runner's mouse sends no click count, so its two presses alone make two clicks and no `dblclick`). An element
++ * (a number, `css:`) gets the runner's own `dblclick`, a person's double click.
++ */
++function doubleClickAt(at: Point): BrowserBatchCommand[] {
++  const [move, down, up] = clickAt(at);
++  const [x, y] = [px(at.x), px(at.y)];
++  return [
++    move,
++    down,
++    up,
++    down,
++    up,
++    script(
++      `let doc = document, x = ${x}, y = ${y}, hit = doc.elementFromPoint(x, y);
++       for (let i = 0; i < 2 && hit && hit.tagName === "IFRAME" && hit.contentDocument; i++) {
++         const r = hit.getBoundingClientRect(); x -= r.left; y -= r.top; doc = hit.contentDocument; hit = doc.elementFromPoint(x, y);
++       }
++       if (!hit) throw new Error("there is nothing at that point of the page");
++       hit.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, composed: true, view: doc.defaultView, detail: 2, button: 0, clientX: x, clientY: y, screenX: x, screenY: y }));`,
++    ),
++  ];
++}
++
++/** About how far apart (CSS pixels) the pointer's moves of a drag are: list libraries count small moves. */
++const DRAG_STEP_PX = 8;
++const DRAG_STEPS = { min: 10, max: 60 } as const;
++
++/**
++ * A drag from one point to another as a person does it: press, then the pointer moves in small steps (sortable lists
++ * like SortableJS start a drag only after a few small moves, and follow it move by move), rests on the drop point,
++ * moves there once more (a last `dragover`), and lets go.
++ */
++export function dragCommands(from: Point, to: Point): BrowserBatchCommand[] {
++  const steps = Math.min(
++    DRAG_STEPS.max,
++    Math.max(DRAG_STEPS.min, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / DRAG_STEP_PX)),
++  );
++  const mouse = (...args: string[]): BrowserBatchCommand => ({
++    command: "mouse",
++    args,
++    timeoutSeconds: COMMAND_SECONDS,
++  });
++  return [
++    mouse("move", px(from.x), px(from.y)),
++    mouse("down", "left"),
++    { command: "wait", args: ["60"], timeoutSeconds: 5 },
++    mouse("move", px(to.x), px(to.y), "--steps", String(steps), "--duration", String(steps * 16)),
++    { command: "wait", args: ["120"], timeoutSeconds: 5 },
++    mouse("move", px(to.x), px(to.y)),
++    mouse("up", "left"),
++  ];
++}
++
++/**
++ * A drag's ends that are elements (a number, `css:`) are measured first, in their own round trip: the source is
++ * scrolled into view, then both boxes are read, and the drag goes from the source's center to the target's.
++ */
++export function dragMeasure(action: { from: ActTarget; to: ActTarget }): {
++  commands: BrowserBatchCommand[];
++  ends(replies: BrowserReply[]): { from: Point; to: Point } | string;
++} {
++  const commands: BrowserBatchCommand[] = [];
++  const boxAt: Partial<Record<"from" | "to", number>> = {};
++  for (const end of ["from", "to"] as const) {
++    const at = action[end];
++    if (isPoint(at)) continue;
++    const { check, arg } = element(at);
++    commands.push(...check);
++    if (end === "from") commands.push({ command: "scrollintoview", args: [arg], timeoutSeconds: COMMAND_SECONDS });
++    boxAt[end] = commands.length;
++    commands.push({ command: "get", args: ["box", arg], timeoutSeconds: COMMAND_SECONDS });
++  }
++  return {
++    commands,
++    ends(replies) {
++      for (const r of replies) if (!r.ok) return r.text;
++      if (replies.length < commands.length) return "the browser stopped before the drag";
++      const center = (end: "from" | "to"): Point | string => {
++        const at = action[end];
++        if (isPoint(at)) return at;
++        const box = boxOf((replies[boxAt[end] as number] as { data: unknown }).data);
++        return box
++          ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
++          : `the ${end === "from" ? "dragged element" : "drop target"} has no box on the page (hidden?)`;
++      };
++      const from = center("from");
++      const to = center("to");
++      if (typeof from === "string") return from;
++      if (typeof to === "string") return to;
++      return { from, to };
++    },
++  };
++}
++
++/** `get box`'s answer: the element's box in the window, or null. */
++function boxOf(data: unknown): { x: number; y: number; width: number; height: number } | null {
++  const d = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
++  const b = d?.result && typeof d.result === "object" ? (d.result as Record<string, unknown>) : d;
++  if (!b) return null;
++  const [x, y, width, height] = [b.x, b.y, b.width, b.height];
++  return typeof x === "number" &&
++    typeof y === "number" &&
++    typeof width === "number" &&
++    typeof height === "number" &&
++    width > 0 &&
++    height > 0
++    ? { x, y, width, height }
++    : null;
++}
++
+ /**
+  * The commands for one action (`secretSite`: where a `type_secret`'s secret may be typed). A Vault login isn't one
+  * of them: it is sealed for its one use at its step (`BrowserSurfaceOptions.vaultLogin`).
+@@ -382,14 +517,28 @@ export function actionCommands(
+     case "pause":
+       return [{ command: "wait", args: [String(action.ms)], timeoutSeconds: Math.ceil(action.ms / 1000) + 5 }];
+     case "click":
+-      return isPoint(action.at) ? clickAt(action.at) : [c("click", ref(action.at))];
+     case "hover":
+-      return isPoint(action.at) ? [c("mouse", "move", px(action.at.x), px(action.at.y))] : [c("hover", ref(action.at))];
++    case "double_click": {
++      const at = action.at;
++      if (isPoint(at)) {
++        if (action.kind === "click") return clickAt(at);
++        if (action.kind === "hover") return [c("mouse", "move", px(at.x), px(at.y))];
++        return doubleClickAt(at);
++      }
++      const { check, arg } = element(at);
++      return [...check, c(action.kind === "double_click" ? "dblclick" : action.kind, arg)];
++    }
++    case "drag": {
++      if (!isPoint(action.from) || !isPoint(action.to)) throw new Error("a drag between elements is measured first");
++      return dragCommands(action.from, action.to);
++    }
+     case "check":
+-    case "uncheck":
++    case "uncheck": {
+       // A click on a point only toggles the box, whatever it is now: only its element can be set as asked.
+       if (isPoint(action.at)) throw new Error("a box is ticked by its element, not by a point on the page");
+-      return [c(action.kind, ref(action.at))];
++      const { check, arg } = element(action.at);
++      return [...check, c(action.kind, arg)];
++    }
+     case "fill":
+       // A point, or a long text (a `file:` paste) too big for one command's argument: the target is focused and checked
+       // like a paste's, then what the field holds is selected and replaced in one insert.
+@@ -399,7 +548,9 @@ export function actionCommands(
+             deepScript(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
+             ...pasteCommands(action.text),
+           ]
+-        : [c("fill", ref(action.at), action.text)];
++        : isSelector(action.at)
++          ? [selectorCheck(action.at.selector), c("fill", action.at.selector, action.text)]
++          : [c("fill", ref(action.at), action.text)];
+     case "focus_selector":
+       return [selectorFocus(action.selector), ...(action.text ? pasteCommands(action.text) : [])];
+     case "focus":
+@@ -408,9 +559,11 @@ export function actionCommands(
+       const into = "at" in action ? targetFocus(action.at) : [];
+       return [...into, ...pasteCommands(action.text)];
+     }
+-    case "select":
++    case "select": {
+       if (isPoint(action.at)) throw new Error("a list is picked by its element, not a point on the page");
+-      return [c("select", ref(action.at), action.value)];
++      const { check, arg } = element(action.at);
++      return [...check, c("select", arg, action.value)];
++    }
+     case "type_secret": {
+       if ("login" in action) throw new Error("a Vault login is typed through the Vault, not as a named secret");
+       const site = secretSite(action.secret);
+@@ -485,6 +638,17 @@ export function browserSurface(options: BrowserSurfaceOptions): ScreenSurface {
+         if (typeof ready === "string") return { ok: false, error: ready };
+         vault = ready;
+         commands = [ready.command];
++      } else if (action.kind === "drag" && !(isPoint(action.from) && isPoint(action.to))) {
++        // Its element ends are measured on the page first: where the pointer goes depends on it.
++        let measure: ReturnType<typeof dragMeasure>;
++        try {
++          measure = dragMeasure(action);
++        } catch (error) {
++          return { ok: false, error: error instanceof Error ? error.message : String(error) };
++        }
++        const ends = measure.ends(await link.batch(measure.commands));
++        if (typeof ends === "string") return { ok: false, error: ends };
++        commands = dragCommands(ends.from, ends.to);
+       } else {
+         try {
+           commands = actionCommands(action, options.secretSite ?? (() => null));
+diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
+index 23326db99f77dd1ef5cd60b0ad8376acf620abdc..3d3e5ff224880f08ffa14a97b274b9a8eadc79ce 100644
+--- a/packages/engine/src/browser/tools.ts
++++ b/packages/engine/src/browser/tools.ts
+@@ -634,10 +634,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
+   back: "browser_back",
+   read: "browser_read",
+   focus: "browser_focus",
+-  // Desktop verbs: `browser_do` takes none of them (`VERBS`).
+   double_click: "browser_click",
+-  right_click: "browser_click",
+   drag: "browser_click",
++  // A desktop verb: `browser_do` doesn't take it (`VERBS`).
++  right_click: "browser_click",
+   type: "browser_type",
+ };
+ 
+@@ -677,10 +677,14 @@ const targetProp = {
+   maxLength: 500,
+ } as const;
+ 
++/** The other ways to name a target in the browser: a point, or a CSS selector. */
++const POINT_AND_CSS =
++  "When neither works (a canvas, a map, an element the list lacks), also: a point `at 640,360` (or `@640,360`), in the window's CSS pixels as browser_screenshot shows them, for click, hover, fill, type, double_click and drag; or a CSS selector `css:#save` that must match exactly one element, for click, hover, fill, select, check, uncheck, double_click and drag. Never for type_secret: a password goes only into a field by its number.";
++
+ const TYPE_TARGET = {
+   ...targetProp,
+   description:
+-    "Optional field or editor to focus: its element number, exact name, or a CSS selector prefixed with css: that must match one element (browser_read lists the page's editors with theirs; `css:iframe#a >>> body` reaches an editor inside a same-origin iframe). Omit it to type at the current focus.",
++    "Optional field or editor to focus: its element number, exact name, or a CSS selector prefixed with css: that must match one element (browser_read lists the page's editors with theirs; `css:iframe#a >>> body` reaches an editor inside a same-origin iframe), or a point `at 640,360` in the window's CSS pixels as browser_screenshot shows them (it is clicked first). Omit it to type at the current focus.",
+ } as const;
+ 
+ const VERBS: readonly ScreenVerb[] = [
+@@ -699,6 +703,8 @@ const VERBS: readonly ScreenVerb[] = [
+   "wait",
+   "back",
+   "read",
++  "double_click",
++  "drag",
+ ];
+ 
+ /** One step of `browser_do`. */
+@@ -708,7 +714,13 @@ const STEP_SCHEMA: JsonSchema = {
+     do: { type: "string", enum: [...VERBS] },
+     target: {
+       ...targetProp,
+-      description: `${targetProp.description} For a \`focus\` or \`type\` step, you can also focus a field or editor with a selector prefixed with css: that must match one element.`,
++      description: `${targetProp.description} ${POINT_AND_CSS} A \`focus\` or \`type\` step also takes \`css:iframe#a >>> body\` for an editor inside a same-origin iframe.`,
++    },
++    to: {
++      type: "string",
++      description:
++        "`drag`: where to drop what `target` names, named the same ways (a number, words, `at x,y` or `css:…`). The pointer moves there in small steps, as a person drags, so sortable lists and drop zones follow it.",
++      maxLength: 500,
+     },
+     url: { type: "string", description: "`open`: the full address (https://…).", maxLength: 2048 },
+     text: {
+@@ -1607,7 +1619,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
+ 
+   const targetSchema = (more: Record<string, JsonSchema> = {}, required: string[] = []): JsonSchema => ({
+     type: "object",
+-    properties: { target: targetProp, ...more },
++    properties: { target: { ...targetProp, description: `${targetProp.description} ${POINT_AND_CSS}` }, ...more },
+     required: ["target", ...required],
+     additionalProperties: false,
+   });
+diff --git a/packages/engine/src/desktop/surface.ts b/packages/engine/src/desktop/surface.ts
+index dfea771c0d71c3af2eece231deae24cbb7147bb0..2c03a7d0a3f9dd8fe9ac33571b1066b5e9cc644d 100644
+--- a/packages/engine/src/desktop/surface.ts
++++ b/packages/engine/src/desktop/surface.ts
+@@ -97,18 +97,26 @@ function desktopAction(action: Exclude<ScreenAction, { kind: "launch" | "pause"
+     case "back":
+       return "a desktop has no back: press the app's own keys (alt+Left) or click its Back button";
+     case "focus_selector":
+-      return "CSS selectors are only available in the browser";
++      return SELECTOR_ONLY_IN_BROWSER;
+     case "type_secret":
+       return "passwords aren't typed into desktop apps: a person signs in (desktop_ask_person)";
+     case "select":
++      if ("selector" in action.at) return SELECTOR_ONLY_IN_BROWSER;
+       return "ref" in action.at
+         ? { kind: "select", at: action.at, value: action.value }
+         : "a list is picked by its element, not a point on the screen";
++    case "drag":
++      return "selector" in action.from || "selector" in action.to
++        ? SELECTOR_ONLY_IN_BROWSER
++        : { kind: "drag", from: action.from, to: action.to };
+     default:
+-      return action;
++      if ("at" in action && action.at && "selector" in action.at) return SELECTOR_ONLY_IN_BROWSER;
++      return action as DesktopAction;
+   }
+ }
+ 
++const SELECTOR_ONLY_IN_BROWSER = "CSS selectors are only available in the browser";
++
+ export interface DesktopSurfaceOptions {
+   link: DesktopLink;
+   /** The call's: a pause ends when it is aborted. */
+diff --git a/packages/engine/src/screen/plan.ts b/packages/engine/src/screen/plan.ts
+index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca19618a6c3fc 100644
+--- a/packages/engine/src/screen/plan.ts
++++ b/packages/engine/src/screen/plan.ts
+@@ -47,7 +47,10 @@ export type ScreenVerb =
+ /** One step as the agent writes it. */
+ export interface ScreenStep {
+   do: ScreenVerb;
+-  /** What to act on: an element's number (`e12`) or words ("the Sign in button"). */
++  /**
++   * What to act on: an element's number (`e12`) or words ("the Sign in button"). In the browser also a point of the
++   * window (`at 120,340`, `@120,340`, `point:120,340`) or a CSS selector (`css:#save`).
++   */
+   target?: string;
+   text?: string;
+   value?: string;
+@@ -55,7 +58,7 @@ export interface ScreenStep {
+   /** `open` on a desktop: an app (its name), or a file in the agent's home. */
+   app?: string;
+   path?: string;
+-  /** `drag`: where it is dropped, as a number or words like `target`. */
++  /** `drag`: where it is dropped, as a number, words, a point or a CSS selector, like `target`. */
+   to?: string;
+   key?: string;
+   secret?: string;
+@@ -74,8 +77,26 @@ export interface ScreenStep {
+   expect?: string;
+ }
+ 
+-/** Where an action lands: an element, or a point found on an image (the surface's pixels). */
+-export type ActTarget = { ref: string } | { x: number; y: number };
++/**
++ * Where an action lands: an element, a point (found on an image, or given: the surface's pixels), or in the browser
++ * an element by its CSS selector (`css:`), which must match one.
++ */
++export type ActTarget = { ref: string } | { x: number; y: number } | { selector: string };
++
++/**
++ * A point given as a target (`at 120,340`, `@120,340`, `point:120,340`), in the browser window's CSS pixels as a
++ * screenshot of it shows them; null for anything else. A bare `120,340` stays words (a price, a row's text).
++ */
++export function screenPoint(target: string): { x: number; y: number } | null {
++  const m = /^\s*(?:at\s+|@\s*|point:\s*)(\d{1,5}(?:\.\d+)?)\s*,\s*(\d{1,5}(?:\.\d+)?)\s*$/i.exec(target);
++  return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
++}
++
++/** A `css:` target's selector (`css:#save` → `#save`), or null when the target isn't one. */
++export function cssTarget(target: string): string | null {
++  const m = /^\s*css:([\s\S]*)$/i.exec(target);
++  return m ? (m[1] as string).trim() : null;
++}
+ 
+ const STEP_TEXT = [
+   "target",
+@@ -221,7 +242,7 @@ export interface StepReport {
+   /** The element acted on (for a drag, the one dragged). */
+   element?: Pick<ScreenElement, "ref" | "role" | "name"> | null;
+   /** How the target was found. */
+-  via?: "ref" | "exact" | "cache" | "judge" | "image" | "selector";
++  via?: "ref" | "exact" | "cache" | "judge" | "image" | "selector" | "point";
+   /** Another element closed first (a banner in the way). */
+   dismissed?: string;
+   /** The step's `expect`, as checked. */
+@@ -420,8 +441,8 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+       case "focus":
+       case "type": {
+         const target = step.target?.trim();
+-        if (kind === "browser" && target?.startsWith("css:")) {
+-          const selector = target.slice(4).trim();
++        const selector = kind === "browser" && target ? cssTarget(target) : null;
++        if (selector !== null) {
+           if (!selector) throw new Stop("give a CSS selector after css:");
+           if (step.do === "type" && !step.text) throw new Stop("say what to type (`text`)");
+           report.note = `CSS selector ${JSON.stringify(selector)}`;
+@@ -535,6 +556,19 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+ 
+   /** Where `words` are on the screen (see the comments inside); `fresh`: never on the look kept from before. */
+   async function find(words: string, use: TargetUse, fresh: boolean): Promise<Found> {
++    // In the browser, a point or a CSS selector given as the target is used as it is: the surface checks it.
++    if (kind === "browser") {
++      const point = screenPoint(words);
++      const selector = point ? null : cssTarget(words);
++      if ((point || selector !== null) && use === "type_secret") {
++        throw new Stop(`a password goes only into a field found on the ${noun}: give its number, not a point or css:`);
++      }
++      if (point) return { at: point, element: null, via: "point" };
++      if (selector !== null) {
++        if (!selector) throw new Stop("give a CSS selector after css:");
++        return { at: { selector }, element: null, via: "selector" };
++      }
++    }
+     // A number from the page needs no look: the surface checks it (a stale one fails and says so).
+     const given = screenRef(words);
+     if (given)
+@@ -673,7 +707,15 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+       return out;
+     };
+     const noteOf = (f: Found) =>
+-      f.element ? quoted(f.element) : "ref" in f.at ? `element ${f.at.ref}` : `a spot on the ${noun}`;
++      f.element
++        ? quoted(f.element)
++        : "ref" in f.at
++          ? `element ${f.at.ref}`
++          : "selector" in f.at
++            ? `CSS selector ${JSON.stringify(f.at.selector)}`
++            : f.via === "point"
++              ? `the point ${f.at.x},${f.at.y}`
++              : `a spot on the ${noun}`;
+     const describe = (found: Found[]) => {
+       report.element = elementOf(found[0]?.element);
+       const [first, last] = [found[0], found.at(-1)];
+@@ -712,7 +754,11 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+       }
+     }
+     // The screen changed since the target was found (its number went stale): find it again once.
+-    if (!out.ok && STALE.test(out.error) && found.some((f) => f.via !== "ref")) {
++    if (
++      !out.ok &&
++      STALE.test(out.error) &&
++      found.some((f) => f.via !== "ref" && f.via !== "selector" && f.via !== "point")
++    ) {
+       found = await findAll(true);
+       out = await perform(found);
+     }
+diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
+index 0db796b18f01ffce41e93c545bd1b42f50144e9c..0bae0d562655ba223f85719b2605819883e2bca4 100644
+--- a/packages/engine/test/browser-tools.test.ts
++++ b/packages/engine/test/browser-tools.test.ts
+@@ -47,9 +47,11 @@ import {
+   actionCommands,
+   BROWSER_PASTE_CHARS,
+   browserSurface,
++  dragCommands,
+   EDITORS_SCRIPT,
+   editorsText,
+ } from "../src/browser/surface";
++import { cssTarget, screenPoint } from "../src/screen/plan";
+ import { addMember, type Fixture, setup } from "./fixtures";
+ import { pairMachine, pushFromFolder } from "./machine-fixtures";
+ import { runContext } from "./mail-fixtures";
+@@ -1722,3 +1724,190 @@ test("browser_evaluate answers at most 40,000 characters, masked, as untrusted p
+   expect((results.at(-1)?.data as { content?: string } | undefined)?.content).toContain("token");
+   expect(JSON.stringify(steps)).not.toContain(key);
+ });
++
++// Points, css: targets, double clicks and drags (ADR 0054 addendum).
++
++test("a point is `at x,y`, `@x,y` or `point:x,y`; a bare number pair stays words", () => {
++  expect(screenPoint("at 640,360")).toEqual({ x: 640, y: 360 });
++  expect(screenPoint("@ 12, 34")).toEqual({ x: 12, y: 34 });
++  expect(screenPoint("point: 10.5,20")).toEqual({ x: 10.5, y: 20 });
++  expect(screenPoint("AT 1,2")).toEqual({ x: 1, y: 2 });
++  expect(screenPoint("1,250")).toBeNull();
++  expect(screenPoint("the row at 1,250 dollars")).toBeNull();
++  expect(screenPoint("@e7")).toBeNull();
++  expect(cssTarget("css:#save")).toBe("#save");
++  expect(cssTarget("CSS: .list > li:nth-child(2) ")).toBe(".list > li:nth-child(2)");
++  expect(cssTarget("the css button")).toBeNull();
++});
++
++/** A page answering `get box` for each selector or ref with its box. */
++function withBoxes(boxes: Record<string, { x: number; y: number; width: number; height: number }>) {
++  return (request: MachineRequest): Reply => {
++    const a = request as Act;
++    if (a.op === "browser.act" && a.command === "get" && a.args[0] === "box") {
++      const box = boxes[a.args[1] as string];
++      return box ? ok(box) : { success: false, data: null, error: "no such element" };
++    }
++    return page('- listitem "One" [ref=e1]\n- listitem "Two" [ref=e2]\n- listitem "Three" [ref=e3]');
++  };
++}
++
++const ran = (sent: () => Act[]) => sent().map((c) => [c.command, ...c.args]);
++
++test("points work for click, hover, fill, type, double_click and drag, with no judge to ask", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  b.s.respond = withBoxes({});
++  await b.call("browser_open", { url: "https://shop.example/" });
++  const steps: Record<string, unknown>[] = [
++    { do: "click", target: "at 100,200" },
++    { do: "hover", target: "@110,210" },
++    { do: "fill", target: "point:120,220", text: "ana" },
++    { do: "type", target: "at 130,230", text: "hello" },
++    { do: "double_click", target: "at 140,240" },
++    { do: "drag", target: "at 150,250", to: "at 150,450" },
++  ];
++  for (const step of steps) {
++    const sent = b.since();
++    const out = await b.call("browser_do", { steps: [step] });
++    expect(out.isError).toBeUndefined();
++    const cmds = ran(sent);
++    const [x = "", y = ""] = /(\d+),(\d+)/.exec(step.target as string)?.slice(1) ?? [];
++    expect(cmds).toContainEqual(["mouse", "move", x, y]);
++    expect(cmds.some((c) => c[0] === "get")).toBe(false);
++  }
++  const reports = await b.call("browser_do", { steps: [{ do: "click", target: "at 100,200" }] });
++  expect(reports.content).toContain("Clicked the point 100,200");
++});
++
++test("a bare `1,250` is words: without a judge it asks for a number or name, and nothing is clicked", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  b.s.respond = withBoxes({});
++  await b.call("browser_open", { url: "https://shop.example/" });
++  const sent = b.since();
++  const out = await b.call("browser_do", { steps: [{ do: "click", target: "1,250" }] });
++  expect(out.content).toContain("give its number or its exact name");
++  expect(ran(sent).some((c) => c[0] === "mouse" || c[0] === "click")).toBe(false);
++});
++
++test("a double click on a point clicks twice and fires a dblclick there; on an element it is the runner's dblclick", async () => {
++  const commands = actionCommands({ kind: "double_click", at: { x: 40, y: 60 } }, () => null);
++  expect(commands.map((c) => [c.command, ...c.args]).slice(0, 5)).toEqual([
++    ["mouse", "move", "40", "60"],
++    ["mouse", "down", "left"],
++    ["mouse", "up", "left"],
++    ["mouse", "down", "left"],
++    ["mouse", "up", "left"],
++  ]);
++  const js = evalText(commands[5] as BrowserBatchCommand) ?? "";
++  expect(js).toContain('new MouseEvent("dblclick"');
++  expect(js).toContain("detail: 2");
++  expect(js).toContain("elementFromPoint(x, y)");
++  expect(actionCommands({ kind: "double_click", at: { ref: "e7" } }, () => null)).toMatchObject([
++    { command: "dblclick", args: ["@e7"] },
++  ]);
++  expect(actionCommands({ kind: "double_click", at: { selector: ".cell" } }, () => null).at(-1)).toMatchObject({
++    command: "dblclick",
++    args: [".cell"],
++  });
++});
++
++test("css: targets work for click, hover, fill, select, check, uncheck and double_click, each checked to match one element", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  b.s.respond = withBoxes({});
++  await b.call("browser_open", { url: "https://shop.example/" });
++  const cases: [Record<string, unknown>, string[]][] = [
++    [{ do: "click", target: "css:#save" }, ["click", "#save"]],
++    [{ do: "hover", target: "css:.menu" }, ["hover", ".menu"]],
++    [{ do: "fill", target: "css:input[name=q]", text: "boots" }, ["fill", "input[name=q]", "boots"]],
++    [{ do: "select", target: "css:select#plan", value: "Pro" }, ["select", "select#plan", "Pro"]],
++    [{ do: "check", target: "css:#terms" }, ["check", "#terms"]],
++    [{ do: "uncheck", target: "css:#news" }, ["uncheck", "#news"]],
++    [{ do: "double_click", target: "css:td.name" }, ["dblclick", "td.name"]],
++  ];
++  for (const [step, command] of cases) {
++    const sent = b.since();
++    const out = await b.call("browser_do", { steps: [step] });
++    expect(out.isError).toBeUndefined();
++    const acts = sent();
++    const at = acts.findIndex((c) => c.command === command[0]);
++    expect([acts[at]?.command, ...(acts[at]?.args ?? [])]).toEqual(command);
++    // Right before it: the selector must be CSS and match exactly one element.
++    const check = evalText(acts[at - 1] as Act) ?? "";
++    expect(check).toContain(`document.querySelectorAll(${JSON.stringify(command[1])})`);
++    expect(check).toContain("must match one element");
++  }
++  const out = await b.call("browser_do", { steps: [{ do: "click", target: "css:#save" }] });
++  expect(out.content).toContain('Clicked CSS selector "#save"');
++  expect(out.data?.browserTrail).toEqual([{ tool: "browser_click", detail: 'CSS selector "#save"' }]);
++  // A long fill (a `file:` paste) on a selector: the field is focused by the selector, then one paste.
++  const long = "x".repeat(20_000);
++  const commands = actionCommands({ kind: "fill", at: { selector: "textarea" }, text: long }, () => null);
++  expect(evalText(commands[0] as BrowserBatchCommand)).toContain('querySelectorAll("textarea")');
++  expect(chunksOf(commands).join("")).toBe(long);
++  expect(commands.filter((c) => evalText(c)?.includes('execCommand("insertText"'))).toHaveLength(1);
++});
++
++test("a css: target inside an iframe only focuses; a password never goes to a point or a css: target", async () => {
++  expect(() => actionCommands({ kind: "click", at: { selector: "iframe#a >>> button" } }, () => null)).toThrow(
++    "only focuses an editor",
++  );
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  await deliveredSecret(b);
++  b.s.respond = () => page('- textbox "Password" [ref=e4]', "https://dashboard.stripe.com/login");
++  await b.call("browser_open", { url: "https://dashboard.stripe.com/login" });
++  for (const target of ["css:#password", "at 10,20"]) {
++    const sent = b.since();
++    const out = await b.call("browser_do", {
++      steps: [{ do: "type_secret", target, secret: "STRIPE_TEST_PASSWORD" }],
++    });
++    expect(out.content).toContain("a password goes only into a field found on the page");
++    expect(ran(sent).some((c) => c[0] === "fill" || c[0] === "mouse" || c[0] === "agentes:type_secret")).toBe(false);
++  }
++});
++
++test("a drag between elements measures both ends, then moves the pointer in small steps", async () => {
++  const b = await browserSetup();
++  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
++  b.s.respond = withBoxes({
++    "@e1": { x: 10, y: 100, width: 200, height: 40 },
++    "#list li:nth-child(3)": { x: 10, y: 300, width: 200, height: 40 },
++  });
++  await b.call("browser_open", { url: "https://shop.example/" });
++  const sent = b.since();
++  const out = await b.call("browser_do", { steps: [{ do: "drag", target: "e1", to: "css:#list li:nth-child(3)" }] });
++  expect(out.isError).toBeUndefined();
++  expect(out.content).toContain('Dragged listitem (e1) to CSS selector "#list li:nth-child(3)"');
++  const cmds = ran(sent);
++  expect(cmds).toContainEqual(["scrollintoview", "@e1"]);
++  expect(cmds).toContainEqual(["get", "box", "@e1"]);
++  expect(cmds).toContainEqual(["get", "box", "#list li:nth-child(3)"]);
++  const start = cmds.findIndex((c) => c.join(" ") === "mouse move 110 120");
++  expect(cmds.slice(start, start + 2)).toEqual([
++    ["mouse", "move", "110", "120"],
++    ["mouse", "down", "left"],
++  ]);
++  const stepped = cmds.find((c) => c[0] === "mouse" && c.includes("--steps"));
++  expect(stepped?.slice(0, 4)).toEqual(["mouse", "move", "110", "320"]);
++  expect(cmds.findIndex((c) => c.join(" ") === "mouse up left")).toBeGreaterThan(start);
++
++  // An end that isn't on the page: the drag doesn't start.
++  const missing = b.since();
++  const gone = await b.call("browser_do", { steps: [{ do: "drag", target: "e1", to: "css:#nowhere" }] });
++  expect(gone.content).toContain("no such element");
++  expect(ran(missing).some((c) => c[0] === "mouse")).toBe(false);
++});
++
++test("a drag's moves are small: about 8 pixels apart, between 10 and 60 moves", () => {
++  const moves = (from: { x: number; y: number }, to: { x: number; y: number }) =>
++    Number(dragCommands(from, to).find((c) => c.args.includes("--steps"))?.args[4]);
++  expect(moves({ x: 0, y: 0 }, { x: 0, y: 20 })).toBe(10);
++  expect(moves({ x: 0, y: 0 }, { x: 0, y: 200 })).toBe(25);
++  expect(moves({ x: 0, y: 0 }, { x: 0, y: 5000 })).toBe(60);
++  const all = dragCommands({ x: 1, y: 2 }, { x: 3, y: 400 });
++  expect(all.length).toBeLessThanOrEqual(BROWSER_LIMITS.batchCommands);
++  expect(all.at(-1)).toMatchObject({ command: "mouse", args: ["up", "left"] });
++});
+diff --git a/packages/engine/test/screen-desktop.test.ts b/packages/engine/test/screen-desktop.test.ts
+index ffdcf6d26fec3f12cad79954d3a557cdf9695408..fde8727b8c1341d3e4157b5922e8a0c5f9a884a2 100644
+--- a/packages/engine/test/screen-desktop.test.ts
++++ b/packages/engine/test/screen-desktop.test.ts
+@@ -10,6 +10,7 @@ import {
+   screenOverview,
+ } from "../src";
+ import { browserSurface } from "../src/browser/surface";
++import { desktopSurface } from "../src/desktop/surface";
+ import { acted, fakeScreen, THUNAR, ticking } from "./screen-fixtures";
+ 
+ const ids = { orgId: "o", agentId: "a", runId: "r" };
+@@ -114,9 +115,8 @@ describe("desktop verbs", () => {
+     const desktopOnly: ScreenAction[] = [
+       { kind: "launch", app: "Files" },
+       { kind: "open_file", path: "a.txt" },
+-      { kind: "double_click", at: { ref: "e1" } },
++      // A double click and a drag are browser verbs too (ADR 0054 addendum); a right click isn't.
+       { kind: "right_click", at: { x: 10, y: 10 } },
+-      { kind: "drag", from: { ref: "e1" }, to: { ref: "e2" } },
+     ];
+     for (const action of desktopOnly) {
+       const out = await surface.perform(action, { settle: true });
+@@ -246,3 +246,34 @@ describe("costly buttons on a desktop, in any language", () => {
+     ).toMatchObject({ found: true, ref: "e1" });
+   });
+ });
++
++test("a desktop takes no css: targets: the words are looked for, and a selector never reaches its runner", async () => {
++  const acts: unknown[] = [];
++  const surface = desktopSurface({
++    link: {
++      look: async () => ({ snapshot: "", address: null, title: null, refs: {} }) as never,
++      act: async (action) => {
++        acts.push(action);
++        return {} as never;
++      },
++      capture: async () => null as never,
++      apps: async () => [],
++    },
++  });
++  for (const action of [
++    { kind: "click", at: { selector: "#a" } },
++    { kind: "select", at: { selector: "#a" }, value: "x" },
++    { kind: "drag", from: { selector: "#a" }, to: { x: 1, y: 2 } },
++  ] as ScreenAction[]) {
++    expect(await surface.perform(action, { settle: false })).toEqual({
++      ok: false,
++      error: "CSS selectors are only available in the browser",
++    });
++  }
++  expect(acts).toEqual([]);
++  // In a desktop plan, `css:` is just words: looked for by name like any other.
++  const report = await runPlan({ judge: createFakeJudge(), ...ids, surface: fakeScreen(THUNAR), scope: "a" }, [
++    { do: "click", target: "css:#a" },
++  ]);
++  expect(report.stopped?.reason).not.toContain("CSS selector");
++});

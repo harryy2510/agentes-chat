@@ -1,19 +1,19 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
-Date: Mon, 30 Nov 2026 19:17:14 +0000
+Date: Tue, 1 Dec 2026 11:24:31 +0000
 Subject: [PATCH] feat(browser): focus editors and support long pastes
 
-Source: harryy2510/agentes-chat#3 at 6531974980
+Source: harryy2510/agentes-chat#3 at 80a0bd8207
 ---
  apps/mobile/src/features/browser/logic.ts     |   2 +
  .../src/components/browser/BrowserCard.tsx    |   2 +
  docs/adr/0054-fast-browser.md                 |  12 ++
- packages/engine/src/browser/surface.ts        | 108 +++++++++++++++++-
- packages/engine/src/browser/tools.ts          |  68 +++++++++--
+ packages/engine/src/browser/surface.ts        | 116 ++++++++++++++++-
+ packages/engine/src/browser/tools.ts          |  68 ++++++++--
  packages/engine/src/browser/types.ts          |   2 +
  packages/engine/src/desktop/surface.ts        |   2 +
- packages/engine/src/screen/plan.ts            |  21 +++-
- packages/engine/test/browser-tools.test.ts    | 105 ++++++++++++++++-
+ packages/engine/src/screen/plan.ts            |  21 ++-
+ packages/engine/test/browser-tools.test.ts    | 120 +++++++++++++++++-
  packages/engine/test/screen-desktop.test.ts   |   2 -
  packages/i18n/src/en.ts                       |   6 +
  packages/i18n/src/locales/de.json             |   6 +
@@ -41,7 +41,7 @@ Source: harryy2510/agentes-chat#3 at 6531974980
  packages/i18n/src/locales/zh-Hans.json        |   6 +
  packages/i18n/src/locales/zh-Hans.source.json |  12 ++
  packages/i18n/src/pt-BR.ts                    |   6 +
- 36 files changed, 533 insertions(+), 19 deletions(-)
+ 36 files changed, 551 insertions(+), 24 deletions(-)
 
 diff --git a/apps/mobile/src/features/browser/logic.ts b/apps/mobile/src/features/browser/logic.ts
 index 927867825619890893dfc7b8cddc0b31a39f0352..240db3429f6f0d83bafd3f4714d7fe2d8d402152 100644
@@ -90,7 +90,7 @@ index c1564a13c7cfe5231b8ce20910f207d2bec4df6d..2ce89afb49ebf8e0901d3c6c673d5c4a
 +split the text at a Unicode character boundary to fit the existing runner's per-command limit.
 +The 10,000-character limits on `fill` and text-based waits are unchanged.
 diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
-index 8d86767ec10bcf7c61e2f858d8c24baae2d91a8d..7bc11aca184ee4a6a21e5aa1917f8f358be8d2c5 100644
+index 8d86767ec10bcf7c61e2f858d8c24baae2d91a8d..5d8366bd08ccf9a4246e1e453e7d116a351c72e3 100644
 --- a/packages/engine/src/browser/surface.ts
 +++ b/packages/engine/src/browser/surface.ts
 @@ -1,4 +1,4 @@
@@ -99,7 +99,7 @@ index 8d86767ec10bcf7c61e2f858d8c24baae2d91a8d..7bc11aca184ee4a6a21e5aa1917f8f35
  import {
    type ActTarget,
    observeSnapshot,
-@@ -89,7 +89,7 @@ const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
+@@ -89,14 +89,107 @@ const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
  const px = (n: number) => String(Math.max(0, Math.round(n)));
  
  /** A point on the page, clicked like a person: move there, press, release. */
@@ -108,10 +108,10 @@ index 8d86767ec10bcf7c61e2f858d8c24baae2d91a8d..7bc11aca184ee4a6a21e5aa1917f8f35
    { command: "mouse", args: ["move", px(at.x), px(at.y)], timeoutSeconds: COMMAND_SECONDS },
    { command: "mouse", args: ["down", "left"], timeoutSeconds: COMMAND_SECONDS },
    { command: "mouse", args: ["up", "left"], timeoutSeconds: COMMAND_SECONDS },
-@@ -98,6 +98,102 @@ const clickAt = (at: { x: number; y: number }): BrowserBatchCommand[] => [
- /** Selects what the focused field holds, so typing replaces it (a fill on a point). */
- const SELECT_FOCUSED = "document.activeElement && document.activeElement.select && document.activeElement.select()";
+ ];
  
+-/** Selects what the focused field holds, so typing replaces it (a fill on a point). */
+-const SELECT_FOCUSED = "document.activeElement && document.activeElement.select && document.activeElement.select()";
 +export const BROWSER_PASTE_CHARS = 100_000;
 +
 +const FOCUS_ERROR = "that element can't take focus: target its [contenteditable], textarea or .cm-content";
@@ -207,12 +207,22 @@ index 8d86767ec10bcf7c61e2f858d8c24baae2d91a8d..7bc11aca184ee4a6a21e5aa1917f8f35
 +    ),
 +  ];
 +}
-+
+ 
  /**
   * The commands for one action (`secretSite`: where a `type_secret`'s secret may be typed). A Vault login isn't one
-  * of them: it is sealed for its one use at its step (`BrowserSurfaceOptions.vaultLogin`).
-@@ -139,6 +235,14 @@ export function actionCommands(
-             c("keyboard", "inserttext", action.text),
+@@ -132,13 +225,22 @@ export function actionCommands(
+       if (isPoint(action.at)) throw new Error("a box is ticked by its element, not by a point on the page");
+       return [c(action.kind, ref(action.at))];
+     case "fill":
++      // A point is focused and checked like a paste's, then what the field holds is selected and replaced in one insert.
+       return isPoint(action.at)
+         ? [
+-            ...clickAt(action.at),
+-            { command: "eval", args: [SELECT_FOCUSED], timeoutSeconds: 5, tolerate: true },
+-            c("keyboard", "inserttext", action.text),
++            ...targetFocus(action.at),
++            script(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
++            ...pasteCommands(action.text),
            ]
          : [c("fill", ref(action.at), action.text)];
 +    case "focus_selector":
@@ -455,7 +465,7 @@ index 295e80eed486066f9a876bc05cf4042e6a456fdb..436674b6ab37aea1f4635c288a13e44b
          else await settleOn(untargeted(step));
          return;
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index e1bb53b33bf08afad4efc184af4fc9fde459ce95..32e53538c010c0d28bb204e7a26cd4e8170c48d0 100644
+index e1bb53b33bf08afad4efc184af4fc9fde459ce95..4945544c04f7f803ae8a0e69532b7118ae6bf176 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -1,8 +1,10 @@
@@ -478,7 +488,7 @@ index e1bb53b33bf08afad4efc184af4fc9fde459ce95..32e53538c010c0d28bb204e7a26cd4e8
  import { addMember, type Fixture, setup } from "./fixtures";
  import { pairMachine, pushFromFolder } from "./machine-fixtures";
  import { runContext } from "./mail-fixtures";
-@@ -406,6 +408,107 @@ test("browser_do takes the fields a model guesses: `value` on a fill, `text` on
+@@ -406,6 +408,122 @@ test("browser_do takes the fields a model guesses: `value` on a fill, `text` on
    expect(empty.content).toContain("do");
  });
  
@@ -558,6 +568,21 @@ index e1bb53b33bf08afad4efc184af4fc9fde459ce95..32e53538c010c0d28bb204e7a26cd4e8
 +    ["eval"],
 +  ]);
 +  expect(chunksOf(commands.slice(5))).toEqual([text]);
++});
++
++test("a fill on a screenshot point checks the focus before it selects and replaces the field in one insert", () => {
++  const text = "ana@example.com";
++  const commands = actionCommands({ kind: "fill", at: { x: 10, y: 20 }, text }, () => null);
++  expect(commands.some((c) => c.command === "keyboard")).toBe(false);
++  const focusCheck = commands.findIndex((c) =>
++    evalText(c)?.includes("document.activeElement.contains(document.elementFromPoint(10, 20))"),
++  );
++  const select = commands.findIndex((c) => evalText(c)?.includes('execCommand("selectAll")'));
++  const insert = commands.findIndex((c) => evalText(c)?.includes('execCommand("insertText"'));
++  expect(focusCheck).toBeGreaterThan(-1);
++  expect(focusCheck).toBeLessThan(select);
++  expect(select).toBeLessThan(insert);
++  expect(chunksOf(commands)).toEqual([text]);
 +});
 +
 +test("worst-case escaping fits the runner command and batch limits, including screenshot focus and settling", async () => {

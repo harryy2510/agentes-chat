@@ -1,7 +1,8 @@
 # Upstream main, plus every patch in `series`, then checked and built as the server's image.
 # A patch that no longer applies is skipped and named in the run's summary; the rest are still applied and
 # checked, so one stale patch never hides whether the others work. The image is published only when every
-# patch applied and the checks passed: ghcr.io/<owner>/agentes:patched and :patched-<upstream commit>.
+# patch applied and the checks passed: ghcr.io/<owner>/agentes:patched, :patched-<upstream commit> and
+# :patched-<upstream commit>-<stack commit> (one tag per build, never moved: what a deploy pins).
 name: Build patched
 
 on:
@@ -73,6 +74,7 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/agentes:patched
             ghcr.io/${{ github.repository_owner }}/agentes:patched-${{ steps.apply.outputs.upstream }}
+            ghcr.io/${{ github.repository_owner }}/agentes:patched-${{ steps.apply.outputs.upstream }}-${{ steps.apply.outputs.stack }}
           cache-from: type=gha,scope=patched
           cache-to: type=gha,scope=patched,mode=max
       - name: Every patch applied

@@ -53,6 +53,7 @@ fi
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   echo "skipped=${#skipped[@]}" >> "$GITHUB_OUTPUT"
   echo "upstream=$(git rev-parse --short "HEAD~${#applied[@]}")" >> "$GITHUB_OUTPUT"
+  echo "stack=$(git -C "$stack" rev-parse --short=9 HEAD)" >> "$GITHUB_OUTPUT"
 fi
 
 [[ ${#skipped[@]} -eq 0 ]] || exit 2

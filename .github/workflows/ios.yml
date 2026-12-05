@@ -1,5 +1,7 @@
 # Upstream main, plus every patch in `series`, built as the iPhone app and sent to TestFlight (or kept as the run's
-# .ipa). Runs only by hand (Actions › iOS patched › Run workflow). Every patch must apply: a build of half the stack
+# .ipa). Runs only by hand. GitHub lists a by-hand workflow only from the default branch, so it shows as upstream's
+# "iOS build" (main's file of the same name): Actions › iOS build › Run workflow, branch `patches`, runs this file.
+# Every patch must apply: a build of half the stack
 # never reaches a phone. The steps are upstream's iOS build (.github/workflows/ios.yml there), without its version
 # bump: the build carries apps/mobile/versions.json's ios version and the run's number as its build number.
 #

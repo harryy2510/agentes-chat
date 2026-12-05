@@ -3,7 +3,7 @@ From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Mon, 30 Nov 2026 18:54:52 +0000
 Subject: [PATCH] feat(connectors): Slack connector, on Telegram's path
 
-Source: agentes-chat/agentes-chat#1717 at e4234c01e8, refreshed on upstream 7a42ef040a (migration renumbered 0397_slack_messages, after upstream 0396; the connect form's key check and the ADR index merged with main's)
+Source: agentes-chat/agentes-chat#1717 at e4234c01e8, refreshed on upstream 7a42ef040a (migration renumbered 0397_slack_messages, after upstream 0396, and safe to run again over the old 0375; the connect form's key check and the ADR index merged with main's)
 ---
  .../src/features/connectors/ConnectSheet.tsx  |    40 +-
  apps/mobile/src/features/routines/logic.ts    |     1 +
@@ -20,7 +20,7 @@ Source: agentes-chat/agentes-chat#1717 at e4234c01e8, refreshed on upstream 7a42
  packages/client/src/api/keys.ts               |     1 +
  packages/client/src/api/queries.ts            |    12 +
  packages/client/src/api/types.ts              |     3 +-
- .../db/migrations/0397_slack_messages.sql     |    19 +
+ .../db/migrations/0397_slack_messages.sql     |    20 +
  .../db/migrations/meta/0397_snapshot.json     | 33651 ++++++++++++++++
  packages/db/migrations/meta/_journal.json     |     7 +
  packages/db/src/schema/connectors.ts          |    34 +
@@ -62,7 +62,7 @@ Source: agentes-chat/agentes-chat#1717 at e4234c01e8, refreshed on upstream 7a42
  packages/i18n/src/locales/zh-Hans.json        |    23 +
  packages/i18n/src/locales/zh-Hans.source.json |    39 +
  packages/i18n/src/pt-BR.ts                    |    22 +
- 57 files changed, 35539 insertions(+), 19 deletions(-)
+ 57 files changed, 35540 insertions(+), 19 deletions(-)
  create mode 100644 docs/adr/0269-slack-app-connector.md
  create mode 100644 packages/db/migrations/0397_slack_messages.sql
  create mode 100644 packages/db/migrations/meta/0397_snapshot.json
@@ -577,11 +577,12 @@ index 815765cd514bbc7b2e79635c2c6bd6409e933da5..9b71a2ac0158461df2acad1018949d58
  export interface GitHubRoutineFilter {
 diff --git a/packages/db/migrations/0397_slack_messages.sql b/packages/db/migrations/0397_slack_messages.sql
 new file mode 100644
-index 0000000000000000000000000000000000000000..7520fff5083340a2b3069c655fcea89a01b01e1a
+index 0000000000000000000000000000000000000000..f1f7ae7a25b56e1029858e56a3361398ebec251c
 --- /dev/null
 +++ b/packages/db/migrations/0397_slack_messages.sql
-@@ -0,0 +1,19 @@
-+CREATE TABLE "slack_messages" (
+@@ -0,0 +1,20 @@
++-- Safe to run again: a database that ran this as 0375_slack_messages (the patch on an older upstream) already has it.
++CREATE TABLE IF NOT EXISTS "slack_messages" (
 +	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 +	"org_id" uuid NOT NULL,
 +	"connection_id" uuid NOT NULL,
@@ -596,10 +597,10 @@ index 0000000000000000000000000000000000000000..7520fff5083340a2b3069c655fcea89a
 +	CONSTRAINT "slack_messages_connectionId_channelId_ts_unique" UNIQUE("connection_id","channel_id","ts")
 +);
 +--> statement-breakpoint
-+ALTER TABLE "slack_messages" ADD CONSTRAINT "slack_messages_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-+ALTER TABLE "slack_messages" ADD CONSTRAINT "slack_messages_connection_id_connector_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connector_connections"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-+CREATE INDEX "slack_messages_connection_id_channel_id_received_at_index" ON "slack_messages" USING btree ("connection_id","channel_id","received_at");--> statement-breakpoint
-+CREATE INDEX "slack_messages_received_at_index" ON "slack_messages" USING btree ("received_at");
++DO $$ BEGIN ALTER TABLE "slack_messages" ADD CONSTRAINT "slack_messages_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
++DO $$ BEGIN ALTER TABLE "slack_messages" ADD CONSTRAINT "slack_messages_connection_id_connector_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connector_connections"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
++CREATE INDEX IF NOT EXISTS "slack_messages_connection_id_channel_id_received_at_index" ON "slack_messages" USING btree ("connection_id","channel_id","received_at");--> statement-breakpoint
++CREATE INDEX IF NOT EXISTS "slack_messages_received_at_index" ON "slack_messages" USING btree ("received_at");
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/0397_snapshot.json b/packages/db/migrations/meta/0397_snapshot.json
 new file mode 100644

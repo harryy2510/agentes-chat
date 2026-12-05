@@ -4,7 +4,7 @@ Date: Mon, 30 Nov 2026 21:42:32 +0000
 Subject: [PATCH] feat(routines): Slack channel filter and member-joined
  trigger
 
-Source: harryy2510/agentes-chat#4 at 3b3ba1ce5d (its own commits on top of #2); refreshed on upstream 7a42ef040a: the event trigger keeps upstream's `github` filter beside `channel`, migration renumbered 0398_routine_event_channel
+Source: harryy2510/agentes-chat#4 at 3b3ba1ce5d (its own commits on top of #2); refreshed on upstream 7a42ef040a: the event trigger keeps upstream's `github` filter beside `channel`, migration renumbered 0398_routine_event_channel, safe to run again
 ---
  apps/mobile/src/features/routines/logic.ts    |     1 +
  apps/server/src/routes/app/routines.ts        |     9 +-
@@ -232,11 +232,11 @@ index 7ed45b19ecbb268157bec742a158010af642e9cb..418d5d28c0ebd58806d8996c1836facf
      key: "errors",
 diff --git a/packages/db/migrations/0398_routine_event_channel.sql b/packages/db/migrations/0398_routine_event_channel.sql
 new file mode 100644
-index 0000000000000000000000000000000000000000..1addc6bf1f55ab6dab94677d8424ae91451c3977
+index 0000000000000000000000000000000000000000..d0bb829282bc51a60b616fec1461e10b0fc9a690
 --- /dev/null
 +++ b/packages/db/migrations/0398_routine_event_channel.sql
 @@ -0,0 +1 @@
-+ALTER TABLE "routines" ADD COLUMN "event_channel" text;
++ALTER TABLE "routines" ADD COLUMN IF NOT EXISTS "event_channel" text;
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/0398_snapshot.json b/packages/db/migrations/meta/0398_snapshot.json
 new file mode 100644

@@ -4,7 +4,7 @@ Date: Mon, 30 Nov 2026 21:42:35 +0000
 Subject: [PATCH] feat(connectors): several Telegram bots and Slack apps in one
  workspace
 
-Source: harryy2510/agentes-chat#10 at f2ab1ee5a6 (its own commits on top of #4; the routines route reformatted so lint passes); refreshed on upstream 7a42ef040a: `connection` beside upstream's `github` filter, migration renumbered 0399_multi_bot_connections
+Source: harryy2510/agentes-chat#10 at f2ab1ee5a6 (its own commits on top of #4; the routines route reformatted so lint passes); refreshed on upstream 7a42ef040a: `connection` beside upstream's `github` filter, migration renumbered 0399_multi_bot_connections, safe to run again
 ---
  apps/server/src/routes/app/routines.ts        |    11 +-
  apps/web/src/components/ConnectFlow.tsx       |    12 +-
@@ -276,13 +276,13 @@ index fa6d52356e714807689e441fa2e83e34f6683edd..2eda0f25f78b4d6afebaeca54c8965be
   * tools (it is the person's account in code sessions), so what an agent asks of one is the team's to connect.
 diff --git a/packages/db/migrations/0399_multi_bot_connections.sql b/packages/db/migrations/0399_multi_bot_connections.sql
 new file mode 100644
-index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c969bd70d
+index 0000000000000000000000000000000000000000..7656ac75a45975680bec702c92f932ba81951104
 --- /dev/null
 +++ b/packages/db/migrations/0399_multi_bot_connections.sql
 @@ -0,0 +1,4 @@
 +-- deploy-safe: the index is built again in this migration, narrower; the previous version keeps one Telegram or Slack connection per owner, which it still allows
-+DROP INDEX "connector_connections_one_active";--> statement-breakpoint
-+ALTER TABLE "routines" ADD COLUMN "event_connection_id" uuid;--> statement-breakpoint
++DROP INDEX IF EXISTS "connector_connections_one_active";--> statement-breakpoint
++ALTER TABLE "routines" ADD COLUMN IF NOT EXISTS "event_connection_id" uuid;--> statement-breakpoint
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/0399_snapshot.json b/packages/db/migrations/meta/0399_snapshot.json

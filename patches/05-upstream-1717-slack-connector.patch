@@ -3,7 +3,7 @@ From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Mon, 30 Nov 2026 18:54:52 +0000
 Subject: [PATCH] feat(connectors): Slack connector, on Telegram's path
 
-Source: agentes-chat/agentes-chat#1717 at e4234c01e8, as is (migration 0375_slack_messages, after upstream 0374)
+Source: agentes-chat/agentes-chat#1717 at e4234c01e8, refreshed on upstream 7a42ef040a (migration renumbered 0397_slack_messages, after upstream 0396; the connect form's key check and the ADR index merged with main's)
 ---
  .../src/features/connectors/ConnectSheet.tsx  |    40 +-
  apps/mobile/src/features/routines/logic.ts    |     1 +
@@ -20,8 +20,8 @@ Source: agentes-chat/agentes-chat#1717 at e4234c01e8, as is (migration 0375_slac
  packages/client/src/api/keys.ts               |     1 +
  packages/client/src/api/queries.ts            |    12 +
  packages/client/src/api/types.ts              |     3 +-
- .../db/migrations/0375_slack_messages.sql     |    19 +
- .../db/migrations/meta/0375_snapshot.json     | 32998 ++++++++++++++++
+ .../db/migrations/0397_slack_messages.sql     |    19 +
+ .../db/migrations/meta/0397_snapshot.json     | 33651 ++++++++++++++++
  packages/db/migrations/meta/_journal.json     |     7 +
  packages/db/src/schema/connectors.ts          |    34 +
  packages/engine/src/connectors/catalog.ts     |    19 +
@@ -62,18 +62,18 @@ Source: agentes-chat/agentes-chat#1717 at e4234c01e8, as is (migration 0375_slac
  packages/i18n/src/locales/zh-Hans.json        |    23 +
  packages/i18n/src/locales/zh-Hans.source.json |    39 +
  packages/i18n/src/pt-BR.ts                    |    22 +
- 57 files changed, 34886 insertions(+), 19 deletions(-)
+ 57 files changed, 35539 insertions(+), 19 deletions(-)
  create mode 100644 docs/adr/0269-slack-app-connector.md
- create mode 100644 packages/db/migrations/0375_slack_messages.sql
- create mode 100644 packages/db/migrations/meta/0375_snapshot.json
+ create mode 100644 packages/db/migrations/0397_slack_messages.sql
+ create mode 100644 packages/db/migrations/meta/0397_snapshot.json
  create mode 100644 packages/engine/src/connectors/native/slack.ts
  create mode 100644 packages/engine/test/native-slack.test.ts
 
 diff --git a/apps/mobile/src/features/connectors/ConnectSheet.tsx b/apps/mobile/src/features/connectors/ConnectSheet.tsx
-index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a8936b2a9a35 100644
+index 0ebb09d8119d6d8c2e42ae55197f0af9e9465664..92ce9b7a75e9da96bdf9ade3833a3188cd53e55a 100644
 --- a/apps/mobile/src/features/connectors/ConnectSheet.tsx
 +++ b/apps/mobile/src/features/connectors/ConnectSheet.tsx
-@@ -769,6 +769,7 @@ function ConnectStep({
+@@ -770,6 +770,7 @@ function ConnectStep({
    const headers = canHeaders ? headersToSend(headerRows, dropSaved) : undefined;
    const sendsHeaders = canHeaders && (headers ? headers.length > 0 : savedHeaders.length > 0);
    const [key, setKey] = useState("");
@@ -81,15 +81,16 @@ index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a893
    const [error, setError] = useState<string | null>(null);
    // The workspace's own OAuth app, for a server that lets in only apps it approved: who manages connectors sets it.
    const ownOffered = admin && byAddress && !viaComposio;
-@@ -778,15 +779,19 @@ function ConnectStep({
-   const shownName = name || serverUrl.replace(/^https:\/\//, "").split("/")[0] || "";
+@@ -779,6 +780,8 @@ function ConnectStep({
+   const shownName = name || serverUrl.replace(/^https?:\/\//i, "").split("/")[0] || "";
    // A Telegram bot connects with the token @BotFather gives, not an API key.
    const telegram = def?.id === "telegram";
 +  // A Slack app connects with its bot token and its signing secret.
 +  const slackApp = def?.id === "slack-app";
    // A git host (GitLab, Bitbucket, a git server) connects with an access token, and may run at its own address.
    const gitHost = def?.id === "gitlab" || def?.id === "bitbucket" || def?.id === "git" ? def.id : null;
-   const [address, setAddress] = useState("");
+   const keyGuide = keyGuideOf(def?.kind === "remote_mcp" ? def.id : null);
+@@ -786,9 +789,11 @@ function ConnectStep({
    const typedAddress = def?.address ? address.trim() : "";
    const keyLabel = telegram
      ? t("connectFlow.telegram.token")
@@ -104,7 +105,7 @@ index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a893
    // The service's name: the server names another account after it ("Stripe 2"). A catalog entry's goes in English,
    // so each viewer reads a name nobody changed in their own language.
    const first = fixed ? (servers.data ?? []).find((s) => sameServer(s.serverUrl, fixed)) : undefined;
-@@ -902,7 +907,9 @@ function ConnectStep({
+@@ -904,7 +909,9 @@ function ConnectStep({
      if (def?.address && (typedAddress ? !isHttpsUrl(typedAddress) : def.address === "required")) {
        return oops(t("mobile.connectors.addressInvalid"));
      }
@@ -115,7 +116,7 @@ index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a893
      try {
        if (byAddress) {
          const res = await connect.mutateAsync({
-@@ -922,6 +929,7 @@ function ConnectStep({
+@@ -924,6 +931,7 @@ function ConnectStep({
          connector: def.id,
          apiKey: key.trim(),
          ...(typedAddress ? { serverUrl: typedAddress } : {}),
@@ -123,7 +124,7 @@ index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a893
          ...mine,
        });
        // One account per catalog connector: connecting it again is its new sign-in.
-@@ -1073,9 +1081,11 @@ function ConnectStep({
+@@ -1076,9 +1084,11 @@ function ConnectStep({
                text={
                  telegram
                    ? t("connectFlow.telegram.steps")
@@ -138,7 +139,7 @@ index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a893
                }
                variant="footnote"
              >
-@@ -1101,6 +1111,22 @@ function ConnectStep({
+@@ -1104,6 +1114,22 @@ function ConnectStep({
                />
              </View>
            </Locked>
@@ -162,10 +163,10 @@ index 19d8af62cf459510f908723bf5cb76ba3af3f649..4d3e366479df9cb689f527af04d2a893
              <Locked when={busy}>
                <RequestHeaders
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
-index 40b55d6b427fb56bdfed7ecf6331b0ae7c717c7c..6f6543099273dfb8e387e6ffd63c383e7e5c4bbd 100644
+index 0e0c7fd417cc7fe5b9f1415e3ee588e794e2a6c3..969013b0ba3d4eee45cab53a14ffc9e9035b4f1b 100644
 --- a/apps/mobile/src/features/routines/logic.ts
 +++ b/apps/mobile/src/features/routines/logic.ts
-@@ -29,6 +29,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -34,6 +34,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "issue.created",
    "deploy.succeeded",
    "telegram.message",
@@ -266,10 +267,10 @@ index 1bf105681d7ef10758cf11bf41ae531c4cbb50e3..8e162c9692bfdcc3bd0f88f93993a258
      const provider = c.req.param("provider") as WebhookProvider;
      if (!WEBHOOK_PROVIDERS.includes(provider)) return c.json({ error: "unknown provider" }, 404);
 diff --git a/apps/server/src/workers.ts b/apps/server/src/workers.ts
-index 88763f25e1ff54ef3c6706c0edda3b2c034bf35e..93ea2beb24eeb1a121e9c0ec889bcdadd56575ac 100644
+index c50212087466908d0a4cf66a8c5dd106df521fde..dd5239e008cc184e2f3ea5ee200a0626700e2046 100644
 --- a/apps/server/src/workers.ts
 +++ b/apps/server/src/workers.ts
-@@ -58,6 +58,7 @@ import {
+@@ -60,6 +60,7 @@ import {
    purgeApps,
    purgeDeletedArtifacts,
    purgeDeletedWikiPages,
@@ -277,7 +278,7 @@ index 88763f25e1ff54ef3c6706c0edda3b2c034bf35e..93ea2beb24eeb1a121e9c0ec889bcdad
    purgeTelegramUpdates,
    queueApprovalDigests,
    queueSurfaceNudges,
-@@ -551,6 +552,7 @@ export function startWorkers(deps: WorkerDeps) {
+@@ -584,6 +585,7 @@ export function startWorkers(deps: WorkerDeps) {
      });
    }
    every("telegramPurge", WORKER_INTERVALS_MS.telegramPurge, () => purgeTelegramUpdates(db));
@@ -286,7 +287,7 @@ index 88763f25e1ff54ef3c6706c0edda3b2c034bf35e..93ea2beb24eeb1a121e9c0ec889bcdad
    every("wikiPurge", WORKER_INTERVALS_MS.wikiPurge, async () => {
      const purged = await purgeDeletedWikiPages(db);
 diff --git a/apps/web/src/components/ConnectFlow.tsx b/apps/web/src/components/ConnectFlow.tsx
-index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b0240c3d91e 100644
+index 42aebdeef44ae21a6161ad9eb6e8370c01e08859..52239bb4ce9656a32131fb757be0263362f6bd51 100644
 --- a/apps/web/src/components/ConnectFlow.tsx
 +++ b/apps/web/src/components/ConnectFlow.tsx
 @@ -18,6 +18,7 @@ import {
@@ -297,7 +298,7 @@ index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b02
    useStartOAuth,
  } from "@agenteschat/client";
  import {
-@@ -267,6 +268,25 @@ export function ConnectFlow({
+@@ -272,6 +273,25 @@ export function ConnectFlow({
   * Where the workspace has more than one person, a new connection asks "Para quem": the person's own (Pessoal, which
   * any member adds) or the team's (who manages connectors). Another account or a new sign-in keeps its owner.
   */
@@ -323,7 +324,7 @@ index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b02
  function ConnectStep({
    def,
    returnTo,
-@@ -308,6 +328,7 @@ function ConnectStep({
+@@ -313,6 +333,7 @@ function ConnectStep({
    const [url, setUrl] = useState(initialUrl ?? "");
    const [label, setLabel] = useState("");
    const [apiKey, setApiKey] = useState("");
@@ -331,15 +332,15 @@ index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b02
    /** A git host at an address of one's own (a company's GitLab, a git server): asked for with the key. */
    const [address, setAddress] = useState("");
    const [keyOpen, setKeyOpen] = useState(false);
-@@ -450,6 +471,7 @@ function ConnectStep({
+@@ -455,6 +476,7 @@ function ConnectStep({
    const submitKey = () => {
      setTouched("key");
-     if ((askUrl && !isHttpsUrl(url)) || apiKey.trim().length < 8 || addressError) return;
+     if ((askUrl && !isServerUrl(url)) || apiKey.trim().length < 8 || addressError) return;
 +    if (def?.id === "slack-app" && signingSecret.trim().length < 8) return;
      if (byAddress) {
        setRefused(null);
        connect.mutate(
-@@ -458,7 +480,13 @@ function ConnectStep({
+@@ -463,7 +485,13 @@ function ConnectStep({
        );
      } else if (def) {
        withKey.mutate(
@@ -354,7 +355,7 @@ index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b02
          {
            onSuccess: (c) =>
              done(fromConnection(c, catalog.data?.connectors ?? []), again ? "reconnected" : "connected"),
-@@ -469,18 +497,24 @@ function ConnectStep({
+@@ -474,18 +502,24 @@ function ConnectStep({
  
    // A Telegram bot connects with the token @BotFather gives, not an API key.
    const telegram = def?.id === "telegram";
@@ -385,7 +386,7 @@ index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b02
    const notApproved = needsKey?.reason === "not_approved";
    const needsKeyAlert = needsKey && (
      <Alert tone="neutral">
-@@ -539,6 +573,17 @@ function ConnectStep({
+@@ -546,6 +580,17 @@ function ConnectStep({
        >
          <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
        </Field>
@@ -404,10 +405,10 @@ index 57ce1261f740205b5cfddbc003d44d815c31da85..d47cae06e9775e46ee19bb29a76e3b02
    );
  
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index 9fa5b0179b4ec3762d3173af2795ca4bd3d3f489..a422b09e4355133890fef3467713f9181ba9deca 100644
+index d6191e1f736dfa146d71c40689536d47558c64ae..4c8731de90a4920ee124f79b9c987c1407dad1e2 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -185,6 +185,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -191,6 +191,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "issue.created",
    "deploy.succeeded",
    "telegram.message",
@@ -416,10 +417,10 @@ index 9fa5b0179b4ec3762d3173af2795ca4bd3d3f489..a422b09e4355133890fef3467713f918
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/apps/web/test/fake-api.ts b/apps/web/test/fake-api.ts
-index c4c7b089ba37dbbaba9c8459753c61c7a39cd07d..305adefab33532c98e70799f74189c18c6d55f5d 100644
+index 29a33938672022a0bb85e7a120788c78a121a6f6..4b55d9d7b6569eb843c7d2142b738159cc0d0b23 100644
 --- a/apps/web/test/fake-api.ts
 +++ b/apps/web/test/fake-api.ts
-@@ -4173,6 +4173,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
+@@ -4212,6 +4212,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
          log("connectors.completeOAuth", orgId, input);
          throw new Error("the web app finishes OAuth in the callback");
        },
@@ -467,19 +468,20 @@ index 0000000000000000000000000000000000000000..4b0f24289fa56118febb70a6a3164231
 +6. **Not built**: channel history beyond what mentions the bot, files, reactions, editing, Socket Mode, a Slack app
 +   installed through OAuth by the server (one-tap), the name of a sender (events carry only the user id).
 diff --git a/docs/adr/README.md b/docs/adr/README.md
-index 7e9cd33cc6ca46dd5deaa3f865f8e9a63d479bff..32ad9eb181ed96f15a5b0db786b428db648f8205 100644
+index 42551833ca7b74bd389df8742b0119cc70be38fa..460c4d80e464c6ae9f6571e39a3248100cf6d6ca 100644
 --- a/docs/adr/README.md
 +++ b/docs/adr/README.md
-@@ -244,3 +244,4 @@ Short records of decisions that shape the backend. One file per decision, number
+@@ -244,4 +244,5 @@ Short records of decisions that shape the backend. One file per decision, number
  | [0264](0264-first-agents-from-the-persons-own-ai.md) | First agents from the person's own AI: the onboarding's prompt asks the AI the person already uses for the three repetitive tasks that take most of their time, each as an agent like a job opening; it sends them through the MCP tool `propose_first_agents` (any access, and the one tool open while the workspace waits for its first plan, which now takes the app's sign-in and personal tokens) or the person pastes its JSON; kept per person (`first_agent_proposals`, normalized: free handles, apps by the catalog, the routine's cron read, a color each), nothing created until one is picked, which makes one agent through the right hand's team card as a template's (its channel or DM, routine, AI, Undo, plan-waiting emails, a checklist row per app to connect); the workspace's empty context becomes the AI's summary (proposed) |
  | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
  | [0268](0268-workspace-first-screen-in-one-read.md) | A workspace's first screen in one read (`GET …/boot`: each part through its own route, seeding the lists' own keys; a list kept from before waits for it on mounting), a return that reads only what shows (everything marked, the shared lists in one read, the open conversations, `me` and the inbox now), a conversation kept current reads only what is new (`after`), a page brings its files' details and approval cards, `/api/app` JSON gzipped, and an app's start step by step in its speed report (accepted) |
 +| [0269](0269-slack-app-connector.md) | A Slack app of the workspace's own on Telegram's path: a `native` `slack-app` entry (bot token and signing secret), Events API calls to one signed address, direct messages and mentions kept in `slack_messages` and firing `slack.message` routines, tools to list channels, read what was kept and send (proposed) |
+ | [0273](0273-requests-read-by-what-matters-to-decide.md) | Requests read by what matters to decide: an approval's title is its action with its object ("Update the description of PR #128"), then where it acts, the agent's why in three lines, the one true warning (production only from the action or an environment value), the text it will write, Approve and Refuse; the rest a step away ("See all", the inbox's own read, the phone's pushed request and details screens); a decided card shrinks; nothing counts down on any request (a row says when it came, its details "Valid until"); a secret's card is its title, the field and one line "Save to the Vault for <agent>"; in a conversation a request has one time, no kind line, folds once decided and is its message's bubble in the bubbles look (accepted) |
 diff --git a/packages/client/src/api/client.ts b/packages/client/src/api/client.ts
-index ff5a2834e2f5b5df1e2f6fb867c62748394f1fda..ef0e33ba236b02b4a98e89f7d05d66266404887e 100644
+index 959061597463c71c35f20f8349c5ac2308320221..a37b74785978f24ad5cccf624d7a6e6488028017 100644
 --- a/packages/client/src/api/client.ts
 +++ b/packages/client/src/api/client.ts
-@@ -1266,12 +1266,21 @@ export interface ApiClient {
+@@ -1291,12 +1291,21 @@ export interface ApiClient {
       */
      connectWithKey(
        orgId: string,
@@ -503,10 +505,10 @@ index ff5a2834e2f5b5df1e2f6fb867c62748394f1fda..ef0e33ba236b02b4a98e89f7d05d6626
       * The phone app (`returnTo: APP_OAUTH_RETURN`) or the desktop app's window (`desktop:` + a path) finishes an
       * authorization it started with the `state` and `code` the callback handed back to it. `returnTo`: the path
 diff --git a/packages/client/src/api/http-client.ts b/packages/client/src/api/http-client.ts
-index fb32a0ee779ee16ca302f3768b60c1a753663ff0..119aac452f37aff51cd8262bb946bd98b36cda79 100644
+index 5d261ef7090d0d812d3e40c41657785c1ca31f1a..f407580b5b7e44f1f27fde14f5c53b678961f0af 100644
 --- a/packages/client/src/api/http-client.ts
 +++ b/packages/client/src/api/http-client.ts
-@@ -1313,6 +1313,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
+@@ -1331,6 +1331,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
            })
          ).authorizeUrl,
        composioUsage: (orgId) => request<ComposioUsage>(`${org(orgId)}/usage/composio`),
@@ -518,10 +520,10 @@ index fb32a0ee779ee16ca302f3768b60c1a753663ff0..119aac452f37aff51cd8262bb946bd98
          request<{ connectionId: string; connector: string; outcome?: ConnectOutcome; returnTo?: string }>(
            `${org(orgId)}/connectors/oauth/complete`,
 diff --git a/packages/client/src/api/keys.ts b/packages/client/src/api/keys.ts
-index c1ccf0410a8fe74dac967dcbec8c797bdd37c3f7..80a0efda0d3864b0d2254e8c55ce9be812084827 100644
+index cb8fabe43ab1f294dfa79f9ba2e7fcc102ea95bd..526ed880274acf5108713cd51d5441e75714ff11 100644
 --- a/packages/client/src/api/keys.ts
 +++ b/packages/client/src/api/keys.ts
-@@ -111,6 +111,7 @@ export const keys = {
+@@ -112,6 +112,7 @@ export const keys = {
    inviteLinks: (orgId: string) => ["org", orgId, "invitations", "links"] as const,
    usageReport: (orgId: string) => ["org", orgId, "usage-report"] as const,
    composioUsage: (orgId: string) => ["org", orgId, "usage-composio"] as const,
@@ -530,10 +532,10 @@ index c1ccf0410a8fe74dac967dcbec8c797bdd37c3f7..80a0efda0d3864b0d2254e8c55ce9be8
    /** The usage views; an agent's sits under it, so one invalidation refreshes both. */
    planUsage: (orgId: string) => ["org", orgId, "plan-usage"] as const,
 diff --git a/packages/client/src/api/queries.ts b/packages/client/src/api/queries.ts
-index cd834803ef35f67d621d46853e0f818d303eff48..632d9605dcdd3e7ae7fd197973cbbaed6b6d034d 100644
+index 8f842e728ee8749a372658e1efebab103c2952bf..21a58509342fabdb419bf0b28fbad60cbe97ecc1 100644
 --- a/packages/client/src/api/queries.ts
 +++ b/packages/client/src/api/queries.ts
-@@ -3598,6 +3598,7 @@ export function useConnectWithKey(orgId: string) {
+@@ -3692,6 +3692,7 @@ export function useConnectWithKey(orgId: string) {
        label?: string;
        personal?: boolean;
        serverUrl?: string;
@@ -541,7 +543,7 @@ index cd834803ef35f67d621d46853e0f818d303eff48..632d9605dcdd3e7ae7fd197973cbbaed
      }) => api.connectors.connectWithKey(orgId, input),
      // A new connection is every agent's: their access trees change too, and so do the repositories GitHub reaches.
      onSuccess: () =>
-@@ -4555,6 +4556,17 @@ export const useComposioUsage = (orgId: string, enabled = true) => {
+@@ -4763,6 +4764,17 @@ export const useComposioUsage = (orgId: string, enabled = true) => {
    });
  };
  
@@ -560,24 +562,24 @@ index cd834803ef35f67d621d46853e0f818d303eff48..632d9605dcdd3e7ae7fd197973cbbaed
  export function useAudit(orgId: string, query: AuditQuery, enabled = true) {
    const api = useApi();
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index 0df8a14656c2b12cfe7b531f2ea70b5d688ae4f8..85dea415170e6ab6aae4ad08fd1f49baf6772173 100644
+index 815765cd514bbc7b2e79635c2c6bd6409e933da5..9b71a2ac0158461df2acad1018949d58dbafe167 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -4839,7 +4839,8 @@ export type RoutineEvent =
-   | "github.pr_opened"
+@@ -4970,7 +4970,8 @@ export type RoutineEvent =
+   | "github.pr_closed"
    | "issue.created"
    | "deploy.succeeded"
 -  | "telegram.message";
 +  | "telegram.message"
 +  | "slack.message";
  
- /**
-  * The rule as the API sends it: monthly/yearly positions are in `byWeekday`
-diff --git a/packages/db/migrations/0375_slack_messages.sql b/packages/db/migrations/0375_slack_messages.sql
+ /** Which pull requests and comments fire a GitHub pull request routine (the engine's `GitHubRoutineFilter`). */
+ export interface GitHubRoutineFilter {
+diff --git a/packages/db/migrations/0397_slack_messages.sql b/packages/db/migrations/0397_slack_messages.sql
 new file mode 100644
 index 0000000000000000000000000000000000000000..7520fff5083340a2b3069c655fcea89a01b01e1a
 --- /dev/null
-+++ b/packages/db/migrations/0375_slack_messages.sql
++++ b/packages/db/migrations/0397_slack_messages.sql
 @@ -0,0 +1,19 @@
 +CREATE TABLE "slack_messages" (
 +	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -599,15 +601,15 @@ index 0000000000000000000000000000000000000000..7520fff5083340a2b3069c655fcea89a
 +CREATE INDEX "slack_messages_connection_id_channel_id_received_at_index" ON "slack_messages" USING btree ("connection_id","channel_id","received_at");--> statement-breakpoint
 +CREATE INDEX "slack_messages_received_at_index" ON "slack_messages" USING btree ("received_at");
 \ No newline at end of file
-diff --git a/packages/db/migrations/meta/0375_snapshot.json b/packages/db/migrations/meta/0375_snapshot.json
+diff --git a/packages/db/migrations/meta/0397_snapshot.json b/packages/db/migrations/meta/0397_snapshot.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b92f54eb6
+index 0000000000000000000000000000000000000000..84f53e4a600bc7822b6f15edccd3ec2ef7d87223
 --- /dev/null
-+++ b/packages/db/migrations/meta/0375_snapshot.json
-@@ -0,0 +1,32998 @@
++++ b/packages/db/migrations/meta/0397_snapshot.json
+@@ -0,0 +1,33651 @@
 +{
-+  "id": "29549ca1-ae9d-4aed-929b-de322bb248dc",
-+  "prevId": "99abff30-9c5a-4fbf-bd61-55bea62ba80f",
++  "id": "9a837dbd-c1f0-4313-b4f4-49ce278f5a4a",
++  "prevId": "362ecae9-63d8-4567-830f-4d5295687605",
 +  "version": "7",
 +  "dialect": "postgresql",
 +  "tables": {
@@ -896,6 +898,18 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +        "machine_id": {
 +          "name": "machine_id",
 +          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "own_mcp_machine_id": {
++          "name": "own_mcp_machine_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "own_mcp_servers": {
++          "name": "own_mcp_servers",
++          "type": "jsonb",
 +          "primaryKey": false,
 +          "notNull": false
 +        },
@@ -1943,6 +1957,19 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "primaryKey": false,
 +          "notNull": true
 +        },
++        "machine_id": {
++          "name": "machine_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "agent_folder": {
++          "name": "agent_folder",
++          "type": "boolean",
++          "primaryKey": false,
++          "notNull": true,
++          "default": false
++        },
 +        "created_at": {
 +          "name": "created_at",
 +          "type": "timestamp with time zone",
@@ -1979,6 +2006,22 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "concurrently": false,
 +          "method": "btree",
 +          "with": {}
++        },
++        "right_hand_seats_one_agent_folder": {
++          "name": "right_hand_seats_one_agent_folder",
++          "columns": [
++            {
++              "expression": "org_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": true,
++          "where": "\"right_hand_seats\".\"agent_folder\"",
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
 +        }
 +      },
 +      "foreignKeys": {
@@ -1993,6 +2036,19 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +            "id"
 +          ],
 +          "onDelete": "cascade",
++          "onUpdate": "no action"
++        },
++        "right_hand_seats_machine_id_machines_id_fk": {
++          "name": "right_hand_seats_machine_id_machines_id_fk",
++          "tableFrom": "right_hand_seats",
++          "tableTo": "machines",
++          "columnsFrom": [
++            "machine_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "set null",
 +          "onUpdate": "no action"
 +        }
 +      },
@@ -4350,7 +4406,7 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "type": "boolean",
 +          "primaryKey": false,
 +          "notNull": true,
-+          "default": true
++          "default": false
 +        },
 +        "lead_agent_id": {
 +          "name": "lead_agent_id",
@@ -5740,6 +5796,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "primaryKey": false,
 +          "notNull": false
 +        },
++        "plan": {
++          "name": "plan",
++          "type": "jsonb",
++          "primaryKey": false,
++          "notNull": false
++        },
 +        "created_by": {
 +          "name": "created_by",
 +          "type": "text",
@@ -7093,6 +7155,87 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +      "checkConstraints": {},
 +      "isRLSEnabled": false
 +    },
++    "public.github_poll_cursors": {
++      "name": "github_poll_cursors",
++      "schema": "",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "uuid",
++          "primaryKey": true,
++          "notNull": true,
++          "default": "gen_random_uuid()"
++        },
++        "org_id": {
++          "name": "org_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "repo": {
++          "name": "repo",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "stream": {
++          "name": "stream",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "since": {
++          "name": "since",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "etag": {
++          "name": "etag",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "updated_at": {
++          "name": "updated_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": true,
++          "default": "now()"
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {
++        "github_poll_cursors_org_id_organizations_id_fk": {
++          "name": "github_poll_cursors_org_id_organizations_id_fk",
++          "tableFrom": "github_poll_cursors",
++          "tableTo": "organizations",
++          "columnsFrom": [
++            "org_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {
++        "github_poll_cursors_orgId_repo_stream_unique": {
++          "name": "github_poll_cursors_orgId_repo_stream_unique",
++          "nullsNotDistinct": false,
++          "columns": [
++            "org_id",
++            "repo",
++            "stream"
++          ]
++        }
++      },
++      "policies": {},
++      "checkConstraints": {},
++      "isRLSEnabled": false
++    },
 +    "public.oauth_clients": {
 +      "name": "oauth_clients",
 +      "schema": "",
@@ -7899,6 +8042,157 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +      "checkConstraints": {},
 +      "isRLSEnabled": false
 +    },
++    "public.agent_notebook_versions": {
++      "name": "agent_notebook_versions",
++      "schema": "",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "uuid",
++          "primaryKey": true,
++          "notNull": true
++        },
++        "org_id": {
++          "name": "org_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "agent_id": {
++          "name": "agent_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "user_id": {
++          "name": "user_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "content": {
++          "name": "content",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "run_id": {
++          "name": "run_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "trigger_message_id": {
++          "name": "trigger_message_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "edited_by_user_id": {
++          "name": "edited_by_user_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "from_outside": {
++          "name": "from_outside",
++          "type": "boolean",
++          "primaryKey": false,
++          "notNull": true,
++          "default": false
++        },
++        "created_at": {
++          "name": "created_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": true,
++          "default": "now()"
++        }
++      },
++      "indexes": {
++        "agent_notebook_versions_org_id_agent_id_user_id_created_at_index": {
++          "name": "agent_notebook_versions_org_id_agent_id_user_id_created_at_index",
++          "columns": [
++            {
++              "expression": "org_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            },
++            {
++              "expression": "agent_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            },
++            {
++              "expression": "user_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            },
++            {
++              "expression": "created_at",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": false,
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
++        }
++      },
++      "foreignKeys": {
++        "agent_notebook_versions_org_id_organizations_id_fk": {
++          "name": "agent_notebook_versions_org_id_organizations_id_fk",
++          "tableFrom": "agent_notebook_versions",
++          "tableTo": "organizations",
++          "columnsFrom": [
++            "org_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        },
++        "agent_notebook_versions_user_id_users_id_fk": {
++          "name": "agent_notebook_versions_user_id_users_id_fk",
++          "tableFrom": "agent_notebook_versions",
++          "tableTo": "users",
++          "columnsFrom": [
++            "user_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        },
++        "agent_notebook_versions_org_id_agent_id_agents_org_id_id_fk": {
++          "name": "agent_notebook_versions_org_id_agent_id_agents_org_id_id_fk",
++          "tableFrom": "agent_notebook_versions",
++          "tableTo": "agents",
++          "columnsFrom": [
++            "org_id",
++            "agent_id"
++          ],
++          "columnsTo": [
++            "org_id",
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "policies": {},
++      "checkConstraints": {},
++      "isRLSEnabled": false
++    },
 +    "public.context_items": {
 +      "name": "context_items",
 +      "schema": "",
@@ -8364,6 +8658,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +        },
 +        "review": {
 +          "name": "review",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "review_locale": {
++          "name": "review_locale",
 +          "type": "text",
 +          "primaryKey": false,
 +          "notNull": false
@@ -13700,6 +14000,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "notNull": true,
 +          "default": false
 +        },
++        "signed_out": {
++          "name": "signed_out",
++          "type": "jsonb",
++          "primaryKey": false,
++          "notNull": false
++        },
 +        "provider_org_id": {
 +          "name": "provider_org_id",
 +          "type": "text",
@@ -13720,6 +14026,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +        },
 +        "last_success_at": {
 +          "name": "last_success_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "signed_in_at": {
++          "name": "signed_in_at",
 +          "type": "timestamp with time zone",
 +          "primaryKey": false,
 +          "notNull": false
@@ -15032,6 +15344,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "notNull": true,
 +          "default": "'{}'::uuid[]"
 +        },
++        "moved_to_machine_id": {
++          "name": "moved_to_machine_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
 +        "audience_mode": {
 +          "name": "audience_mode",
 +          "type": "text",
@@ -15243,6 +15561,22 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "concurrently": false,
 +          "method": "btree",
 +          "with": {}
++        },
++        "machines_moved_to": {
++          "name": "machines_moved_to",
++          "columns": [
++            {
++              "expression": "moved_to_machine_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": false,
++          "where": "\"machines\".\"moved_to_machine_id\" is not null",
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
 +        }
 +      },
 +      "foreignKeys": {
@@ -15278,6 +15612,19 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "tableTo": "users",
 +          "columnsFrom": [
 +            "paused_by_user_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "set null",
++          "onUpdate": "no action"
++        },
++        "machines_moved_to_machine_id_machines_id_fk": {
++          "name": "machines_moved_to_machine_id_machines_id_fk",
++          "tableFrom": "machines",
++          "tableTo": "machines",
++          "columnsFrom": [
++            "moved_to_machine_id"
 +          ],
 +          "columnsTo": [
 +            "id"
@@ -18046,6 +18393,88 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +      },
 +      "isRLSEnabled": false
 +    },
++    "public.live_activity_channels": {
++      "name": "live_activity_channels",
++      "schema": "",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true
++        },
++        "app_id": {
++          "name": "app_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "apns_sandbox": {
++          "name": "apns_sandbox",
++          "type": "boolean",
++          "primaryKey": false,
++          "notNull": true,
++          "default": false
++        },
++        "relay_instance_id": {
++          "name": "relay_instance_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "created_at": {
++          "name": "created_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": true,
++          "default": "now()"
++        },
++        "close_at": {
++          "name": "close_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": true
++        }
++      },
++      "indexes": {
++        "live_activity_channels_close_at_index": {
++          "name": "live_activity_channels_close_at_index",
++          "columns": [
++            {
++              "expression": "close_at",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": false,
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
++        },
++        "live_activity_channels_relay_instance_id_index": {
++          "name": "live_activity_channels_relay_instance_id_index",
++          "columns": [
++            {
++              "expression": "relay_instance_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": false,
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
++        }
++      },
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "policies": {},
++      "checkConstraints": {},
++      "isRLSEnabled": false
++    },
 +    "public.live_activity_devices": {
 +      "name": "live_activity_devices",
 +      "schema": "",
@@ -18085,6 +18514,19 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "type": "text",
 +          "primaryKey": false,
 +          "notNull": false
++        },
++        "channel_id": {
++          "name": "channel_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "broadcast": {
++          "name": "broadcast",
++          "type": "boolean",
++          "primaryKey": false,
++          "notNull": true,
++          "default": false
 +        },
 +        "widgets_dir": {
 +          "name": "widgets_dir",
@@ -18780,6 +19222,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +        },
 +        "answer": {
 +          "name": "answer",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "close_reason": {
++          "name": "close_reason",
 +          "type": "text",
 +          "primaryKey": false,
 +          "notNull": false
@@ -20078,6 +20526,154 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +            "agent_id",
 +            "connection_id",
 +            "scope"
++          ]
++        }
++      },
++      "policies": {},
++      "checkConstraints": {},
++      "isRLSEnabled": false
++    },
++    "public.agent_talk_asks": {
++      "name": "agent_talk_asks",
++      "schema": "",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "uuid",
++          "primaryKey": true,
++          "notNull": true
++        },
++        "org_id": {
++          "name": "org_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "agent_id": {
++          "name": "agent_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "channel_id": {
++          "name": "channel_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "message_id": {
++          "name": "message_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "requester_user_id": {
++          "name": "requester_user_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true
++        },
++        "status": {
++          "name": "status",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "default": "'pending'"
++        },
++        "decided_by_user_id": {
++          "name": "decided_by_user_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "decided_at": {
++          "name": "decided_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "created_at": {
++          "name": "created_at",
++          "type": "timestamp with time zone",
++          "primaryKey": false,
++          "notNull": true,
++          "default": "now()"
++        }
++      },
++      "indexes": {
++        "agent_talk_asks_org_id_channel_id_index": {
++          "name": "agent_talk_asks_org_id_channel_id_index",
++          "columns": [
++            {
++              "expression": "org_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            },
++            {
++              "expression": "channel_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": false,
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
++        }
++      },
++      "foreignKeys": {
++        "agent_talk_asks_requester_user_id_users_id_fk": {
++          "name": "agent_talk_asks_requester_user_id_users_id_fk",
++          "tableFrom": "agent_talk_asks",
++          "tableTo": "users",
++          "columnsFrom": [
++            "requester_user_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        },
++        "agent_talk_asks_decided_by_user_id_users_id_fk": {
++          "name": "agent_talk_asks_decided_by_user_id_users_id_fk",
++          "tableFrom": "agent_talk_asks",
++          "tableTo": "users",
++          "columnsFrom": [
++            "decided_by_user_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "set null",
++          "onUpdate": "no action"
++        },
++        "agent_talk_asks_org_id_agent_id_agents_org_id_id_fk": {
++          "name": "agent_talk_asks_org_id_agent_id_agents_org_id_id_fk",
++          "tableFrom": "agent_talk_asks",
++          "tableTo": "agents",
++          "columnsFrom": [
++            "org_id",
++            "agent_id"
++          ],
++          "columnsTo": [
++            "org_id",
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {
++        "agent_talk_asks_messageId_agentId_unique": {
++          "name": "agent_talk_asks_messageId_agentId_unique",
++          "nullsNotDistinct": false,
++          "columns": [
++            "message_id",
++            "agent_id"
 +          ]
 +        }
 +      },
@@ -29863,6 +30459,19 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "primaryKey": false,
 +          "notNull": false
 +        },
++        "live_ref": {
++          "name": "live_ref",
++          "type": "jsonb",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "open_thread": {
++          "name": "open_thread",
++          "type": "boolean",
++          "primaryKey": false,
++          "notNull": true,
++          "default": false
++        },
 +        "via": {
 +          "name": "via",
 +          "type": "jsonb",
@@ -32177,6 +32786,18 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "primaryKey": false,
 +          "notNull": false
 +        },
++        "after_issue_id": {
++          "name": "after_issue_id",
++          "type": "uuid",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "after_by": {
++          "name": "after_by",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
 +        "pull_requests": {
 +          "name": "pull_requests",
 +          "type": "jsonb",
@@ -32321,6 +32942,21 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "method": "btree",
 +          "with": {}
 +        },
++        "issues_after_issue_id_index": {
++          "name": "issues_after_issue_id_index",
++          "columns": [
++            {
++              "expression": "after_issue_id",
++              "isExpression": false,
++              "asc": true,
++              "nulls": "last"
++            }
++          ],
++          "isUnique": false,
++          "concurrently": false,
++          "method": "btree",
++          "with": {}
++        },
 +        "issues_conversation_channel_id_index": {
 +          "name": "issues_conversation_channel_id_index",
 +          "columns": [
@@ -32416,6 +33052,19 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +          "tableTo": "issues",
 +          "columnsFrom": [
 +            "parent_issue_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "set null",
++          "onUpdate": "no action"
++        },
++        "issues_after_issue_id_issues_id_fk": {
++          "name": "issues_after_issue_id_issues_id_fk",
++          "tableFrom": "issues",
++          "tableTo": "issues",
++          "columnsFrom": [
++            "after_issue_id"
 +          ],
 +          "columnsTo": [
 +            "id"
@@ -32964,6 +33613,12 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +        "event": {
 +          "name": "event",
 +          "type": "text",
++          "primaryKey": false,
++          "notNull": false
++        },
++        "event_filter": {
++          "name": "event_filter",
++          "type": "jsonb",
 +          "primaryKey": false,
 +          "notNull": false
 +        },
@@ -33605,29 +34260,29 @@ index 0000000000000000000000000000000000000000..6ee2c26f9f18c30780899af9d3dee75b
 +}
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index f58ecf2823535226f2f648db9209a75d2606bf09..4bc5898de18287419f4e91c8703c98cc3701c490 100644
+index 96877b458fba0799c9d97302fb765224d1b55d3d..965022b72c1c5d02cec3fb2effa886e1e60e619d 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2591,6 +2591,13 @@
-       "when": 1795939733125,
-       "tag": "0374_oauth_loopback_return",
+@@ -2745,6 +2745,13 @@
+       "when": 1796412610827,
+       "tag": "0396_task_after",
        "breakpoints": true
 +    },
 +    {
-+      "idx": 372,
++      "idx": 394,
 +      "version": "7",
-+      "when": 1795987262823,
-+      "tag": "0375_slack_messages",
++      "when": 1796458203205,
++      "tag": "0397_slack_messages",
 +      "breakpoints": true
      }
    ]
  }
 \ No newline at end of file
 diff --git a/packages/db/src/schema/connectors.ts b/packages/db/src/schema/connectors.ts
-index 035d3e8c4fb13d7c56cf8ee20e85ad3b4647f23b..bdf66de1a4f30fa262aeb5f1542818abff253bc1 100644
+index cad51f019dc89123b661d1c5d6625f7e23c15864..54c6123fb654682d7849d086038b5eaad08ceaad 100644
 --- a/packages/db/src/schema/connectors.ts
 +++ b/packages/db/src/schema/connectors.ts
-@@ -465,6 +465,40 @@ export const telegramUpdates = pgTable(
+@@ -489,6 +489,40 @@ export const telegramUpdates = pgTable(
    ],
  );
  
@@ -33699,7 +34354,7 @@ index 771364c8b87d94438ce5256f9e3932da0d2cb4e7..e30532a7f974f1470fad534dd495b146
  
  /** Our scope string for a connector scope, as stored in `agent_scopes`: `github:pr.merge`. */
 diff --git a/packages/engine/src/connectors/connections.ts b/packages/engine/src/connectors/connections.ts
-index bde11313533585c6032d4b21dea473c819d3a3ab..6ebc5773c381e0db50acfc33feaebb1f6a72e28e 100644
+index 8fee8f3c6e5710c071f69ae67c263769f7fadef9..c4d002a2d98724daeeed0663cc4db66c90f6027c 100644
 --- a/packages/engine/src/connectors/connections.ts
 +++ b/packages/engine/src/connectors/connections.ts
 @@ -204,6 +204,8 @@ export interface ConnectionSecret {
@@ -33738,7 +34393,7 @@ index bde11313533585c6032d4b21dea473c819d3a3ab..6ebc5773c381e0db50acfc33feaebb1f
      ? ((await nativeAccount(deps, input.connector, secret)) ??
        (await gitAccount(deps, input.connector, serverUrl, secret, input.personal === true)))
 diff --git a/packages/engine/src/connectors/listing.ts b/packages/engine/src/connectors/listing.ts
-index 6e1280c5f58522606aa1c3fdc6d82efb5dea94cc..64ea60df1c5db012b961954bbadbca13d979d68a 100644
+index f6e484dc0f9e6bb1890f92ea9881eafaff02e226..af8ac8078a193f77d61bf71c5fa8a72ea4bc03c4 100644
 --- a/packages/engine/src/connectors/listing.ts
 +++ b/packages/engine/src/connectors/listing.ts
 @@ -28,6 +28,7 @@ export const CONNECTOR_BRANDS: Record<string, { file: string; color: string | nu
@@ -34347,10 +35002,10 @@ index 0000000000000000000000000000000000000000..9c258d1ba38a3c066ddb7db5bfa2e89b
 +  },
 +};
 diff --git a/packages/engine/src/connectors/sites.ts b/packages/engine/src/connectors/sites.ts
-index df4af29cfa5ff7ed148c79c030b8e30c1f203af8..ac7c4ff3e534b3e9c0380c24dd76fce709d98d4a 100644
+index d89e13d320837c27a9831d59f1539d10a02891d4..2ae509a01122aa23a869a65e0344b0f7e1e66a15 100644
 --- a/packages/engine/src/connectors/sites.ts
 +++ b/packages/engine/src/connectors/sites.ts
-@@ -85,6 +85,7 @@ export const CONNECTOR_SITES: Record<string, readonly string[]> = {
+@@ -86,6 +86,7 @@ export const CONNECTOR_SITES: Record<string, readonly string[]> = {
    reddit: ["reddit.com"],
    whatsapp: ["web.whatsapp.com"],
    telegram: ["web.telegram.org"],
@@ -34359,7 +35014,7 @@ index df4af29cfa5ff7ed148c79c030b8e30c1f203af8..ac7c4ff3e534b3e9c0380c24dd76fce7
    threads: ["threads.com", "threads.net"],
    tiktok: ["tiktok.com"],
 diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
-index 8b25c0a7954b4b0a91ec8d2ced159399da444a3a..20c9db196b0fe3cf4492da161331cdea91b125ec 100644
+index 5277d5334e6b3c289f84aca2568219c807a70e77..f96f3d8b188255208c192909a5433475c0633ce5 100644
 --- a/packages/engine/src/index.ts
 +++ b/packages/engine/src/index.ts
 @@ -91,6 +91,7 @@ export * from "./connectors/listing";
@@ -34371,10 +35026,10 @@ index 8b25c0a7954b4b0a91ec8d2ced159399da444a3a..20c9db196b0fe3cf4492da161331cdea
  export * from "./connectors/oauth-mcp";
  export * from "./connectors/oauth-return";
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 885ef89e3a1c0179f634ed526dda4235b469d49b..077478a67c2febe8ea9edd84c5a9311e05333958 100644
+index b79384d472d336a57f826e1931c1d289b5416b65..10169667de24d18f942f62d2c3dc916b3e51ce66 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -173,6 +173,8 @@ export const ROUTINE_EVENTS = [
+@@ -186,6 +186,8 @@ export const ROUTINE_EVENTS = [
    "webhook.received",
    /** A message to the workspace's Telegram bot: a private chat with it, or one that mentions or answers it (ADR 0170). */
    "telegram.message",
@@ -34384,10 +35039,10 @@ index 885ef89e3a1c0179f634ed526dda4235b469d49b..077478a67c2febe8ea9edd84c5a9311e
  export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
  /**
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index c39902c8ca7ce12a0aa61f04bc70e1a3c78eeec4..2363882012bc4c64567e01916b7eda244fb32f58 100644
+index c640f87a9cb451ff6eafe57c9f3971294e266e68..6ba2a29c725a5d84e9729ebf0eb8b89955f0dcc8 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
-@@ -186,6 +186,7 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+@@ -189,6 +189,7 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
    "webhook.received": "its webhook address is called",
    "telegram.message":
      "someone writes to the workspace's Telegram bot (a private chat, or a mention or reply in a group)",
@@ -34396,7 +35051,7 @@ index c39902c8ca7ce12a0aa61f04bc70e1a3c78eeec4..2363882012bc4c64567e01916b7eda24
  
  /** The zone a routine's times are read in (schedules and one-offs have their own). */
 diff --git a/packages/engine/src/workspace-reset.ts b/packages/engine/src/workspace-reset.ts
-index c8988505dceff5c4cb55f493515fcd56f1ce5493..2fe23631f569a017aa18e599c30bc51f1d588e84 100644
+index 6f5c2a8c8545809d93d2f50eb49490663e886e9d..ae48536d473ee0f7d1bf4dd1ab6d0422df1cb101 100644
 --- a/packages/engine/src/workspace-reset.ts
 +++ b/packages/engine/src/workspace-reset.ts
 @@ -230,6 +230,7 @@ export const RESET_ERASES = [
@@ -34654,10 +35309,10 @@ index 0000000000000000000000000000000000000000..9d8f027f0918f152cb075b1a570bc71c
 +  expect(m.features.agent_view.suggested_prompts.length).toBeLessThanOrEqual(4);
 +});
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 32356a0edf933c98a15b3aba5f6676a527737b6a..177317f6df32bea3325b0efb8b9e82b5c5089cb8 100644
+index 2ee0858a77b71f053ea1cfb9c012041e8b2ec2bc..680f9b91ec056d6e2af5bdd8142313d4cc5962d2 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -9210,6 +9210,14 @@ export const en = {
+@@ -9550,6 +9550,14 @@ export const en = {
        label: "Write tools",
        description: "Use the write tools. Those marked sensitive always ask for approval.",
      },
@@ -34672,15 +35327,15 @@ index 32356a0edf933c98a15b3aba5f6676a527737b6a..177317f6df32bea3325b0efb8b9e82b5
      telegram_messages_read: {
        label: "Read messages",
        description: "List the bot's chats and read what people wrote to it or where it is.",
-@@ -10149,6 +10157,7 @@ export const en = {
+@@ -10507,6 +10515,7 @@ export const en = {
        "issue.created": "Task created in agentes",
        "deploy.succeeded": "Deploy finished",
        "telegram.message": "Message to the Telegram bot",
 +      "slack.message": "Message to Slack",
      },
      when: { event: "When: {{event}}" },
-     form: {
-@@ -15039,6 +15048,10 @@ export const en = {
+     /** A GitHub pull request routine's filters, under its event in the form. */
+@@ -15591,6 +15600,10 @@ export const en = {
          ask: "Sending messages always asks for your approval",
        },
        database: { "1": "See the tables", "2": "Query the data to answer", "3": "Never changes anything" },
@@ -34691,7 +35346,7 @@ index 32356a0edf933c98a15b3aba5f6676a527737b6a..177317f6df32bea3325b0efb8b9e82b5
        telegram: {
          "1": "Read what people write to the bot",
          "2": "Send messages and files as the bot",
-@@ -15223,6 +15236,7 @@ export const en = {
+@@ -15774,6 +15787,7 @@ export const en = {
        pinterest: "Pinterest pins, boards and analytics.",
        reddit: "Reddit posts, comments and communities.",
        whatsapp: "WhatsApp Business messages and templates.",
@@ -34699,7 +35354,7 @@ index 32356a0edf933c98a15b3aba5f6676a527737b6a..177317f6df32bea3325b0efb8b9e82b5
        telegram: "A Telegram bot of yours: its chats, groups and channels.",
        x: "Posts on your X account: write, read mentions and search.",
        threads: "Posts and replies on your Threads account.",
-@@ -16409,6 +16423,14 @@ export const en = {
+@@ -16973,6 +16987,14 @@ export const en = {
          git: "The token the server takes as git's password. If it wants a username, type username:token.",
        },
      },
@@ -34715,10 +35370,10 @@ index 32356a0edf933c98a15b3aba5f6676a527737b6a..177317f6df32bea3325b0efb8b9e82b5
        token: "Bot token",
        steps:
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 4f72527ee24cfc8ebb626a135141e673020745fe..e68efa0516d47811cb6fad35bef46bf3903b5d9a 100644
+index dfabe79cf9dabd53a2b0791030f9fc316ddbe7ce..91e96ee01f9d8675b05cf3463a6271459b16fcaf 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -8562,6 +8562,14 @@
+@@ -8786,6 +8786,14 @@
        "label": "Schreib-Tools",
        "description": "Die Schreib-Tools nutzen. Als sensibel markierte fragen immer nach Freigabe."
      },
@@ -34733,7 +35388,7 @@ index 4f72527ee24cfc8ebb626a135141e673020745fe..e68efa0516d47811cb6fad35bef46bf3
      "telegram_messages_read": {
        "label": "Nachrichten lesen",
        "description": "Die Chats des Bots auflisten und lesen, was Leute ihm oder dort geschrieben haben, wo er ist."
-@@ -9502,6 +9510,9 @@
+@@ -9742,6 +9750,9 @@
        },
        "telegram": {
          "message": "Nachricht an den Telegram-Bot"
@@ -34743,7 +35398,7 @@ index 4f72527ee24cfc8ebb626a135141e673020745fe..e68efa0516d47811cb6fad35bef46bf3
        }
      },
      "when": {
-@@ -14518,6 +14529,10 @@
+@@ -14902,6 +14913,10 @@
          "2": "Daten abfragen, um zu antworten",
          "3": "Ändert nie etwas"
        },
@@ -34754,7 +35409,7 @@ index 4f72527ee24cfc8ebb626a135141e673020745fe..e68efa0516d47811cb6fad35bef46bf3
        "telegram": {
          "1": "Lesen, was Leute dem Bot schreiben",
          "2": "Nachrichten und Dateien als Bot senden",
-@@ -14695,6 +14710,7 @@
+@@ -15078,6 +15093,7 @@
        "pinterest": "Pins, Pinnwände und Statistiken auf Pinterest.",
        "reddit": "Beiträge, Kommentare und Communitys auf Reddit.",
        "whatsapp": "Nachrichten und Vorlagen von WhatsApp Business.",
@@ -34762,7 +35417,7 @@ index 4f72527ee24cfc8ebb626a135141e673020745fe..e68efa0516d47811cb6fad35bef46bf3
        "telegram": "Ein eigener Telegram-Bot: seine Chats, Gruppen und Kanäle.",
        "x": "Beiträge auf deinem X-Konto: schreiben, Erwähnungen lesen und suchen.",
        "threads": "Beiträge und Antworten auf deinem Threads-Konto.",
-@@ -15836,6 +15852,13 @@
+@@ -16231,6 +16247,13 @@
          "git": "Das Token, das der Server als Git-Passwort annimmt. Wenn er einen Benutzernamen verlangt, gib username:token ein."
        }
      },
@@ -34777,10 +35432,10 @@ index 4f72527ee24cfc8ebb626a135141e673020745fe..e68efa0516d47811cb6fad35bef46bf3
        "token": "Bot-Token",
        "steps": "Öffne in Telegram @BotFather, sende /newbot, wähle einen Namen und einen Benutzernamen, der auf „bot“ endet, und füge hier das Token ein, das er dir gibt. Um eine Gruppe zu lesen, füge den Bot hinzu. Um in einem Kanal zu posten, mach ihn dort zum Admin."
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -34799,7 +35454,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -34809,7 +35464,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -34822,7 +35477,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -34832,7 +35487,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -34855,10 +35510,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index d28fd3ac38ad3f2a1178cfbd0561ee6de2a3ddaf..cb47a9c132fb557b917140653e779050e4a5f6b5 100644
+index f55e35d6f7da32ca408106a01dea7756fc1ac9ed..7cf0ce411733d8cd02995efe204a0b44bcd58c5f 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -8810,6 +8810,14 @@
+@@ -9044,6 +9044,14 @@
        "label": "Herramientas de escritura",
        "description": "Usar las herramientas de escritura. Las marcadas como sensibles siempre piden aprobación."
      },
@@ -34873,7 +35528,7 @@ index d28fd3ac38ad3f2a1178cfbd0561ee6de2a3ddaf..cb47a9c132fb557b917140653e779050
      "telegram_messages_read": {
        "label": "Leer mensajes",
        "description": "Listar los chats del bot y leer lo que la gente le escribió o donde está."
-@@ -9778,6 +9786,9 @@
+@@ -10028,6 +10036,9 @@
        },
        "telegram": {
          "message": "Mensaje al bot de Telegram"
@@ -34883,7 +35538,7 @@ index d28fd3ac38ad3f2a1178cfbd0561ee6de2a3ddaf..cb47a9c132fb557b917140653e779050
        }
      },
      "when": {
-@@ -14966,6 +14977,10 @@
+@@ -15361,6 +15372,10 @@
          "2": "Consultar los datos para responder",
          "3": "Nunca cambia nada"
        },
@@ -34894,7 +35549,7 @@ index d28fd3ac38ad3f2a1178cfbd0561ee6de2a3ddaf..cb47a9c132fb557b917140653e779050
        "telegram": {
          "1": "Leer lo que la gente le escribe al bot",
          "2": "Enviar mensajes y archivos como el bot",
-@@ -15148,6 +15163,7 @@
+@@ -15542,6 +15557,7 @@
        "pinterest": "Pines, tableros y estadísticas de Pinterest.",
        "reddit": "Publicaciones, comentarios y comunidades de Reddit.",
        "whatsapp": "Mensajes y plantillas de WhatsApp Business.",
@@ -34902,7 +35557,7 @@ index d28fd3ac38ad3f2a1178cfbd0561ee6de2a3ddaf..cb47a9c132fb557b917140653e779050
        "telegram": "Un bot tuyo de Telegram: sus chats, grupos y canales.",
        "x": "Publicaciones en tu cuenta de X: escribir, leer menciones y buscar.",
        "threads": "Publicaciones y respuestas en tu cuenta de Threads.",
-@@ -16308,6 +16324,13 @@
+@@ -16714,6 +16730,13 @@
          "git": "El token que el servidor acepta como contraseña de git. Si pide un usuario, escribe username:token."
        }
      },
@@ -34917,10 +35572,10 @@ index d28fd3ac38ad3f2a1178cfbd0561ee6de2a3ddaf..cb47a9c132fb557b917140653e779050
        "token": "Token del bot",
        "steps": "En Telegram, abre @BotFather, envía /newbot, elige un nombre y un usuario que termine en «bot» y pega aquí el token que te dé. Para leer un grupo, añade el bot. Para publicar en un canal, hazlo admin allí."
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -34939,7 +35594,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -34949,7 +35604,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -34962,7 +35617,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -34972,7 +35627,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -34995,10 +35650,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 944e99d5e22f3bb0570c368cb7a83b39229d517b..d06a5286b6421d5d9fa2cf67c69ebeb1d9bc077f 100644
+index d8462e3225cf485e15ab96a892ba1d7ad6f351b4..b78f6a7d7affd09a96d968fa1797680163e3139d 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -8863,6 +8863,14 @@
+@@ -9097,6 +9097,14 @@
        "label": "Outils d'écriture",
        "description": "Utiliser les outils d'écriture. Ceux marqués sensibles demandent toujours une approbation."
      },
@@ -35013,7 +35668,7 @@ index 944e99d5e22f3bb0570c368cb7a83b39229d517b..d06a5286b6421d5d9fa2cf67c69ebeb1
      "telegram_messages_read": {
        "label": "Lire les messages",
        "description": "Lister les discussions du bot et lire ce qu'on lui a écrit ou là où il se trouve."
-@@ -9831,6 +9839,9 @@
+@@ -10081,6 +10089,9 @@
        },
        "telegram": {
          "message": "Message au bot Telegram"
@@ -35023,7 +35678,7 @@ index 944e99d5e22f3bb0570c368cb7a83b39229d517b..d06a5286b6421d5d9fa2cf67c69ebeb1
        }
      },
      "when": {
-@@ -15045,6 +15056,10 @@
+@@ -15440,6 +15451,10 @@
          "2": "Interroger les données pour répondre",
          "3": "Ne modifie jamais rien"
        },
@@ -35034,7 +35689,7 @@ index 944e99d5e22f3bb0570c368cb7a83b39229d517b..d06a5286b6421d5d9fa2cf67c69ebeb1
        "telegram": {
          "1": "Lire ce qu'on écrit au bot",
          "2": "Envoyer des messages et des fichiers en tant que bot",
-@@ -15227,6 +15242,7 @@
+@@ -15621,6 +15636,7 @@
        "pinterest": "Épingles, tableaux et statistiques Pinterest.",
        "reddit": "Publications, commentaires et communautés Reddit.",
        "whatsapp": "Messages et modèles WhatsApp Business.",
@@ -35042,7 +35697,7 @@ index 944e99d5e22f3bb0570c368cb7a83b39229d517b..d06a5286b6421d5d9fa2cf67c69ebeb1
        "telegram": "Un bot Telegram à vous : ses discussions, groupes et canaux.",
        "x": "Les posts de votre compte X : écrire, lire les mentions et chercher.",
        "threads": "Les posts et réponses de votre compte Threads.",
-@@ -16387,6 +16403,13 @@
+@@ -16793,6 +16809,13 @@
          "git": "Le jeton que le serveur accepte comme mot de passe git. S’il demande un nom d’utilisateur, saisissez username:token."
        }
      },
@@ -35057,10 +35712,10 @@ index 944e99d5e22f3bb0570c368cb7a83b39229d517b..d06a5286b6421d5d9fa2cf67c69ebeb1
        "token": "Jeton du bot",
        "steps": "Dans Telegram, ouvrez @BotFather, envoyez /newbot, choisissez un nom et un identifiant qui finit par « bot », puis collez ici le jeton qu'il vous donne. Pour lire un groupe, ajoutez-y le bot. Pour publier dans un canal, faites-en un admin."
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35079,7 +35734,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35089,7 +35744,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35102,7 +35757,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35112,7 +35767,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35135,10 +35790,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 2d5c7e33b4f65c3c6ad29cfe932f1546b45b3705..8a80cb73280d3f52b86b58363c88cdfd2f739459 100644
+index 3bde68249978e1b68eeb1302870b545b434194c5..1f9ea8d2bbcf6476b0c90ad735ef95820ce4d884 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -8256,6 +8256,14 @@
+@@ -8470,6 +8470,14 @@
        "label": "Alat tulis",
        "description": "Pakai alat tulis. Yang ditandai sensitif selalu minta persetujuan."
      },
@@ -35153,7 +35808,7 @@ index 2d5c7e33b4f65c3c6ad29cfe932f1546b45b3705..8a80cb73280d3f52b86b58363c88cdfd
      "telegram_messages_read": {
        "label": "Baca pesan",
        "description": "Daftar obrolan bot dan baca apa yang orang tulis kepadanya atau di tempat ia berada."
-@@ -9186,6 +9194,9 @@
+@@ -9416,6 +9424,9 @@
        },
        "telegram": {
          "message": "Pesan ke bot Telegram"
@@ -35163,7 +35818,7 @@ index 2d5c7e33b4f65c3c6ad29cfe932f1546b45b3705..8a80cb73280d3f52b86b58363c88cdfd
        }
      },
      "when": {
-@@ -13992,6 +14003,10 @@
+@@ -14365,6 +14376,10 @@
          "2": "Menjalankan query ke data untuk menjawab",
          "3": "Tidak pernah mengubah apa pun"
        },
@@ -35174,7 +35829,7 @@ index 2d5c7e33b4f65c3c6ad29cfe932f1546b45b3705..8a80cb73280d3f52b86b58363c88cdfd
        "telegram": {
          "1": "Baca apa yang orang tulis ke bot",
          "2": "Kirim pesan dan file sebagai bot",
-@@ -14164,6 +14179,7 @@
+@@ -14536,6 +14551,7 @@
        "pinterest": "Pin, papan, dan analitik Pinterest.",
        "reddit": "Postingan, komentar, dan komunitas Reddit.",
        "whatsapp": "Pesan dan template WhatsApp Business.",
@@ -35182,7 +35837,7 @@ index 2d5c7e33b4f65c3c6ad29cfe932f1546b45b3705..8a80cb73280d3f52b86b58363c88cdfd
        "telegram": "Bot Telegram milik Anda: obrolan, grup, dan kanalnya.",
        "x": "Postingan di akun X Anda: menulis, membaca sebutan, dan mencari.",
        "threads": "Postingan dan balasan di akun Threads Anda.",
-@@ -15284,6 +15300,13 @@
+@@ -15668,6 +15684,13 @@
          "git": "Token yang diterima server sebagai kata sandi git. Jika server meminta nama pengguna, ketik username:token."
        }
      },
@@ -35197,10 +35852,10 @@ index 2d5c7e33b4f65c3c6ad29cfe932f1546b45b3705..8a80cb73280d3f52b86b58363c88cdfd
        "token": "Token bot",
        "steps": "Di Telegram, buka @BotFather, kirim /newbot, pilih nama dan username yang berakhiran “bot”, lalu tempel token yang diberikannya di sini. Untuk membaca grup, tambahkan bot ke grup itu. Untuk memposting di kanal, jadikan admin di sana."
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35219,7 +35874,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35229,7 +35884,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35242,7 +35897,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35252,7 +35907,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35275,10 +35930,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 083df243302ceadc52bf45eddc358f35453078f4..62c4a79ecbca380d7440c3c01c6292aecd2179d8 100644
+index 8579da65a16af9ed8ff0d8f6ebc55caa51069f93..3031aeb80c53c1286daafc2a07a593be19183956 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -8878,6 +8878,14 @@
+@@ -9113,6 +9113,14 @@
        "label": "Strumenti di scrittura",
        "description": "Usare gli strumenti di scrittura. Quelli segnati come sensibili chiedono sempre l'approvazione."
      },
@@ -35293,7 +35948,7 @@ index 083df243302ceadc52bf45eddc358f35453078f4..62c4a79ecbca380d7440c3c01c6292ae
      "telegram_messages_read": {
        "label": "Leggere i messaggi",
        "description": "Elencare le chat del bot e leggere cosa gli hanno scritto o dove si trova."
-@@ -9843,6 +9851,9 @@
+@@ -10094,6 +10102,9 @@
        },
        "telegram": {
          "message": "Messaggio al bot di Telegram"
@@ -35303,7 +35958,7 @@ index 083df243302ceadc52bf45eddc358f35453078f4..62c4a79ecbca380d7440c3c01c6292ae
        }
      },
      "when": {
-@@ -15065,6 +15076,10 @@
+@@ -15461,6 +15472,10 @@
          "2": "Interrogare i dati per rispondere",
          "3": "Non modifica mai nulla"
        },
@@ -35314,7 +35969,7 @@ index 083df243302ceadc52bf45eddc358f35453078f4..62c4a79ecbca380d7440c3c01c6292ae
        "telegram": {
          "1": "Leggere cosa scrivono al bot",
          "2": "Inviare messaggi e file come bot",
-@@ -15247,6 +15262,7 @@
+@@ -15642,6 +15657,7 @@
        "pinterest": "Pin, bacheche e statistiche di Pinterest.",
        "reddit": "Post, commenti e community di Reddit.",
        "whatsapp": "Messaggi e modelli di WhatsApp Business.",
@@ -35322,7 +35977,7 @@ index 083df243302ceadc52bf45eddc358f35453078f4..62c4a79ecbca380d7440c3c01c6292ae
        "telegram": "Un tuo bot di Telegram: le sue chat, i gruppi e i canali.",
        "x": "I post del tuo account X: scrivere, leggere le menzioni e cercare.",
        "threads": "Post e risposte sul tuo account Threads.",
-@@ -16407,6 +16423,13 @@
+@@ -16814,6 +16830,13 @@
          "git": "Il token che il server accetta come password di git. Se chiede un nome utente, scrivi username:token."
        }
      },
@@ -35337,10 +35992,10 @@ index 083df243302ceadc52bf45eddc358f35453078f4..62c4a79ecbca380d7440c3c01c6292ae
        "token": "Token del bot",
        "steps": "In Telegram apri @BotFather, invia /newbot, scegli un nome e un username che finisca con “bot”, poi incolla qui il token che ti dà. Per leggere un gruppo aggiungi il bot. Per pubblicare in un canale rendilo admin."
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35359,7 +36014,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35369,7 +36024,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35382,7 +36037,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35392,7 +36047,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35415,10 +36070,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index ce44b701f3c7237d891809415dc51879ab311184..75754552391e59792f0847ce060083e632b7a97e 100644
+index 5bd4a189c672e6956c642588c736d3f5bb384e2a..0ace9795b7a6c74be30dd67402169853d60f2fef 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -8221,6 +8221,14 @@
+@@ -8435,6 +8435,14 @@
        "label": "書き込みツール",
        "description": "書き込みツールを使います。重要とマークされたものは必ず承認を求めます。"
      },
@@ -35433,7 +36088,7 @@ index ce44b701f3c7237d891809415dc51879ab311184..75754552391e59792f0847ce060083e6
      "telegram_messages_read": {
        "label": "メッセージを読む",
        "description": "ボットのチャットを一覧し、ボット宛てやボットがいる場所で書かれた内容を読みます。"
-@@ -9142,6 +9150,9 @@
+@@ -9372,6 +9380,9 @@
        },
        "telegram": {
          "message": "Telegramボットへのメッセージ"
@@ -35443,7 +36098,7 @@ index ce44b701f3c7237d891809415dc51879ab311184..75754552391e59792f0847ce060083e6
        }
      },
      "when": {
-@@ -13932,6 +13943,10 @@
+@@ -14305,6 +14316,10 @@
          "2": "データにクエリして答える",
          "3": "何も変更しません"
        },
@@ -35454,7 +36109,7 @@ index ce44b701f3c7237d891809415dc51879ab311184..75754552391e59792f0847ce060083e6
        "telegram": {
          "1": "ボット宛てのメッセージを読む",
          "2": "ボットとしてメッセージやファイルを送る",
-@@ -14104,6 +14119,7 @@
+@@ -14476,6 +14491,7 @@
        "pinterest": "Pinterestのピン、ボード、アナリティクス。",
        "reddit": "Redditの投稿、コメント、コミュニティ。",
        "whatsapp": "WhatsApp Businessのメッセージとテンプレート。",
@@ -35462,7 +36117,7 @@ index ce44b701f3c7237d891809415dc51879ab311184..75754552391e59792f0847ce060083e6
        "telegram": "あなたのTelegramボット：そのチャット、グループ、チャンネル。",
        "x": "Xアカウントのポスト：投稿、メンションの確認、検索。",
        "threads": "Threadsアカウントの投稿と返信。",
-@@ -15224,6 +15240,13 @@
+@@ -15608,6 +15624,13 @@
          "git": "サーバーが git のパスワードとして受け付けるトークン。ユーザー名が必要な場合は username:token と入力します。"
        }
      },
@@ -35477,10 +36132,10 @@ index ce44b701f3c7237d891809415dc51879ab311184..75754552391e59792f0847ce060083e6
        "token": "ボットのトークン",
        "steps": "Telegramで@BotFatherを開き、/newbotを送信し、名前と「bot」で終わるユーザー名を決めて、表示されたトークンをここに貼り付けます。グループを読むにはボットを追加し、チャンネルに投稿するにはそこで管理者にします。"
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35499,7 +36154,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35509,7 +36164,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35522,7 +36177,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35532,7 +36187,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35555,10 +36210,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index fc599fd9812b268351ba9547cbcf483dac2c0352..2e40011ee8df6dd2ec3f68e7b0bde9ddff740d60 100644
+index cf4f5934acb51c85a94ddd7e10443018f91c1ea8..a73acd05f40f4b446df0a6466b2d9e743e543a8e 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -8218,6 +8218,14 @@
+@@ -8432,6 +8432,14 @@
        "label": "쓰기 도구",
        "description": "쓰기 도구를 사용해요. 민감하다고 표시된 도구는 항상 승인을 요청해요."
      },
@@ -35573,7 +36228,7 @@ index fc599fd9812b268351ba9547cbcf483dac2c0352..2e40011ee8df6dd2ec3f68e7b0bde9dd
      "telegram_messages_read": {
        "label": "메시지 읽기",
        "description": "봇의 채팅을 나열하고, 사람들이 봇에게 또는 봇이 있는 곳에 쓴 내용을 읽습니다."
-@@ -9139,6 +9147,9 @@
+@@ -9369,6 +9377,9 @@
        },
        "telegram": {
          "message": "텔레그램 봇에게 온 메시지"
@@ -35583,7 +36238,7 @@ index fc599fd9812b268351ba9547cbcf483dac2c0352..2e40011ee8df6dd2ec3f68e7b0bde9dd
        }
      },
      "when": {
-@@ -13926,6 +13937,10 @@
+@@ -14299,6 +14310,10 @@
          "2": "데이터를 조회해 답변하기",
          "3": "아무것도 변경하지 않음"
        },
@@ -35594,7 +36249,7 @@ index fc599fd9812b268351ba9547cbcf483dac2c0352..2e40011ee8df6dd2ec3f68e7b0bde9dd
        "telegram": {
          "1": "사람들이 봇에게 쓴 내용 읽기",
          "2": "봇으로 메시지와 파일 보내기",
-@@ -14098,6 +14113,7 @@
+@@ -14470,6 +14485,7 @@
        "pinterest": "Pinterest 핀, 보드, 분석.",
        "reddit": "Reddit 게시물, 댓글, 커뮤니티.",
        "whatsapp": "WhatsApp Business 메시지와 템플릿.",
@@ -35602,7 +36257,7 @@ index fc599fd9812b268351ba9547cbcf483dac2c0352..2e40011ee8df6dd2ec3f68e7b0bde9dd
        "telegram": "내 텔레그램 봇: 채팅, 그룹, 채널.",
        "x": "내 X 계정의 게시물: 작성, 멘션 읽기, 검색.",
        "threads": "내 Threads 계정의 게시물과 답글.",
-@@ -15218,6 +15234,13 @@
+@@ -15602,6 +15618,13 @@
          "git": "서버가 git 비밀번호로 받는 토큰입니다. 사용자 이름이 필요하면 username:token으로 입력하세요."
        }
      },
@@ -35617,10 +36272,10 @@ index fc599fd9812b268351ba9547cbcf483dac2c0352..2e40011ee8df6dd2ec3f68e7b0bde9dd
        "token": "봇 토큰",
        "steps": "텔레그램에서 @BotFather를 열고 /newbot을 보낸 뒤, 이름과 “bot”으로 끝나는 사용자 이름을 정하고 받은 토큰을 여기에 붙여 넣으세요. 그룹을 읽으려면 봇을 추가하고, 채널에 게시하려면 그곳의 관리자로 지정하세요."
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35639,7 +36294,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35649,7 +36304,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35662,7 +36317,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35672,7 +36327,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35695,10 +36350,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index b9ecabce2736e6c2bd0284e19ca6549d3809f759..81959daac5c7ba6529cc04b7467b788bccf5ac80 100644
+index dc2764f77bd729b7d689c7804a9859252ffb7e61..4983622116e064ff0d10377333bb64d5a46f4f0a 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -8597,6 +8597,14 @@
+@@ -8821,6 +8821,14 @@
        "label": "Schrijftools",
        "description": "De schrijftools gebruiken. Tools die als gevoelig zijn gemarkeerd, vragen altijd om goedkeuring."
      },
@@ -35713,7 +36368,7 @@ index b9ecabce2736e6c2bd0284e19ca6549d3809f759..81959daac5c7ba6529cc04b7467b788b
      "telegram_messages_read": {
        "label": "Berichten lezen",
        "description": "De chats van de bot tonen en lezen wat mensen hem schreven of waar hij zit."
-@@ -9543,6 +9551,9 @@
+@@ -9783,6 +9791,9 @@
        },
        "telegram": {
          "message": "Bericht aan de Telegram-bot"
@@ -35723,7 +36378,7 @@ index b9ecabce2736e6c2bd0284e19ca6549d3809f759..81959daac5c7ba6529cc04b7467b788b
        }
      },
      "when": {
-@@ -14583,6 +14594,10 @@
+@@ -14967,6 +14978,10 @@
          "2": "De data bevragen om te antwoorden",
          "3": "Wijzigt nooit iets"
        },
@@ -35734,7 +36389,7 @@ index b9ecabce2736e6c2bd0284e19ca6549d3809f759..81959daac5c7ba6529cc04b7467b788b
        "telegram": {
          "1": "Lezen wat mensen de bot schrijven",
          "2": "Berichten en bestanden als de bot sturen",
-@@ -14760,6 +14775,7 @@
+@@ -15143,6 +15158,7 @@
        "pinterest": "Pins, borden en statistieken op Pinterest.",
        "reddit": "Posts, reacties en community's op Reddit.",
        "whatsapp": "Berichten en sjablonen van WhatsApp Business.",
@@ -35742,7 +36397,7 @@ index b9ecabce2736e6c2bd0284e19ca6549d3809f759..81959daac5c7ba6529cc04b7467b788b
        "telegram": "Een eigen Telegram-bot: zijn chats, groepen en kanalen.",
        "x": "Posts op je X-account: schrijven, vermeldingen lezen en zoeken.",
        "threads": "Posts en reacties op je Threads-account.",
-@@ -15901,6 +15917,13 @@
+@@ -16296,6 +16312,13 @@
          "git": "Het token dat de server als git-wachtwoord accepteert. Als hij een gebruikersnaam wil, typ je username:token."
        }
      },
@@ -35757,10 +36412,10 @@ index b9ecabce2736e6c2bd0284e19ca6549d3809f759..81959daac5c7ba6529cc04b7467b788b
        "token": "Bottoken",
        "steps": "Open in Telegram @BotFather, stuur /newbot, kies een naam en een gebruikersnaam die op “bot” eindigt en plak hier de token die je krijgt. Om een groep te lezen, voeg je de bot toe. Om in een kanaal te posten, maak je hem daar admin."
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35779,7 +36434,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35789,7 +36444,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35802,7 +36457,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35812,7 +36467,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35835,10 +36490,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 28c75b8b092cc66bdb488c3dc78285a3bd18e456..14521937ae8ab8920aee291a5e585a71355fa269 100644
+index bb93971182def8d27c007b16d2deb7162b6819d0..d8dd8480354450e1dc721a26999cecade32bac96 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -9163,6 +9163,14 @@
+@@ -9408,6 +9408,14 @@
        "label": "Narzędzia do zapisu",
        "description": "Korzystanie z narzędzi do zapisu. Te oznaczone jako wrażliwe zawsze proszą o zatwierdzenie."
      },
@@ -35853,7 +36508,7 @@ index 28c75b8b092cc66bdb488c3dc78285a3bd18e456..14521937ae8ab8920aee291a5e585a71
      "telegram_messages_read": {
        "label": "Czytanie wiadomości",
        "description": "Lista czatów bota i odczyt tego, co ludzie do niego napisali lub tam, gdzie jest."
-@@ -10140,6 +10148,9 @@
+@@ -10401,6 +10409,9 @@
        },
        "telegram": {
          "message": "Wiadomość do bota w Telegramie"
@@ -35863,7 +36518,7 @@ index 28c75b8b092cc66bdb488c3dc78285a3bd18e456..14521937ae8ab8920aee291a5e585a71
        }
      },
      "when": {
-@@ -15586,6 +15597,10 @@
+@@ -15993,6 +16004,10 @@
          "2": "Zapytania do danych, żeby odpowiedzieć",
          "3": "Nigdy niczego nie zmienia"
        },
@@ -35874,7 +36529,7 @@ index 28c75b8b092cc66bdb488c3dc78285a3bd18e456..14521937ae8ab8920aee291a5e585a71
        "telegram": {
          "1": "Czytanie tego, co ludzie piszą do bota",
          "2": "Wysyłanie wiadomości i plików jako bot",
-@@ -15773,6 +15788,7 @@
+@@ -16179,6 +16194,7 @@
        "pinterest": "Piny, tablice i statystyki na Pintereście.",
        "reddit": "Posty, komentarze i społeczności na Reddicie.",
        "whatsapp": "Wiadomości i szablony WhatsApp Business.",
@@ -35882,7 +36537,7 @@ index 28c75b8b092cc66bdb488c3dc78285a3bd18e456..14521937ae8ab8920aee291a5e585a71
        "telegram": "Twój bot w Telegramie: jego czaty, grupy i kanały.",
        "x": "Posty na Twoim koncie X: pisanie, czytanie wzmianek i wyszukiwanie.",
        "threads": "Posty i odpowiedzi na Twoim koncie Threads.",
-@@ -16956,6 +16972,13 @@
+@@ -17374,6 +17390,13 @@
          "git": "Token, który serwer przyjmuje jako hasło git. Jeśli wymaga nazwy użytkownika, wpisz username:token."
        }
      },
@@ -35897,10 +36552,10 @@ index 28c75b8b092cc66bdb488c3dc78285a3bd18e456..14521937ae8ab8920aee291a5e585a71
        "token": "Token bota",
        "steps": "W Telegramie otwórz @BotFather, wyślij /newbot, wybierz nazwę i nazwę użytkownika kończącą się na „bot”, a potem wklej tu otrzymany token. Aby czytać grupę, dodaj do niej bota. Aby publikować na kanale, zrób go tam administratorem."
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -35919,7 +36574,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -35929,7 +36584,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -35942,7 +36597,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -35952,7 +36607,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -35975,10 +36630,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index dee87a0ecc9706e330687d8a49e32eddf8bb5e25..8a965d3f30f38c27e03e16f5813bd999fdfd0cea 100644
+index edd923658651b360a7a789f05a917039223c6327..56709544353428c543b3e7f0dbcfd0db354ea664 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -9123,6 +9123,14 @@
+@@ -9368,6 +9368,14 @@
        "label": "Инструменты записи",
        "description": "Пользоваться инструментами записи. Отмеченные как чувствительные всегда требуют одобрения."
      },
@@ -35993,7 +36648,7 @@ index dee87a0ecc9706e330687d8a49e32eddf8bb5e25..8a965d3f30f38c27e03e16f5813bd999
      "telegram_messages_read": {
        "label": "Читать сообщения",
        "description": "Показывать чаты бота и читать, что люди написали ему или там, где он есть."
-@@ -10109,6 +10117,9 @@
+@@ -10370,6 +10378,9 @@
        },
        "telegram": {
          "message": "Сообщение боту в Telegram"
@@ -36003,7 +36658,7 @@ index dee87a0ecc9706e330687d8a49e32eddf8bb5e25..8a965d3f30f38c27e03e16f5813bd999
        }
      },
      "when": {
-@@ -15531,6 +15542,10 @@
+@@ -15938,6 +15949,10 @@
          "2": "Делать запросы к данным, чтобы отвечать",
          "3": "Никогда ничего не меняет"
        },
@@ -36014,7 +36669,7 @@ index dee87a0ecc9706e330687d8a49e32eddf8bb5e25..8a965d3f30f38c27e03e16f5813bd999
        "telegram": {
          "1": "Читать, что люди пишут боту",
          "2": "Отправлять сообщения и файлы от имени бота",
-@@ -15718,6 +15733,7 @@
+@@ -16124,6 +16139,7 @@
        "pinterest": "Пины, доски и статистика в Pinterest.",
        "reddit": "Публикации, комментарии и сообщества Reddit.",
        "whatsapp": "Сообщения и шаблоны WhatsApp Business.",
@@ -36022,7 +36677,7 @@ index dee87a0ecc9706e330687d8a49e32eddf8bb5e25..8a965d3f30f38c27e03e16f5813bd999
        "telegram": "Ваш бот в Telegram: его чаты, группы и каналы.",
        "x": "Посты в вашем аккаунте X: писать, читать упоминания и искать.",
        "threads": "Посты и ответы в вашем аккаунте Threads.",
-@@ -16901,6 +16917,13 @@
+@@ -17319,6 +17335,13 @@
          "git": "Токен, который сервер принимает как пароль git. Если нужен логин, введите username:token."
        }
      },
@@ -36037,10 +36692,10 @@ index dee87a0ecc9706e330687d8a49e32eddf8bb5e25..8a965d3f30f38c27e03e16f5813bd999
        "token": "Токен бота",
        "steps": "В Telegram откройте @BotFather, отправьте /newbot, выберите имя и имя пользователя, оканчивающееся на «bot», и вставьте сюда токен, который он даст. Чтобы читать группу, добавьте в неё бота. Чтобы публиковать в канале, сделайте его там админом."
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -36059,7 +36714,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -36069,7 +36724,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -36082,7 +36737,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -36092,7 +36747,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -36115,10 +36770,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index ad7b9d746b51f8899b94bb6c8278535c5ad0933d..6fc6ebfde3647a7501cb0a10fd044144af08dc1a 100644
+index 4859eca75a35a4ca3a5d1b773aa184ab86819b68..3677a619d75de86cbf5302bee1fc1755704e6262 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -8506,6 +8506,14 @@
+@@ -8730,6 +8730,14 @@
        "label": "Yazma araçları",
        "description": "Yazma araçlarını kullanma. Hassas olarak işaretlenenler her zaman onay ister."
      },
@@ -36133,7 +36788,7 @@ index ad7b9d746b51f8899b94bb6c8278535c5ad0933d..6fc6ebfde3647a7501cb0a10fd044144
      "telegram_messages_read": {
        "label": "Mesajları okuma",
        "description": "Botun sohbetlerini listeler, ona veya bulunduğu yerde yazılanları okur."
-@@ -9443,6 +9451,9 @@
+@@ -9683,6 +9691,9 @@
        },
        "telegram": {
          "message": "Telegram botuna mesaj"
@@ -36143,7 +36798,7 @@ index ad7b9d746b51f8899b94bb6c8278535c5ad0933d..6fc6ebfde3647a7501cb0a10fd044144
        }
      },
      "when": {
-@@ -14438,6 +14449,10 @@
+@@ -14822,6 +14833,10 @@
          "2": "Yanıt vermek için verileri sorgular",
          "3": "Hiçbir şeyi değiştirmez"
        },
@@ -36154,7 +36809,7 @@ index ad7b9d746b51f8899b94bb6c8278535c5ad0933d..6fc6ebfde3647a7501cb0a10fd044144
        "telegram": {
          "1": "İnsanların bota yazdıklarını okuma",
          "2": "Bot olarak mesaj ve dosya gönderme",
-@@ -14615,6 +14630,7 @@
+@@ -14998,6 +15013,7 @@
        "pinterest": "Pinterest pinleri, panoları ve analizleri.",
        "reddit": "Reddit gönderileri, yorumları ve toplulukları.",
        "whatsapp": "WhatsApp Business mesajları ve şablonları.",
@@ -36162,7 +36817,7 @@ index ad7b9d746b51f8899b94bb6c8278535c5ad0933d..6fc6ebfde3647a7501cb0a10fd044144
        "telegram": "Size ait bir Telegram botu: sohbetleri, grupları ve kanalları.",
        "x": "X hesabınızdaki gönderiler: yazma, bahsetmeleri okuma ve arama.",
        "threads": "Threads hesabınızdaki gönderiler ve yanıtlar.",
-@@ -15756,6 +15772,13 @@
+@@ -16151,6 +16167,13 @@
          "git": "Sunucunun git parolası olarak kabul ettiği belirteç. Kullanıcı adı isterse username:token yazın."
        }
      },
@@ -36177,10 +36832,10 @@ index ad7b9d746b51f8899b94bb6c8278535c5ad0933d..6fc6ebfde3647a7501cb0a10fd044144
        "token": "Bot token'ı",
        "steps": "Telegram'da @BotFather'ı açın, /newbot gönderin, bir ad ve “bot” ile biten bir kullanıcı adı seçin, sonra verdiği token'ı buraya yapıştırın. Bir grubu okumak için botu gruba ekleyin. Bir kanalda paylaşmak için orada yönetici yapın."
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -36199,7 +36854,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -36209,7 +36864,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -36222,7 +36877,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -36232,7 +36887,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -36255,10 +36910,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 592a9b0f77e341252c29261236c5a1d7183a9c15..8b4c138e96a8a4639d2ee9fafdd84492fa574906 100644
+index ce50ea3c2b74bdb44b4f06a35a2fc41305f23422..a662f9b8dd8d1341c1e46e0c25abea7866a66d5a 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -8258,6 +8258,14 @@
+@@ -8472,6 +8472,14 @@
        "label": "写入类工具",
        "description": "使用写入类工具。标记为敏感的工具始终需要审批。"
      },
@@ -36273,7 +36928,7 @@ index 592a9b0f77e341252c29261236c5a1d7183a9c15..8b4c138e96a8a4639d2ee9fafdd84492
      "telegram_messages_read": {
        "label": "读取消息",
        "description": "列出机器人的聊天，读取别人发给它或在它所在之处写的内容。"
-@@ -9185,6 +9193,9 @@
+@@ -9415,6 +9423,9 @@
        },
        "telegram": {
          "message": "发给 Telegram 机器人的消息"
@@ -36283,7 +36938,7 @@ index 592a9b0f77e341252c29261236c5a1d7183a9c15..8b4c138e96a8a4639d2ee9fafdd84492
        }
      },
      "when": {
-@@ -14001,6 +14012,10 @@
+@@ -14374,6 +14385,10 @@
          "2": "查询数据来回答问题",
          "3": "从不更改任何内容"
        },
@@ -36294,7 +36949,7 @@ index 592a9b0f77e341252c29261236c5a1d7183a9c15..8b4c138e96a8a4639d2ee9fafdd84492
        "telegram": {
          "1": "读取别人发给机器人的内容",
          "2": "以机器人身份发送消息和文件",
-@@ -14173,6 +14188,7 @@
+@@ -14545,6 +14560,7 @@
        "pinterest": "Pinterest 的 Pin 图、图板和数据分析。",
        "reddit": "Reddit 的帖子、评论和社区。",
        "whatsapp": "WhatsApp Business 消息和模板。",
@@ -36302,7 +36957,7 @@ index 592a9b0f77e341252c29261236c5a1d7183a9c15..8b4c138e96a8a4639d2ee9fafdd84492
        "telegram": "你自己的 Telegram 机器人：它的聊天、群组和频道。",
        "x": "你的 X 账号上的帖子：发帖、查看提及和搜索。",
        "threads": "你的 Threads 账号上的帖子和回复。",
-@@ -15293,6 +15309,13 @@
+@@ -15677,6 +15693,13 @@
          "git": "服务器作为 git 密码接受的令牌。如果需要用户名，请输入 username:token。"
        }
      },
@@ -36317,10 +36972,10 @@ index 592a9b0f77e341252c29261236c5a1d7183a9c15..8b4c138e96a8a4639d2ee9fafdd84492
        "token": "机器人令牌",
        "steps": "在 Telegram 中打开 @BotFather，发送 /newbot，取一个名字和以“bot”结尾的用户名，然后把它给你的令牌粘贴到这里。要读取群组，把机器人加进去。要在频道发帖，把它设为那里的管理员。"
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa72c196bd 100644
+index 914a054b68838e336a8ef02ca16d754eeea59ffa..3fa5848cf53065ae1916b9db6bc3e870eace7367 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -20759,6 +20759,18 @@
+@@ -21323,6 +21323,18 @@
    "scopes.custom_write.description": {
      "value": "Use the write tools. Those marked sensitive always ask for approval."
    },
@@ -36339,7 +36994,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -22972,6 +22984,9 @@
+@@ -23578,6 +23590,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -36349,7 +37004,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -35178,6 +35193,12 @@
+@@ -36126,6 +36141,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -36362,7 +37017,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -35655,6 +35676,9 @@
+@@ -36600,6 +36621,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -36372,7 +37027,7 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -38925,6 +38949,21 @@
+@@ -39894,6 +39918,21 @@
    "connectFlow.git.tokenHelp.git": {
      "value": "The token the server takes as git's password. If it wants a username, type username:token."
    },
@@ -36395,10 +37050,10 @@ index 4b588d6becc60bb41affffab89cc114c975a2144..41d28e35aca1726be431db6a165a89aa
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 8841586ae741f6cfd492cc48909cc11fd1121490..54afe6159916a6a4724dc7abf34920da43a04c0e 100644
+index 27d3f501854fb9d3f734be966a6687b3f8d54964..b5159ed00ad1d2124fe2f696a500653f42594d46 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -9161,6 +9161,14 @@ export const ptBR = {
+@@ -9451,6 +9451,14 @@ export const ptBR = {
        label: "Ferramentas de escrita",
        description: "Usar as ferramentas de escrita. As marcadas como sensíveis sempre pedem aprovação.",
      },
@@ -36413,15 +37068,15 @@ index 8841586ae741f6cfd492cc48909cc11fd1121490..54afe6159916a6a4724dc7abf34920da
      telegram_messages_read: {
        label: "Ler mensagens",
        description: "Listar as conversas do bot e ler o que as pessoas escreveram para ele ou onde ele está.",
-@@ -10097,6 +10105,7 @@ export const ptBR = {
+@@ -10406,6 +10414,7 @@ export const ptBR = {
        "issue.created": "Tarefa criada no agentes",
        "deploy.succeeded": "Deploy concluído",
        "telegram.message": "Mensagem para o bot do Telegram",
 +      "slack.message": "Mensagem para o app do Slack",
      },
      when: { event: "Quando: {{event}}" },
-     form: {
-@@ -15042,6 +15051,10 @@ export const ptBR = {
+     /** A GitHub pull request routine's filters, under its event in the form. */
+@@ -15529,6 +15538,10 @@ export const ptBR = {
          ask: "Enviar mensagens sempre pede sua aprovação",
        },
        database: { "1": "Ver as tabelas", "2": "Consultar os dados para responder", "3": "Nunca altera nada" },
@@ -36432,7 +37087,7 @@ index 8841586ae741f6cfd492cc48909cc11fd1121490..54afe6159916a6a4724dc7abf34920da
        telegram: {
          "1": "Ler o que as pessoas escrevem para o bot",
          "2": "Enviar mensagens e arquivos como o bot",
-@@ -15222,6 +15235,7 @@ export const ptBR = {
+@@ -15708,6 +15721,7 @@ export const ptBR = {
        pinterest: "Pins, pastas e métricas do Pinterest.",
        reddit: "Posts, comentários e comunidades do Reddit.",
        whatsapp: "Mensagens e modelos do WhatsApp Business.",
@@ -36440,7 +37095,7 @@ index 8841586ae741f6cfd492cc48909cc11fd1121490..54afe6159916a6a4724dc7abf34920da
        telegram: "Um bot seu do Telegram: suas conversas, grupos e canais.",
        x: "Posts na sua conta do X: escrever, ler menções e buscar.",
        threads: "Posts e respostas na sua conta do Threads.",
-@@ -16363,6 +16377,14 @@ export const ptBR = {
+@@ -16861,6 +16875,14 @@ export const ptBR = {
          git: "O token que o servidor aceita como senha do git. Se ele pede um usuário, escreva usuario:token.",
        },
      },

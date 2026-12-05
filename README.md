@@ -11,6 +11,12 @@ When upstream moves, a patch that no longer fits fails on its own and the others
 - `.github/workflows/build.yml`: runs on every push here and by hand (Actions › Build patched › Run workflow,
   with any upstream branch, tag or commit). It runs lint, typecheck and the Docker build. The image goes to
   `ghcr.io/<owner>/agentes:patched` only when every patch applied and the checks passed.
+- `.github/workflows/ios.yml`: by hand only (Actions › iOS patched › Run workflow). Builds the patched iPhone app
+  and sends it to TestFlight, or keeps the `.ipa` as the run's artifact. Every patch must apply. The app's bundle id,
+  name and signing come from this repository's secrets, read only by the build steps that need them: `APPLE_TEAM_ID`,
+  `APP_ID`, `APP_DISPLAY_NAME` (optional), `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_KEY_P8`, and
+  `IOS_DEV_CERT_P12` with `IOS_DEV_CERT_PASSWORD` (optional). Variables (optional): `CI_RUNNER_MACOS` (a macOS runner
+  with Xcode 27) and `IOS_BUILD_NUMBER_BASE`.
 
 ## Try it locally
 

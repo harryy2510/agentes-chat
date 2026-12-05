@@ -298,10 +298,10 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
          try {
            commands = actionCommands(action, options.secretSite ?? (() => null));
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 23326db99f77dd1ef5cd60b0ad8376acf620abdc..3d3e5ff224880f08ffa14a97b274b9a8eadc79ce 100644
+index 3353524d049d27cdfb2cff1f329c7d28951cd69b..68f74d48df5c07ecfe7ef7cf31faa6103c68a104 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -634,10 +634,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
+@@ -650,10 +650,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
    back: "browser_back",
    read: "browser_read",
    focus: "browser_focus",
@@ -314,7 +314,7 @@ index 23326db99f77dd1ef5cd60b0ad8376acf620abdc..3d3e5ff224880f08ffa14a97b274b9a8
    type: "browser_type",
  };
  
-@@ -677,10 +677,14 @@ const targetProp = {
+@@ -693,10 +693,14 @@ const targetProp = {
    maxLength: 500,
  } as const;
  
@@ -330,7 +330,7 @@ index 23326db99f77dd1ef5cd60b0ad8376acf620abdc..3d3e5ff224880f08ffa14a97b274b9a8
  } as const;
  
  const VERBS: readonly ScreenVerb[] = [
-@@ -699,6 +703,8 @@ const VERBS: readonly ScreenVerb[] = [
+@@ -715,6 +719,8 @@ const VERBS: readonly ScreenVerb[] = [
    "wait",
    "back",
    "read",
@@ -339,7 +339,7 @@ index 23326db99f77dd1ef5cd60b0ad8376acf620abdc..3d3e5ff224880f08ffa14a97b274b9a8
  ];
  
  /** One step of `browser_do`. */
-@@ -708,7 +714,13 @@ const STEP_SCHEMA: JsonSchema = {
+@@ -724,7 +730,13 @@ const STEP_SCHEMA: JsonSchema = {
      do: { type: "string", enum: [...VERBS] },
      target: {
        ...targetProp,
@@ -354,7 +354,7 @@ index 23326db99f77dd1ef5cd60b0ad8376acf620abdc..3d3e5ff224880f08ffa14a97b274b9a8
      },
      url: { type: "string", description: "`open`: the full address (https://…).", maxLength: 2048 },
      text: {
-@@ -1607,7 +1619,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
+@@ -1629,7 +1641,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
  
    const targetSchema = (more: Record<string, JsonSchema> = {}, required: string[] = []): JsonSchema => ({
      type: "object",
@@ -521,10 +521,10 @@ index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca196
        out = await perform(found);
      }
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 0db796b18f01ffce41e93c545bd1b42f50144e9c..0bae0d562655ba223f85719b2605819883e2bca4 100644
+index e8b82b9f604bf898b2b47c9557c2f93de6983cfa..042f365cb01d170d96bc3552370c6b3786c31d78 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
-@@ -47,9 +47,11 @@ import {
+@@ -49,9 +49,11 @@ import {
    actionCommands,
    BROWSER_PASTE_CHARS,
    browserSurface,
@@ -536,7 +536,7 @@ index 0db796b18f01ffce41e93c545bd1b42f50144e9c..0bae0d562655ba223f85719b26058198
  import { addMember, type Fixture, setup } from "./fixtures";
  import { pairMachine, pushFromFolder } from "./machine-fixtures";
  import { runContext } from "./mail-fixtures";
-@@ -1722,3 +1724,190 @@ test("browser_evaluate answers at most 40,000 characters, masked, as untrusted p
+@@ -1748,3 +1750,190 @@ test("browser_evaluate answers at most 40,000 characters, masked, as untrusted p
    expect((results.at(-1)?.data as { content?: string } | undefined)?.content).toContain("token");
    expect(JSON.stringify(steps)).not.toContain(key);
  });

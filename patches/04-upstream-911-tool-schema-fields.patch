@@ -10,10 +10,10 @@ Source: agentes-chat/agentes-chat#911 at 8686df3a16, as is
  2 files changed, 11 insertions(+), 4 deletions(-)
 
 diff --git a/packages/engine/src/tools/directory.ts b/packages/engine/src/tools/directory.ts
-index f480b3af23136b656a68bfeb58e50b937f57ef1a..df1bec9f57b09fbd075ee673d478be329557f976 100644
+index 6c6e4dd448c3a988f250866db366209aed925fe8..c25d38dc054f05c25031f5f5a08fa243e81ba52c 100644
 --- a/packages/engine/src/tools/directory.ts
 +++ b/packages/engine/src/tools/directory.ts
-@@ -661,10 +661,15 @@ export function rankTools(tools: ToolDefinition[], prefix: string, query: string
+@@ -663,10 +663,15 @@ export function rankTools(tools: ToolDefinition[], prefix: string, query: string
      .map((s) => s.tool);
  }
  

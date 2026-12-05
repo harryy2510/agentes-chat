@@ -9,10 +9,10 @@ Source: agentes-chat/agentes-chat#645 at 6effde6007, as is
  1 file changed, 8 insertions(+), 2 deletions(-)
 
 diff --git a/apps/server/runner/browser.ts b/apps/server/runner/browser.ts
-index 84420a680f419db749470eaf69ef8a60c9d306a7..e29ef003179d5f75a19886577f587b5b77263035 100644
+index bf414b1824ae5ff2f5e973677f37c15ce7921400..81f0e2a89dbeaf7f2017096579c3c6ffc2ed839a 100644
 --- a/apps/server/runner/browser.ts
 +++ b/apps/server/runner/browser.ts
-@@ -791,10 +791,12 @@ const OLD_START_PAGE_ID = "mbgkclemiokgppkieijlfaoehgdjlhbl";
+@@ -803,10 +803,12 @@ const OLD_START_PAGE_ID = "mbgkclemiokgppkieijlfaoehgdjlhbl";
   *   check and its address and card autofill are off (ADR 0144): passwords
   *   reach an agent's pages only through the runner's typing, which checks
   *   where it types, and nothing an agent typed is saved in its profile.
@@ -26,7 +26,7 @@ index 84420a680f419db749470eaf69ef8a60c9d306a7..e29ef003179d5f75a19886577f587b5b
    const file = path.join(profile, "Default", "Preferences");
    try {
      const prefs = existsSync(file) ? readJson<unknown>(file) : {};
-@@ -820,6 +822,10 @@ export function prepareProfile(profile: string) {
+@@ -832,6 +834,10 @@ export function prepareProfile(profile: string) {
        const newtab = overrides.newtab.filter((e) => !JSON.stringify(e).includes(OLD_START_PAGE_ID));
        next.extensions = { ...extensions, chrome_url_overrides: { ...overrides, newtab } };
      }
@@ -37,7 +37,7 @@ index 84420a680f419db749470eaf69ef8a60c9d306a7..e29ef003179d5f75a19886577f587b5b
      if (JSON.stringify(next) === JSON.stringify(prefs)) return;
      mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
      writeJson(file, next);
-@@ -3298,7 +3304,7 @@ export class BrowserManager {
+@@ -3378,7 +3384,7 @@ export class BrowserManager {
        // A Chrome that only restarts or moves to or from the desktop keeps to its one page.
        const reopened = running || profileSession ? null : this.reopenedTabs(profile, allowed);
        const launch = async (on: ChromeDisplay | null) => {

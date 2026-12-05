@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Mon, 30 Nov 2026 21:44:18 +0000
-Subject: [PATCH] feat(telegram): triggers for private messages, mentions, group messages and reactions
+Subject: [PATCH] feat(telegram): triggers for private messages, mentions,
+ group messages and reactions
 
 Source: harryy2510/agentes-chat#9 at 43e3b40aa4, merged onto the Slack triggers (#2, #4) and several bots (#10): event lists, templates and labels kept side by side; its Telegram events also carry #10's bot details and connection id
 ---
@@ -45,10 +46,10 @@ Source: harryy2510/agentes-chat#9 at 43e3b40aa4, merged onto the Slack triggers 
  37 files changed, 1222 insertions(+), 73 deletions(-)
 
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
-index 239ef82775fa5df43b4bdef5a2a546f63a1c7472..2edc0e21eda1265ab030dd193cb4fda864250ef3 100644
+index f56bc702a447e95cd0eec69b70cd53e3fa24190e..0d96c68c8dce2f78fd3e9c353e908c4d33d06c9b 100644
 --- a/apps/mobile/src/features/routines/logic.ts
 +++ b/apps/mobile/src/features/routines/logic.ts
-@@ -35,6 +35,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -40,6 +40,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "slack.channel_message",
    "slack.reaction",
    "slack.member_joined",
@@ -60,10 +61,10 @@ index 239ef82775fa5df43b4bdef5a2a546f63a1c7472..2edc0e21eda1265ab030dd193cb4fda8
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index a6b9db96193fc7817fdd286438768669f207a1a8..940ca33ab42d75cac5e0797cc15e42bcae1bdbbe 100644
+index 783dac30fe14de3abd5d49b637309685f149ae73..a46e13ebba75fe1c7789f3d55db59d60fe347ee9 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -207,6 +207,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -213,6 +213,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "slack.channel_message",
    "slack.reaction",
    "slack.member_joined",
@@ -93,10 +94,10 @@ index 633a152dfcd6ab79e28573b2681152a11ae9167d..88a9b230bd44aef9f14bde8847f6a757
     result the agent reads (`isError`, `data.code`), as `composioFailure` does, and the agent's reply carries it to the
     person:
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index f19eb3d72a8ba0643724fa0a02f98929fd257dfb..970be144300e1cfb525d01327b0f583e26d5407d 100644
+index 692cf427b37546494ecd0edb04d8beca0b913775..6e8d0252df0d1ecc0b0aac27bb2fd9d211ccf561 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -4845,7 +4845,11 @@ export type RoutineEvent =
+@@ -4986,7 +4986,11 @@ export type RoutineEvent =
    | "slack.mention"
    | "slack.channel_message"
    | "slack.reaction"
@@ -107,8 +108,8 @@ index f19eb3d72a8ba0643724fa0a02f98929fd257dfb..970be144300e1cfb525d01327b0f583e
 +  | "telegram.group_message"
 +  | "telegram.reaction";
  
- /**
-  * The rule as the API sends it: monthly/yearly positions are in `byWeekday`
+ /** Which pull requests and comments fire a GitHub pull request routine (the engine's `GitHubRoutineFilter`). */
+ export interface GitHubRoutineFilter {
 diff --git a/packages/client/src/lib/routine-templates.ts b/packages/client/src/lib/routine-templates.ts
 index 418d5d28c0ebd58806d8996c1836facf556cb49f..adb71652056190a3919d9899cd2211b735a20612 100644
 --- a/packages/client/src/lib/routine-templates.ts
@@ -152,10 +153,10 @@ index 418d5d28c0ebd58806d8996c1836facf556cb49f..adb71652056190a3919d9899cd2211b7
    { key: "pulse", area: "people", kind: "schedule", rule: weekly("TH", "16:00"), report: "always" },
    {
 diff --git a/packages/db/src/schema/connectors.ts b/packages/db/src/schema/connectors.ts
-index db3f71fd3d836e340044aef142488f8a491aae42..3691f3f607dec65faa6c7e1918522657d2111201 100644
+index 31b993cdd9d95144de76a1615205899f61c68e72..e0fa16a096539d11e56eb76430efc297719c5fef 100644
 --- a/packages/db/src/schema/connectors.ts
 +++ b/packages/db/src/schema/connectors.ts
-@@ -454,7 +454,10 @@ export const telegramUpdates = pgTable(
+@@ -478,7 +478,10 @@ export const telegramUpdates = pgTable(
      senderId: text(),
      messageId: bigint({ mode: "number" }),
      text: text(),
@@ -469,10 +470,10 @@ index 0cd69986a3c1caa19fb33b8a771783a02d52dd65..1b469fcb0466582ab2f1f9d9de3a80a8
    return ingestTelegramUpdates(db, connection, updates);
  }
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 5575f7043089f21bc06f0959f129f7438786a530..6750a6720589758820a792b3fe9c84bec8c13a95 100644
+index e88b6c6f73bca985e174d1aa4b7942752f867c9a..d41bf0ef3be7d4c8c939a9c597f9e19e76723bbb 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -185,6 +185,14 @@ export const ROUTINE_EVENTS = [
+@@ -198,6 +198,14 @@ export const ROUTINE_EVENTS = [
    "slack.reaction",
    /** Someone joins a channel the Slack app is in. */
    "slack.member_joined",
@@ -488,10 +489,10 @@ index 5575f7043089f21bc06f0959f129f7438786a530..6750a6720589758820a792b3fe9c84be
  export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
  /** The Slack events a routine may narrow to one channel (a direct message has no channel to pick). */
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index c0697721d2b5794a94fd68f397abf0b2660659b0..4d8c07c51b593f1add215edaff76214ad9c0536b 100644
+index d45252d431c6efef7ed40fbe98df8ed9b1877caf..d9db26f23a913d4f9300a4d3a6450813c0011f7a 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
-@@ -194,6 +194,11 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+@@ -197,6 +197,11 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
      "someone writes in a Slack channel the workspace's Slack app is in (not a mention of it, which is slack.mention)",
    "slack.reaction": "someone reacts with an emoji to a message in a Slack channel the workspace's Slack app is in",
    "slack.member_joined": "someone joins a Slack channel the workspace's Slack app is in",
@@ -577,10 +578,10 @@ index 53b5158258fc36695ca0b8335568ec25f1c8155f..b64e91cb7df8b3d437001e3097897ed9
    const tg = fakeTelegram();
    const ctx = await world(tg.http);
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index ea5d05e43601a697b3697f9a9a89f4e8c4a4cc9f..77f035e4ab7671b00edeb9247e4006f3e3a68362 100644
+index 47e4e680b251d6dab2d9eb97e1aa819eadae7047..123b9e29cd7faeb1349572e7c5b40314245dc00e 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -10135,6 +10135,30 @@ export const en = {
+@@ -10497,6 +10497,30 @@ export const en = {
          prompt:
            "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know.",
        },
@@ -611,8 +612,8 @@ index ea5d05e43601a697b3697f9a9a89f4e8c4a4cc9f..77f035e4ab7671b00edeb9247e4006f3
        newTask: {
          name: "Sort new tasks",
          text: "When a task is created, the agent reviews it.",
-@@ -10186,7 +10210,11 @@ export const en = {
-       "github.pr_opened": "PR opened on GitHub",
+@@ -10551,7 +10575,11 @@ export const en = {
+       "github.pr_closed": "PR merged or closed on GitHub",
        "issue.created": "Task created in agentes",
        "deploy.succeeded": "Deploy finished",
 -      "telegram.message": "Message to the Telegram bot",
@@ -625,10 +626,10 @@ index ea5d05e43601a697b3697f9a9a89f4e8c4a4cc9f..77f035e4ab7671b00edeb9247e4006f3
        "slack.dm": "Direct message to Slack",
        "slack.mention": "Mentioned in Slack",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 38c8484700d1d6d81f8e0ae5c65e73aba082e469..b51afbcdcc9db38b76ac62e15d9873d4456f8ef8 100644
+index 69236ba1b1386756b61d62898f53582320b9b0b9..925b8d22150d4f0b53c6c166ede4f8ec53c8d094 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -9478,6 +9478,26 @@
+@@ -9721,6 +9721,26 @@
          "text": "Wenn jemand einem Kanal beitritt, in dem die Slack-App ist, begrüßt der Agent die Person dort.",
          "prompt": "Jemand ist einem Slack-Kanal beigetreten (das Ereignis enthält die Benutzer-ID in from und die Kanal-ID in channel). Poste mit dem Slack-Tool send_message eine kurze, freundliche Begrüßung in diesem Kanal, erwähne die Person als <@Benutzer-ID> und sag in einer Zeile, wofür der Kanal da ist, falls du es weißt."
        },
@@ -655,7 +656,7 @@ index 38c8484700d1d6d81f8e0ae5c65e73aba082e469..b51afbcdcc9db38b76ac62e15d9873d4
        "newTask": {
          "name": "Neue Aufgaben sortieren",
          "text": "Wenn eine Aufgabe entsteht, prüft der Agent sie.",
-@@ -9534,7 +9554,11 @@
+@@ -9780,7 +9800,11 @@
          "succeeded": "Deploy abgeschlossen"
        },
        "telegram": {
@@ -669,10 +670,10 @@ index 38c8484700d1d6d81f8e0ae5c65e73aba082e469..b51afbcdcc9db38b76ac62e15d9873d4
        "slack": {
          "message": "Nachricht an Slack (direkt oder Erwähnung)",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -715,7 +716,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -737,10 +738,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index ddbab51941855cc776050956f077620ebb5ee017..7ddaefd9f8eaf7bcc1c853694b9fcea24bdd24ea 100644
+index 26e46c762e6b83b04fff7908bf4438fdd51a0f9d..597ec43f5680366b96ba7ddca263153b5a75a81e 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -9754,6 +9754,26 @@
+@@ -10007,6 +10007,26 @@
          "text": "Cuando alguien entra en un canal donde está la app de Slack, el agente le da la bienvenida allí.",
          "prompt": "Alguien entró en un canal de Slack (el evento trae su ID de usuario en from y el ID del canal en channel). Publica una bienvenida breve y amable en ese canal con la herramienta send_message de Slack, mencionándole como <@ID de usuario>, y di en una línea para qué es el canal si lo sabes."
        },
@@ -767,7 +768,7 @@ index ddbab51941855cc776050956f077620ebb5ee017..7ddaefd9f8eaf7bcc1c853694b9fcea2
        "newTask": {
          "name": "Ordenar tareas nuevas",
          "text": "Cuando se cree una tarea, el agente la revisa.",
-@@ -9810,7 +9830,11 @@
+@@ -10066,7 +10086,11 @@
          "succeeded": "Deploy terminado"
        },
        "telegram": {
@@ -781,10 +782,10 @@ index ddbab51941855cc776050956f077620ebb5ee017..7ddaefd9f8eaf7bcc1c853694b9fcea2
        "slack": {
          "message": "Mensaje a Slack (directo o mención)",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -827,7 +828,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -849,10 +850,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index f36ce48a4b7b017481d56ddced010fd982e43c05..1182ad7bf3bdab913adb38faed61897457be6302 100644
+index 8a46a7d9eb4090298fe813347b402e4ca3a392b3..f31ffe3a5450635311d28ca6a48fa37bb4af50ab 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -9807,6 +9807,26 @@
+@@ -10060,6 +10060,26 @@
          "text": "Quand quelqu'un rejoint un canal où se trouve l'app Slack, l'agent l'y accueille.",
          "prompt": "Quelqu'un a rejoint un canal Slack (l'événement contient son ID d'utilisateur dans from et l'ID du canal dans channel). Publie un court message de bienvenue chaleureux dans ce canal avec l'outil send_message de Slack, en le mentionnant sous la forme <@ID utilisateur>, et dis en une ligne à quoi sert le canal si tu le sais."
        },
@@ -879,7 +880,7 @@ index f36ce48a4b7b017481d56ddced010fd982e43c05..1182ad7bf3bdab913adb38faed618974
        "newTask": {
          "name": "Trier les nouvelles tâches",
          "text": "À la création d'une tâche, l'agent la vérifie.",
-@@ -9863,7 +9883,11 @@
+@@ -10119,7 +10139,11 @@
          "succeeded": "Déploiement terminé"
        },
        "telegram": {
@@ -893,10 +894,10 @@ index f36ce48a4b7b017481d56ddced010fd982e43c05..1182ad7bf3bdab913adb38faed618974
        "slack": {
          "message": "Message à Slack (privé ou mention)",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -939,7 +940,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -961,10 +962,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index c7ed670d9478146f4499b890bf1a38ba51d3ae65..0f37d53c0a67f74f4673a809a4fd51b0a70efc1d 100644
+index c1c7ff0142bdb25a32f0215488bd2cdad2c2bf6b..1b444fe0ffe3f2ffcf4ffd94e719ea6dbc833ddb 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -9162,6 +9162,26 @@
+@@ -9395,6 +9395,26 @@
          "text": "Saat seseorang bergabung ke kanal tempat aplikasi Slack berada, agen menyambutnya di sana.",
          "prompt": "Seseorang bergabung ke kanal Slack (event berisi ID penggunanya di from dan ID kanal di channel). Kirim sambutan singkat dan ramah di kanal itu dengan alat send_message Slack, sebut dia sebagai <@ID pengguna>, dan jelaskan dalam satu baris untuk apa kanal itu jika kamu tahu."
        },
@@ -991,7 +992,7 @@ index c7ed670d9478146f4499b890bf1a38ba51d3ae65..0f37d53c0a67f74f4673a809a4fd51b0
        "newTask": {
          "name": "Rapikan tugas baru",
          "text": "Saat tugas dibuat, agen memeriksanya.",
-@@ -9218,7 +9238,11 @@
+@@ -9454,7 +9474,11 @@
          "succeeded": "Deploy selesai"
        },
        "telegram": {
@@ -1005,10 +1006,10 @@ index c7ed670d9478146f4499b890bf1a38ba51d3ae65..0f37d53c0a67f74f4673a809a4fd51b0
        "slack": {
          "message": "Pesan ke Slack (langsung atau sebutan)",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1051,7 +1052,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1073,10 +1074,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 3d3c2b51b3f4871c501606e4d389f775015b8272..d5ea16343583e81b4838197058227dbd48ba53d1 100644
+index c8d34002a84aa258ad4deff1ead418c019038a0a..bae391e60042defc782fa39a621526a486235e65 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -9819,6 +9819,26 @@
+@@ -10073,6 +10073,26 @@
          "text": "Quando qualcuno entra in un canale in cui c'è l'app Slack, l'agente gli dà il benvenuto lì.",
          "prompt": "Qualcuno è entrato in un canale Slack (l'evento ha il suo ID utente in from e l'ID del canale in channel). Pubblica un benvenuto breve e cordiale in quel canale con lo strumento send_message di Slack, menzionandolo come <@ID utente>, e di' in una riga a cosa serve il canale, se lo sai."
        },
@@ -1103,7 +1104,7 @@ index 3d3c2b51b3f4871c501606e4d389f775015b8272..d5ea16343583e81b4838197058227dbd
        "newTask": {
          "name": "Sistemare le nuove attività",
          "text": "Quando viene creata un'attività, l'agente la controlla.",
-@@ -9875,7 +9895,11 @@
+@@ -10132,7 +10152,11 @@
          "succeeded": "Deploy completato"
        },
        "telegram": {
@@ -1117,10 +1118,10 @@ index 3d3c2b51b3f4871c501606e4d389f775015b8272..d5ea16343583e81b4838197058227dbd
        "slack": {
          "message": "Messaggio a Slack (diretto o menzione)",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1163,7 +1164,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1185,10 +1186,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 84d0c9e758c4a6dd744016bf9d8e1599419f419e..301e34b27cfc1501beef5d29da63e96df7f45ef3 100644
+index d9cdd8b72364b378b032c227f771a2db4a2152fc..63f79d2c26ac4168629a4df4528003b5dc153693 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -9118,6 +9118,26 @@
+@@ -9351,6 +9351,26 @@
          "text": "Slack アプリがいるチャンネルに誰かが参加すると、エージェントがそこで歓迎します。",
          "prompt": "誰かが Slack チャンネルに参加しました（イベントの from にユーザー ID、channel にチャンネル ID があります）。Slack の send_message ツールで、そのチャンネルに短く親しみやすい歓迎メッセージを投稿してください。相手は <@ユーザー ID> でメンションし、わかればチャンネルの目的を一行で伝えてください。"
        },
@@ -1215,7 +1216,7 @@ index 84d0c9e758c4a6dd744016bf9d8e1599419f419e..301e34b27cfc1501beef5d29da63e96d
        "newTask": {
          "name": "新しいタスクの整理",
          "text": "タスクが作られると、エージェントが確認します。",
-@@ -9174,7 +9194,11 @@
+@@ -9410,7 +9430,11 @@
          "succeeded": "デプロイが完了したとき"
        },
        "telegram": {
@@ -1229,10 +1230,10 @@ index 84d0c9e758c4a6dd744016bf9d8e1599419f419e..301e34b27cfc1501beef5d29da63e96d
        "slack": {
          "message": "Slackへのメッセージ(ダイレクトまたはメンション)",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1275,7 +1276,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1297,10 +1298,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index b1ed6edf5f0c7c55f5c63f08595044da4d38263d..d59276ca5e678735edf9afb81af044dc51195e4c 100644
+index ece6612e15e67b4a292a3de51716f08516d5bcf3..e8b99ba3abd41d18a442f4a8219d491074403259 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -9115,6 +9115,26 @@
+@@ -9348,6 +9348,26 @@
          "text": "Slack 앱이 있는 채널에 누군가 들어오면 에이전트가 그 채널에서 환영합니다.",
          "prompt": "누군가 Slack 채널에 들어왔습니다(이벤트의 from에 사용자 ID, channel에 채널 ID가 있습니다). Slack의 send_message 도구로 그 채널에 짧고 친근한 환영 메시지를 올리세요. 상대를 <@사용자 ID>로 멘션하고, 알고 있다면 채널의 용도를 한 줄로 알려 주세요."
        },
@@ -1327,7 +1328,7 @@ index b1ed6edf5f0c7c55f5c63f08595044da4d38263d..d59276ca5e678735edf9afb81af044dc
        "newTask": {
          "name": "새 작업 정리",
          "text": "작업이 만들어지면 에이전트가 살펴봐요.",
-@@ -9171,7 +9191,11 @@
+@@ -9407,7 +9427,11 @@
          "succeeded": "배포 완료"
        },
        "telegram": {
@@ -1341,10 +1342,10 @@ index b1ed6edf5f0c7c55f5c63f08595044da4d38263d..d59276ca5e678735edf9afb81af044dc
        "slack": {
          "message": "Slack 메시지(다이렉트 또는 멘션)",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1387,7 +1388,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1409,10 +1410,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 568a8f83265610acdd49df14fefb00f331f3ce74..997264c599e4b6d6192d217c74303432d94d8be5 100644
+index 87102b0ef677b512df8e9889a1a24e1c1ea184fe..3be2c605c2716d5c7b83019b3d8b0434586a3cac 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -9519,6 +9519,26 @@
+@@ -9762,6 +9762,26 @@
          "text": "Als iemand een kanaal binnenkomt waar de Slack-app in zit, verwelkomt de agent diegene daar.",
          "prompt": "Iemand is een Slack-kanaal binnengekomen (het event heeft hun gebruikers-ID in from en het kanaal-ID in channel). Plaats een korte, vriendelijke welkomstboodschap in dat kanaal met de Slack-tool send_message, noem diegene als <@gebruikers-ID> en zeg in één regel waar het kanaal voor is, als je dat weet."
        },
@@ -1439,7 +1440,7 @@ index 568a8f83265610acdd49df14fefb00f331f3ce74..997264c599e4b6d6192d217c74303432
        "newTask": {
          "name": "Nieuwe taken ordenen",
          "text": "Als er een taak wordt gemaakt, bekijkt de agent die.",
-@@ -9575,7 +9595,11 @@
+@@ -9821,7 +9841,11 @@
          "succeeded": "Deploy voltooid"
        },
        "telegram": {
@@ -1453,10 +1454,10 @@ index 568a8f83265610acdd49df14fefb00f331f3ce74..997264c599e4b6d6192d217c74303432
        "slack": {
          "message": "Bericht aan Slack (privé of vermelding)",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1499,7 +1500,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1521,10 +1522,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 0177d18f1dfc661af88f4648c7865a1baea745c9..3b9945374727a52c946f906c2c67550f2bb7ef85 100644
+index 051a69e3f9d0f3015f56bd6448a9d609cee73b7f..b00b83c9be7bc53636bf3bd15082d4312f8f49e6 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -10116,6 +10116,26 @@
+@@ -10380,6 +10380,26 @@
          "text": "Gdy ktoś dołączy do kanału, w którym jest aplikacja Slack, agent wita go na tym kanale.",
          "prompt": "Ktoś dołączył do kanału Slack (zdarzenie ma jego ID użytkownika w from i ID kanału w channel). Opublikuj krótkie, przyjazne powitanie na tym kanale narzędziem send_message Slacka, oznaczając tę osobę jako <@ID użytkownika>, i powiedz w jednym zdaniu, do czego służy kanał, jeśli wiesz."
        },
@@ -1551,7 +1552,7 @@ index 0177d18f1dfc661af88f4648c7865a1baea745c9..3b9945374727a52c946f906c2c67550f
        "newTask": {
          "name": "Porządkowanie nowych zadań",
          "text": "Gdy powstanie zadanie, agent je sprawdza.",
-@@ -10172,7 +10192,11 @@
+@@ -10439,7 +10459,11 @@
          "succeeded": "Wdrożenie zakończone"
        },
        "telegram": {
@@ -1565,10 +1566,10 @@ index 0177d18f1dfc661af88f4648c7865a1baea745c9..3b9945374727a52c946f906c2c67550f
        "slack": {
          "message": "Wiadomość do Slacka (prywatna lub wzmianka)",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1611,7 +1612,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1633,10 +1634,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 4d9f8b3cb9233a903e45f15be2ed8590e879516a..51ae3d5a1c4bdafa5258e6c61082f4e39eb3f18c 100644
+index f85ad1d28f1608f5d95f2e7868ea5d0f3761027d..5a3c07af499a4c970f467ed2c7617d6e428c68a9 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -10085,6 +10085,26 @@
+@@ -10349,6 +10349,26 @@
          "text": "Когда кто-то вступает в канал, где есть приложение Slack, агент приветствует его там.",
          "prompt": "Кто-то вступил в канал Slack (в событии его ID пользователя в from и ID канала в channel). Опубликуй в этом канале короткое дружелюбное приветствие инструментом send_message в Slack, упомяни человека как <@ID пользователя> и одной строкой скажи, для чего канал, если знаешь."
        },
@@ -1663,7 +1664,7 @@ index 4d9f8b3cb9233a903e45f15be2ed8590e879516a..51ae3d5a1c4bdafa5258e6c61082f4e3
        "newTask": {
          "name": "Разбор новых задач",
          "text": "Когда создаётся задача, агент её проверяет.",
-@@ -10141,7 +10161,11 @@
+@@ -10408,7 +10428,11 @@
          "succeeded": "Деплой завершён"
        },
        "telegram": {
@@ -1677,10 +1678,10 @@ index 4d9f8b3cb9233a903e45f15be2ed8590e879516a..51ae3d5a1c4bdafa5258e6c61082f4e3
        "slack": {
          "message": "Сообщение в Slack (личное или упоминание)",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1723,7 +1724,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1745,10 +1746,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 378eca7efedb2fb17be09aaf834883bcb26bcb5e..659f43b0fa99f632f12d5ef50737330048508280 100644
+index 3418a9b52a8aa75c9465b5ea3685d30510fb8b01..22a17377ede65687cbf035886620c2bd50fbb385 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -9419,6 +9419,26 @@
+@@ -9662,6 +9662,26 @@
          "text": "Biri Slack uygulamasının olduğu bir kanala katıldığında ajan onu orada karşılar.",
          "prompt": "Biri bir Slack kanalına katıldı (olayda kullanıcı kimliği from içinde, kanal kimliği channel içinde). Slack'in send_message aracıyla o kanala kısa ve sıcak bir karşılama mesajı gönder, kişiyi <@kullanıcı kimliği> olarak etiketle ve biliyorsan kanalın ne için olduğunu tek satırda söyle."
        },
@@ -1775,7 +1776,7 @@ index 378eca7efedb2fb17be09aaf834883bcb26bcb5e..659f43b0fa99f632f12d5ef507373300
        "newTask": {
          "name": "Yeni görevleri düzenleyin",
          "text": "Bir görev oluşturulunca ajan kontrol eder.",
-@@ -9475,7 +9495,11 @@
+@@ -9721,7 +9741,11 @@
          "succeeded": "Dağıtım tamamlandı"
        },
        "telegram": {
@@ -1789,10 +1790,10 @@ index 378eca7efedb2fb17be09aaf834883bcb26bcb5e..659f43b0fa99f632f12d5ef507373300
        "slack": {
          "message": "Slack'e mesaj (doğrudan veya anma)",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1835,7 +1836,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1857,10 +1858,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index bdf47e6a88827b9b1ceb09535c5c722a1eda8a7a..811e13e79d19662a7d1612a4275290c725a478c4 100644
+index 757fd04e4bc33490342097817cf284ec5d820484..b5b7a6bbb42ff88239f9bb85913657daff609fa0 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -9161,6 +9161,26 @@
+@@ -9394,6 +9394,26 @@
          "text": "有人加入 Slack 应用所在的频道时，代理会在那里欢迎他。",
          "prompt": "有人加入了一个 Slack 频道（事件的 from 里是其用户 ID，channel 里是频道 ID）。用 Slack 的 send_message 工具在该频道发一条简短友好的欢迎消息，用 <@用户 ID> 提及对方，如果知道的话，用一句话说明这个频道的用途。"
        },
@@ -1887,7 +1888,7 @@ index bdf47e6a88827b9b1ceb09535c5c722a1eda8a7a..811e13e79d19662a7d1612a4275290c7
        "newTask": {
          "name": "整理新任务",
          "text": "创建任务时，智能体进行检查。",
-@@ -9217,7 +9237,11 @@
+@@ -9453,7 +9473,11 @@
          "succeeded": "部署完成"
        },
        "telegram": {
@@ -1901,10 +1902,10 @@ index bdf47e6a88827b9b1ceb09535c5c722a1eda8a7a..811e13e79d19662a7d1612a4275290c7
        "slack": {
          "message": "发给 Slack 的消息(私信或提及)",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e546d5a00c4 100644
+index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -22939,6 +22939,42 @@
+@@ -23548,6 +23548,42 @@
    "routines.presets.slackWelcome.prompt": {
      "value": "Someone joined a Slack channel (the event has their user ID in from and the channel ID in channel). Post a short, friendly welcome in that channel with the Slack send_message tool, mentioning them as <@user ID>, and say in one line what the channel is for if you know."
    },
@@ -1947,7 +1948,7 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23027,7 +23063,19 @@
+@@ -23645,7 +23681,19 @@
      "value": "Deploy finished"
    },
    "routines.event.telegram.message": {
@@ -1969,10 +1970,10 @@ index 07d8485142fdad070ddf8f49b470e267e1ad54d4..d20ab4e364cb69e52e6086a011740e54
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 3041fee3b14132fa4e01024c64148f3b2737048f..88159dcd1868e4e8d4cfd49dc40721cde74269d8 100644
+index cbf0e1732985fa5f18ee820532c2c53deead3530..c2917eb4abdf9dec17e3cde667cbac5a72fb46f7 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -10083,6 +10083,30 @@ export const ptBR = {
+@@ -10395,6 +10395,30 @@ export const ptBR = {
          prompt:
            "Alguém entrou num canal do Slack (o evento traz o ID da pessoa em from e o ID do canal em channel). Poste uma boas-vindas curta e simpática nesse canal com a ferramenta send_message do Slack, mencionando a pessoa como <@ID>, e diga em uma linha para que serve o canal, se souber.",
        },
@@ -2003,8 +2004,8 @@ index 3041fee3b14132fa4e01024c64148f3b2737048f..88159dcd1868e4e8d4cfd49dc40721cd
        newTask: {
          name: "Organizar tarefas novas",
          text: "Quando criarem uma tarefa, o agente confere.",
-@@ -10134,7 +10158,11 @@ export const ptBR = {
-       "github.pr_opened": "PR aberto no GitHub",
+@@ -10449,7 +10473,11 @@ export const ptBR = {
+       "github.pr_closed": "PR mesclado ou fechado no GitHub",
        "issue.created": "Tarefa criada no agentes",
        "deploy.succeeded": "Deploy concluído",
 -      "telegram.message": "Mensagem para o bot do Telegram",

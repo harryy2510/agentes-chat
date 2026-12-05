@@ -1,0 +1,136 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Sat, 5 Dec 2026 08:36:44 +0000
+Subject: [PATCH] feat(mobile): a build of one's own takes its name, and the
+ iOS build its bundle id, from secrets
+
+APP_DISPLAY_NAME names the app under its icon (unset or blank: agentes). The iOS build passes the secrets APP_ID (the bundle id app.config.ts reads, agentes-chat/agentes-chat#1107) and APP_DISPLAY_NAME to the step that makes the native project, so a team other than chat.agentes.app's can sign and ship it without editing the config.
+
+Source: harryy2510/agentes-chat#13 (agentes-chat/agentes-chat#1960) at b823f2e10d, on top of #1107
+---
+ .github/workflows/ios.yml             |  7 ++++++-
+ apps/mobile/README.md                 |  6 +++++-
+ apps/mobile/app.config.ts             |  5 ++++-
+ apps/mobile/test/ios-identity.test.ts | 30 +++++++++++++++++++++++++++
+ 4 files changed, 45 insertions(+), 3 deletions(-)
+ create mode 100644 apps/mobile/test/ios-identity.test.ts
+
+diff --git a/.github/workflows/ios.yml b/.github/workflows/ios.yml
+index 4e3e56ce6f33381becd4cb60c79314c9d954a13f..3eb89d6a7451d0edf65b6f61d13943aa56d25d6f 100644
+--- a/.github/workflows/ios.yml
++++ b/.github/workflows/ios.yml
+@@ -17,6 +17,8 @@ name: iOS build
+ #     .p8 file's text) with the Admin role, which automatic signing needs
+ #   IOS_DEV_CERT_P12, IOS_DEV_CERT_PASSWORD: the development certificate with its private key (a .p12, base64) and
+ #     its password. Without them a run still signs, making a certificate of its own (which piles up on the account).
++#   APP_ID, APP_DISPLAY_NAME (optional): another team's bundle id and the name under the icon, for a build that team
++#     signs; unset, chat.agentes.app named agentes.
+ # Variable (optional): IOS_BUILD_NUMBER_BASE, added to the run number (above the last build in App Store Connect).
+ # A secret still set to PLACEHOLDER (made so the names exist) counts as not set.
+ on:
+@@ -140,11 +142,14 @@ jobs:
+         env:
+           BASE: ${{ vars.IOS_BUILD_NUMBER_BASE }}
+         run: echo "IOS_BUILD_NUMBER=$(( ${BASE:-0} + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
+-      # app.config.ts reads the team and the build number; the share extension takes both from the app.
++      # app.config.ts reads the team, the bundle id, the name and the build number; the share extension takes them from
++      # the app.
+       - name: Native project
+         working-directory: apps/mobile
+         env:
+           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
++          APP_ID: ${{ secrets.APP_ID }}
++          APP_DISPLAY_NAME: ${{ secrets.APP_DISPLAY_NAME }}
+         run: |
+           bunx expo prebuild --platform ios --clean --no-install
+           cd ios
+diff --git a/apps/mobile/README.md b/apps/mobile/README.md
+index 59de41cfb16f1ce60774b4553dbf0e7221553c4a..b0da361cf709296966886e2cbceb87922c995bae 100644
+--- a/apps/mobile/README.md
++++ b/apps/mobile/README.md
+@@ -73,7 +73,10 @@ One time:
+ 4. Optional: the variable `IOS_BUILD_NUMBER_BASE` (added to the run number) above the last build number in App
+    Store Connect, if any.
+ 
+-A build made by your own team needs your own bundle id: Apple gives `chat.agentes.app` to one team only.
++A build made by your own team needs your own bundle id: Apple gives `chat.agentes.app` to one team only. The
++secrets `APP_ID` (the bundle id; the share extension, the widget and the app group follow it) and, optionally,
++`APP_DISPLAY_NAME` (the name under the icon) reach only the step that makes the native project; unset, the build is
++`chat.agentes.app`, named agentes.
+ 
+ ## Get a build on a phone with EAS
+ 
+@@ -97,6 +100,7 @@ on expo.dev (EAS environment variables) for EAS:
+ | Variable | What | Default |
+ | --- | --- | --- |
+ | `EXPO_PUBLIC_API_URL` | The default server. **Must be the server's `PUBLIC_URL` host** (see below). | `https://app.agentes.chat` |
++| `APP_DISPLAY_NAME` | The name under the app's icon, for a build of one's own (the iOS workflow's secret). | `agentes` |
+ | `EAS_PROJECT_ID` | EAS project, for those who build with EAS. | ours (`8514d5b3-…`) |
+ | `GOOGLE_SERVICES_JSON` | Path to Firebase's `google-services.json` (the Android workflow writes it from a secret): push on Android (FCM). | none |
+ | `ANDROID_VERSION_CODE` | The build's version code (the Android workflow's run). | from the config |
+diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
+index 4ec287690a7af48988e6462629f5914d3ff90baa..12f821c18684776d08d55819ca32b07a755339e5 100644
+--- a/apps/mobile/app.config.ts
++++ b/apps/mobile/app.config.ts
+@@ -5,6 +5,7 @@ import versions from "./versions.json";
+  * The app's Expo config. Builds: the "Android build" and "iOS build" workflows on GitHub Actions, or EAS (see
+  * README.md). The native projects are made from this file by `expo prebuild` and never committed.
+  * - `EXPO_PUBLIC_API_URL`: the server the app talks to by default (production); people can pick their own.
++ * - `APP_DISPLAY_NAME`: the name under the app's icon, for a build of one's own; defaults to "agentes".
+  * - `EAS_PROJECT_ID`: overrides the EAS project, for those who build with EAS; defaults to ours on expo.dev.
+  * - `APP_VARIANT`: "development" | "preview" | "production" (from eas.json or the workflow), so the three install
+  *   side by side.
+@@ -24,6 +25,8 @@ import versions from "./versions.json";
+  * (the SDK 58 config type no longer has it). Edge-to-edge on Android is likewise always on.
+  */
+ const variant = process.env.APP_VARIANT ?? "production";
++// Empty (a build setting left blank, a secret not set) is the default too.
++const displayName = process.env.APP_DISPLAY_NAME || "agentes";
+ /**
+  * The app's version in each store, raised on its own by that store's build workflow (ios.yml, android.yml: `release` =
+  * fix/feature/major, as the desktop app's), so a release of one never moves the other's.
+@@ -116,7 +119,7 @@ export const LEGACY_REDIRECTS = [
+ 
+ export default ({ config }: ConfigContext): ExpoConfig => ({
+   ...config,
+-  name: variant === "production" ? "agentes" : `agentes ${variant}`,
++  name: variant === "production" ? displayName : `${displayName} ${variant}`,
+   slug: "agentes",
+   scheme: "agenteschat",
+   version,
+diff --git a/apps/mobile/test/ios-identity.test.ts b/apps/mobile/test/ios-identity.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cae33eb75622567cce3c7e369334989eba2cc902
+--- /dev/null
++++ b/apps/mobile/test/ios-identity.test.ts
+@@ -0,0 +1,30 @@
++import { expect, test } from "bun:test";
++import { join } from "node:path";
++
++const ROOT = join(import.meta.dir, "..");
++
++/** The config as `expo prebuild` reads it with these build settings (it reads them once, when loaded). */
++function configWith(env: Record<string, string>) {
++  const script = `const c = (await import("./app.config.ts")).default({ config: {} }); console.log(JSON.stringify({ name: c.name, ios: c.ios }));`;
++  const run = Bun.spawnSync([process.execPath, "-e", script], {
++    cwd: ROOT,
++    env: { PATH: process.env.PATH ?? "", APP_PLATFORM: "ios", ...env },
++  });
++  expect(run.exitCode).toBe(0);
++  return JSON.parse(run.stdout.toString()) as { name: string; ios: { appleTeamId?: string } };
++}
++
++test("a build of one's own takes its name and team from the build settings", () => {
++  const own = configWith({ APP_DISPLAY_NAME: "Example Chat", APPLE_TEAM_ID: "TEAM" });
++  expect(own.name).toBe("Example Chat");
++  expect(own.ios.appleTeamId).toBe("TEAM");
++  expect(configWith({ APP_DISPLAY_NAME: "Example Chat", APP_VARIANT: "preview" }).name).toBe("Example Chat preview");
++});
++
++test("unset or blank, the build is named agentes, as it ships", () => {
++  for (const env of [{}, { APP_DISPLAY_NAME: "" }]) {
++    const app = configWith(env);
++    expect(app.name).toBe("agentes");
++    expect(app.ios.appleTeamId).toBeUndefined();
++  }
++});

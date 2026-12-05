@@ -20,7 +20,7 @@ Source: agentes-chat/agentes-chat#1668 at bf97a00650, refreshed onto main 0dc3ba
  create mode 100644 docs/adr/0263-workspace-creation-owner.md
 
 diff --git a/.env.example b/.env.example
-index 9b530d54e4a06318d1b73323bb8cbe64ef72a0c4..b8f48ff8c14ec3b731be870a1f1b606dd46fec11 100644
+index 81742f2438ba9fe030c6eee7986f8c4cd932d348..01c1b5eee0f01b42ed7d709ccee864666a99dd0a 100644
 --- a/.env.example
 +++ b/.env.example
 @@ -120,6 +120,10 @@ AGENTES_SECRET=
@@ -35,10 +35,10 @@ index 9b530d54e4a06318d1b73323bb8cbe64ef72a0c4..b8f48ff8c14ec3b731be870a1f1b606d
  # Optional.
  # OWNER_CLAIM_SHA256=
 diff --git a/SELF_HOSTING.md b/SELF_HOSTING.md
-index 6ef6002a295b8ee693dac7f41da44cd18e5dcc00..92d6db8422a4efad04ff9f161ad1194224daa6fd 100644
+index cec313076f371d9d9a6ac89abd814ff49e38576e..4b70e74b1a46bdf3c96451c83a9e5ca91d893015 100644
 --- a/SELF_HOSTING.md
 +++ b/SELF_HOSTING.md
-@@ -914,6 +914,7 @@ ones a self-hosted instance usually touches:
+@@ -928,6 +928,7 @@ ones a self-hosted instance usually touches:
  | `TS_EXTRA_ARGS` | | More `tailscale up` flags. The setup puts `--advertise-tags` here for an OAuth client secret. |
  | `TAILSCALE_FUNNEL` | `false` | `true` opens the instance to the internet at the same address (What needs a public URL). Only `true` or `false`. |
  | `ALLOW_SIGNUP` | `false` | `true` lets anyone create an account. |
@@ -47,10 +47,10 @@ index 6ef6002a295b8ee693dac7f41da44cd18e5dcc00..92d6db8422a4efad04ff9f161ad11942
  | `TRUSTED_PROXIES` | | Public proxies in front of your proxy, or of the app, such as Cloudflare's ranges (see nginx above). `X-Forwarded-For` counts only from these, loopback and private networks. |
  | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | "Sign in with Google", redirect URI `{PUBLIC_URL}/api/auth/callback/google`. `GITHUB_*` and `APPLE_*` work the same way. |
 diff --git a/apps/server/src/auth.ts b/apps/server/src/auth.ts
-index bc5e66c6bfee48393e7ec15100f5553d509610b6..48ba333bbc5584a5a71affa17743e6030c3076fd 100644
+index f03df6599c819399f2c33d88f075b8cf4634f78f..471fd1e7370be924c4c4a4ba7562018f913c13b7 100644
 --- a/apps/server/src/auth.ts
 +++ b/apps/server/src/auth.ts
-@@ -1254,10 +1254,14 @@ export async function signupOpen(db: Database, config: Config, users: number) {
+@@ -1259,10 +1259,14 @@ export async function signupOpen(db: Database, config: Config, users: number) {
    return users === 0 ? !policy.ownerByLink : signupOpenToAll(db, policy);
  }
  
@@ -150,22 +150,22 @@ index 0000000000000000000000000000000000000000..48f3a969f75011673bc0496102980bd9
 +- `pinnedOwner` never passes to another account: once the owner deletes theirs, nobody makes new workspaces with `owner` until the setting goes back to `anyone`.
 +- An account that already made workspaces keeps them; the rule only refuses new ones.
 diff --git a/docs/adr/README.md b/docs/adr/README.md
-index 32ad9eb181ed96f15a5b0db786b428db648f8205..898b0d663a59c51746445dcb03e8b14ce1a3b769 100644
+index 460c4d80e464c6ae9f6571e39a3248100cf6d6ca..38c68004ad2bec09885531b08c700c2199a4405f 100644
 --- a/docs/adr/README.md
 +++ b/docs/adr/README.md
 @@ -241,6 +241,7 @@ Short records of decisions that shape the backend. One file per decision, number
  | [0260](0260-sidebar-column-and-own-sections.md) | The sidebar: a 64px tool column (Ir para…, Início, the tools in sight, Mais; Agora and the collapse at its foot; dots for unread and for you) and the familiar list: Não lidas, Threads, Favoritos (`view.favorites`, from the old pins), Canais with each person's own sections (`view.sections`, made by dragging a channel onto another, migration 0366 starts them from sectors holding channels), Mensagens diretas with people and agents together (an IA tag, invitations shown); sectors and the inbox's tool leave the sidebar; Não lidas (`/unreads`) holds the inbox's waiting items and every unread conversation; the phone's pinned strip becomes Favoritos (accepted) |
- | [0261](0261-turn-replies-in-thread.md) | In a channel that answers in its main timeline, an agent's first words of a turn stay there and the rest of the turn (answer, lines, files, cards, live events) goes in that message's thread: the run moves under it (`thread_root_id`, `reply_in_thread`), the asker keeps the run (`meta.turnThread.askedBy`) and follows the thread; a turn whose one message was its answer ends as before (accepted) |
+ | [0261](0261-turn-replies-in-thread.md) | In a channel that answers in its main timeline, an agent's first words of a turn stay there and the rest of the turn (answer, lines, files, cards, live events) goes in that message's thread: the run moves under it (`thread_root_id`, `reply_in_thread`), the asker keeps the run (`meta.turnThread.askedBy`) and follows the thread; a turn whose one message was its answer ends as before; the thread opens only on a second message or work past 30 s after the first line, and closes itself when the run ends done with nothing waiting (accepted) |
  | [0262](0262-proxies-for-agents.md) | Proxies for agents: one for the workspace and one per computer (its own wins there), HTTP, HTTPS or SOCKS5 with an optional sign-in, sealed and never returned; before a lent internet ("only" included) and the usual way, with no fallback; set in Settings, on a computer's page or from the chat (`offer_proxy`, the password hidden in every stored copy once saved); a test shows the exit address and country (accepted) |
 +| [0263](0263-workspace-creation-owner.md) | `WORKSPACE_CREATION=owner`: a self-hosted server keeps new workspaces to its pinned owner, others need early access's allowance (amends ADR 0078 §4) |
  | [0264](0264-first-agents-from-the-persons-own-ai.md) | First agents from the person's own AI: the onboarding's prompt asks the AI the person already uses for the three repetitive tasks that take most of their time, each as an agent like a job opening; it sends them through the MCP tool `propose_first_agents` (any access, and the one tool open while the workspace waits for its first plan, which now takes the app's sign-in and personal tokens) or the person pastes its JSON; kept per person (`first_agent_proposals`, normalized: free handles, apps by the catalog, the routine's cron read, a color each), nothing created until one is picked, which makes one agent through the right hand's team card as a template's (its channel or DM, routine, AI, Undo, plan-waiting emails, a checklist row per app to connect); the workspace's empty context becomes the AI's summary (proposed) |
  | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
  | [0268](0268-workspace-first-screen-in-one-read.md) | A workspace's first screen in one read (`GET …/boot`: each part through its own route, seeding the lists' own keys; a list kept from before waits for it on mounting), a return that reads only what shows (everything marked, the shared lists in one read, the open conversations, `me` and the inbox now), a conversation kept current reads only what is new (`after`), a page brings its files' details and approval cards, `/api/app` JSON gzipped, and an app's start step by step in its speed report (accepted) |
 diff --git a/packages/config/src/schema.ts b/packages/config/src/schema.ts
-index bf08962e8d29c39ca92de6f232c7404d680fee9b..dc6eab33c3630ec16ae1af4da6a5409e21cd8b02 100644
+index b0af4b72be6b6e2b3faf5f96443ec643d3c85e1e..8496052adb7db8bbb227d96f2e7e06f87ec005fd 100644
 --- a/packages/config/src/schema.ts
 +++ b/packages/config/src/schema.ts
-@@ -261,6 +261,12 @@ export const envVars = {
+@@ -264,6 +264,12 @@ export const envVars = {
        "Forces sign-up open: anyone can create an account. When off (default), the **first** account can sign up (it becomes owner of the installation), and after it sign-up is by invitation only until the operator API's sign-up mode is set to open, live, with no restart (ADR 0078). Keep it off on a self-hosted instance reachable from the internet.",
      section: "Sign-in",
    },
@@ -179,10 +179,10 @@ index bf08962e8d29c39ca92de6f232c7404d680fee9b..dc6eab33c3630ec16ae1af4da6a5409e
      schema: z
        .string()
 diff --git a/packages/engine/src/organizations.ts b/packages/engine/src/organizations.ts
-index fd9cf2c895a82672247be949f7475d919195fbf3..92e3da3e119fe7b02384c6bcc046047d1f451176 100644
+index 4346e3c8654b993c481bc1f9f507de075b349c02..e2dc7f000848a757dfb4af37f54c321ce4a9a579 100644
 --- a/packages/engine/src/organizations.ts
 +++ b/packages/engine/src/organizations.ts
-@@ -584,13 +584,17 @@ export interface WorkspacePolicy {
+@@ -581,13 +581,17 @@ export interface WorkspacePolicy {
    paidMachines: boolean;
    /** `ALLOW_SIGNUP`. */
    allowSignup: boolean;

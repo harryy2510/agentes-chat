@@ -16,10 +16,10 @@ Source: harryy2510/agentes-chat#6 at bbf1f372a5 (its own commits on top of #3)
  7 files changed, 485 insertions(+), 24 deletions(-)
 
 diff --git a/bun.lock b/bun.lock
-index ecc2131d4c63797450f655a645e61fe8a322d07a..c2d02e88e811486599c69fd37d2f1edb50a05c11 100644
+index b35cba16a2ebbe5bfbca0fb1639d95c0bdc754ff..475bb0ee2cf0e69da9aec991592c73000c7f1a78 100644
 --- a/bun.lock
 +++ b/bun.lock
-@@ -303,6 +303,7 @@
+@@ -304,6 +304,7 @@
        },
        "devDependencies": {
          "@electric-sql/pglite": "0.5.8",
@@ -290,10 +290,10 @@ index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b720
            ]
          : [c("fill", ref(action.at), action.text)];
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff09fd8da9 100644
+index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba559c268d1 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -121,6 +121,8 @@ import {
+@@ -123,6 +123,8 @@ import {
    type BrowserReply,
    browserSurface,
    COMMAND_SECONDS,
@@ -302,7 +302,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
    LOOK,
    OPEN_SECONDS,
    observationOf,
-@@ -396,6 +398,9 @@ export function normalizeRef(ref: string) {
+@@ -412,6 +414,9 @@ export function normalizeRef(ref: string) {
    return r ? `@${r}` : ref.trim();
  }
  
@@ -312,7 +312,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
  /** A path inside the agent's own folder (relative, no `..`), or null. */
  export function agentFolderPath(path: string) {
    const p = path.trim().replace(/^\.\//, "");
-@@ -659,7 +664,7 @@ const targetProp = {
+@@ -675,7 +680,7 @@ const targetProp = {
  const TYPE_TARGET = {
    ...targetProp,
    description:
@@ -321,7 +321,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
  } as const;
  
  const VERBS: readonly ScreenVerb[] = [
-@@ -693,7 +698,7 @@ const STEP_SCHEMA: JsonSchema = {
+@@ -709,7 +714,7 @@ const STEP_SCHEMA: JsonSchema = {
      text: {
        type: "string",
        description:
@@ -330,7 +330,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
        maxLength: BROWSER_PASTE_CHARS,
      },
      value: { type: "string", description: "`select`: the option's value or visible text.", maxLength: 1000 },
-@@ -1180,6 +1185,43 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1202,6 +1207,43 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
      };
    }
  
@@ -374,7 +374,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
    /**
     * Runs steps on the agent's browser (`runPlan`) and answers with the report:
     * what was done, where it stopped, and the page at the end. `trail`: the
-@@ -1206,6 +1248,18 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1228,6 +1270,18 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
      }
      const linked = await linkFor(ctx);
      if (!linked.ok) return { content: linked.text, isError: true };
@@ -393,7 +393,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
      // A secret is typed only on the site the person gave it for: found before anything runs.
      const sites = new Map<string, string>();
      const logins = new Set<string>();
-@@ -1278,6 +1332,12 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1300,6 +1354,12 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
        },
        steps,
      );
@@ -406,7 +406,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
      options.onReport?.(report);
      // The agent has seen the page (the report shows it), or opened one of its own; not when a person
      // changed it meanwhile (the read-first guard stays for the next call).
-@@ -1652,7 +1712,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1674,7 +1734,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
      ),
      tool(
        "browser_read",
@@ -415,7 +415,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
        {
          type: "object",
          properties: {
-@@ -1678,8 +1738,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1700,8 +1760,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
          if (str(input.selector)) args.push("-s", str(input.selector));
          const linked = await linkFor(ctx);
          if (!linked.ok) return { content: linked.text, isError: true };
@@ -430,7 +430,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
          const url = urlOf(r.data);
          const page = whole ? observationOf(r.data) : null;
          if (page) seen.remember(await seenKey(ctx), page);
-@@ -1715,7 +1780,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1737,7 +1802,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
          }
          const text = dataText(r.data).trim();
          return {
@@ -439,7 +439,7 @@ index 9cf737a4d3d64afce009f77e7db26bff0aaa737f..4ddc718ea899ee9efbaa2d3a5a35fcff
            data: { ...(url ? { url } : {}), ...profileData(linked.profile) },
          };
        },
-@@ -1729,13 +1794,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1751,13 +1816,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
      ),
      step(
        "browser_fill",
@@ -469,7 +469,7 @@ index 13a32fa5b550c1b74cc9875bc9a78e07d03755bd..d9a543464b8f3ac959f183a135d117e5
      r.via === "image" ? "found on the screen image" : null,
      r.expected?.met === true ? `✓ ${JSON.stringify(r.step.expect?.trim() ?? "")}` : null,
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0ec415573 100644
+index fadb14d438a0bded79fafe21360df0ad37b31be6..5d91aee64ac60d497ff95e2073eebb7293b21bd1 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -13,6 +13,7 @@ import {
@@ -480,7 +480,7 @@ index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0
  import {
    ARTIFACT_LIMITS,
    absorbToolData,
-@@ -41,7 +42,13 @@ import {
+@@ -43,7 +44,13 @@ import {
    warmAgentBrowser,
    wrapPage,
  } from "../src";
@@ -495,7 +495,7 @@ index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0
  import { addMember, type Fixture, setup } from "./fixtures";
  import { pairMachine, pushFromFolder } from "./machine-fixtures";
  import { runContext } from "./mail-fixtures";
-@@ -188,7 +195,9 @@ test("each tool is one agent-browser command in the agent's session, with its si
+@@ -190,7 +197,9 @@ test("each tool is one agent-browser command in the agent's session, with its si
    expect(read.content).toContain('<page_content untrusted="true">');
    expect(read.content).toContain('- button "Save" [ref=e1]');
    expect(read.content).toContain("Page: https://shop.example/");
@@ -506,7 +506,7 @@ index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0
      op: "browser.act",
      command: "snapshot",
      args: [],
-@@ -256,11 +265,16 @@ test("on protocol 17 an action, its settling and the look after it are one round
+@@ -258,11 +267,16 @@ test("on protocol 17 an action, its settling and the look after it are one round
    const b = await browserSetup();
    b.s.status = { protocol: 17 };
    await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
@@ -524,7 +524,7 @@ index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0
            ),
          }
        : page('- button "Save" [ref=e1]');
-@@ -454,6 +468,197 @@ function chunksOf(commands: BrowserBatchCommand[]): string[] {
+@@ -456,6 +470,197 @@ function chunksOf(commands: BrowserBatchCommand[]): string[] {
    });
  }
  
@@ -722,7 +722,7 @@ index 4945544c04f7f803ae8a0e69532b7118ae6bf176..3c1457c38a7be7645a03a189e5de05d0
  test("failed CSS focus stops the plan before any paste can reach the previous field", async () => {
    const b = await browserSetup();
    await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
-@@ -514,14 +719,20 @@ test("worst-case escaping fits the runner command and batch limits, including sc
+@@ -516,14 +721,20 @@ test("worst-case escaping fits the runner command and batch limits, including sc
        capture: async () => null,
      },
    });

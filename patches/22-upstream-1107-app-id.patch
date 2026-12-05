@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jefferson Rafael Kozerski <jeff.drumgod@gmail.com>
+Date: Sat, 21 Nov 2026 16:01:51 -0300
+Subject: [PATCH] feat(mobile): APP_ID builds the app under another bundle id
+ and package
+
+Who signs the phone app under their own Apple team or Play account can't use
+chat.agentes.app: an id belongs to one account. APP_ID sets the bundle id and the
+package; the share extension, the widget and the app group follow it, and the
+variant's suffix still applies. Unset, nothing changes.
+
+Source: agentes-chat/agentes-chat#1107 at 03e650562c, as is
+---
+ apps/mobile/README.md     | 1 +
+ apps/mobile/app.config.ts | 9 +++++++--
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/apps/mobile/README.md b/apps/mobile/README.md
+index 27bf098e49523e4f9920c7e8c70e01880af6e800..59de41cfb16f1ce60774b4553dbf0e7221553c4a 100644
+--- a/apps/mobile/README.md
++++ b/apps/mobile/README.md
+@@ -103,6 +103,7 @@ on expo.dev (EAS environment variables) for EAS:
+ | `APPLE_TEAM_ID` | The Apple team that signs the iOS app and its share extension (the iOS workflow's secret). | none |
+ | `IOS_BUILD_NUMBER` | The build's number on iOS (the iOS workflow's run). | from the config |
+ | `APP_VARIANT` | `development` / `preview` / `production`: name and bundle id suffix, so all three install side by side. | `production` |
++| `APP_ID` | Bundle id (iOS) and package (Android), for a build signed under another Apple team or Play account. The share extension, the widget and the app group follow it; the server lists it in `APPLE_APP_BUNDLE_ID`, `ANDROID_APP_PACKAGE` and `APNS_APP_IDS`. | `chat.agentes.app` |
+ 
+ Why the API URL must equal the public URL: React Native's WebSocket adds an `Origin` derived from the URL
+ (`wss://host` → `https://host`). The server accepts a request without `Origin` that carries
+diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
+index bdc86b1c354303799c3a1a085d06ea302852e6e3..4ec287690a7af48988e6462629f5914d3ff90baa 100644
+--- a/apps/mobile/app.config.ts
++++ b/apps/mobile/app.config.ts
+@@ -12,6 +12,10 @@ import versions from "./versions.json";
+  * - `ANDROID_VERSION_CODE`: the build's version code, set by the Android workflow (EAS numbers its own builds).
+  * - `APPLE_TEAM_ID`: the Apple team that signs the iOS app and its share extension (a build setting, never in the
+  *   repo).
++ * - `APP_ID`: the bundle id (iOS) and package (Android) the app is built under; defaults to `chat.agentes.app`. Who
++ *   builds and signs the app under their own Apple team or Play account sets their own, since those ids belong to
++ *   one account each. The share extension, the widget and the app group follow it. The variant's suffix still
++ *   applies.
+  * - `IOS_BUILD_NUMBER`: the build's number on iOS, set by the iOS workflow.
+  * - `APP_PLATFORM`: "ios" | "android", set by each build workflow (EAS says it in `EAS_BUILD_PLATFORM`): which of the
+  *   two versions in versions.json the build takes.
+@@ -27,6 +31,7 @@ const variant = process.env.APP_VARIANT ?? "production";
+ const platform = process.env.APP_PLATFORM ?? process.env.EAS_BUILD_PLATFORM;
+ const version = platform === "android" ? versions.android : versions.ios;
+ const suffix = variant === "production" ? "" : `.${variant}`;
++const appId = process.env.APP_ID || "chat.agentes.app";
+ const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "https://app.agentes.chat";
+ // Links to this host open the app (universal links / App Links); the server publishes the matching /.well-known
+ // files (apps/server/src/app-links.ts).
+@@ -123,7 +128,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
+   icon: `${ICONS}/peekNight/ios.png`,
+   userInterfaceStyle: "automatic",
+   ios: {
+-    bundleIdentifier: `chat.agentes.app${suffix}`,
++    bundleIdentifier: `${appId}${suffix}`,
+     ...(process.env.APPLE_TEAM_ID ? { appleTeamId: process.env.APPLE_TEAM_ID } : {}),
+     ...(process.env.IOS_BUILD_NUMBER ? { buildNumber: process.env.IOS_BUILD_NUMBER } : {}),
+     // Light, dark and tinted (iOS 18).
+@@ -140,7 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
+     config: { usesNonExemptEncryption: false },
+   },
+   android: {
+-    package: `chat.agentes.app${suffix}`,
++    package: `${appId}${suffix}`,
+     // Firebase's config comes from the build's environment, so the public repo carries none and a self-built app
+     // brings its own Firebase project.
+     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),

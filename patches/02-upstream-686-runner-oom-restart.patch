@@ -66,7 +66,7 @@ index cf45cdab09390c3f1bf025807333ad48ce62f0cb..b56e4bc459cd6297b09bf6e4748f2105
    // No User=: systemd runs a system unit as root.
    expect(unit).not.toContain("User=");
 diff --git a/docs/adr/0025-connected-computers.md b/docs/adr/0025-connected-computers.md
-index 25658ff44f83e0efe2fc7401bdb30d7fb39adc58..f138d87650cb26b71c4c02518586620b75db71b3 100644
+index 306f1b1b01ff4fa7fe8c916f0376a0e46c0d265a..9d778fc9cf27e41fc6efba441feefdb051a18e80 100644
 --- a/docs/adr/0025-connected-computers.md
 +++ b/docs/adr/0025-connected-computers.md
 @@ -108,7 +108,7 @@ Runner protocol 4 (`TASKS_PROTOCOL`, runner 0.4.0) adds work that outlives a req

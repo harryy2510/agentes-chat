@@ -16,10 +16,10 @@ Source: agentes-chat/agentes-chat#1592 at 7849fa2e3c, as is
  7 files changed, 107 insertions(+), 8 deletions(-)
 
 diff --git a/packages/engine/src/ai-status.ts b/packages/engine/src/ai-status.ts
-index aab88096f56e1136ca5f48c76dbc9adca14d556e..f4b34bd102372f9a98bf2fd853c02a6b095ab2e9 100644
+index 9841ecfd31f589a0a63b4ce0c8de3031412a7f57..e690e1a01543f337990798bd6c94b8e3a7e0bd63 100644
 --- a/packages/engine/src/ai-status.ts
 +++ b/packages/engine/src/ai-status.ts
-@@ -289,8 +289,11 @@ export async function orgAiStatus(deps: AiStatusDeps, orgId: string, viewer?: st
+@@ -345,8 +345,11 @@ export async function orgAiStatus(deps: AiStatusDeps, orgId: string, viewer?: st
    return { any: states.some((s) => s.state !== "no_ai"), agents: states };
  }
  
@@ -33,7 +33,7 @@ index aab88096f56e1136ca5f48c76dbc9adca14d556e..f4b34bd102372f9a98bf2fd853c02a6b
    const rows =
      agentIds.length === 0
        ? []
-@@ -300,7 +303,11 @@ export async function agentAiStates(deps: AiStatusDeps, orgId: string, agentIds:
+@@ -356,7 +359,11 @@ export async function agentAiStates(deps: AiStatusDeps, orgId: string, agentIds:
            .where(
              and(eq(schema.agents.orgId, orgId), inArray(schema.agents.id, agentIds), isNull(schema.agents.archivedAt)),
            );
@@ -47,10 +47,10 @@ index aab88096f56e1136ca5f48c76dbc9adca14d556e..f4b34bd102372f9a98bf2fd853c02a6b
  
  /** `orgAiStatus(…).any`, stopping at the first agent that has an AI (it runs before routing every message). */
 diff --git a/packages/engine/src/consultations.ts b/packages/engine/src/consultations.ts
-index 48889874d8f235d7009fa386babb5f4734a24eb6..e70515b0ad60ba12e33dc8794962826e1032926b 100644
+index 2ae436de04d4b83b2eb1237ae4a8c662d7a7eb5a..f8789f7c900b07caa2a2213fb4adb0bb314366a5 100644
 --- a/packages/engine/src/consultations.ts
 +++ b/packages/engine/src/consultations.ts
-@@ -167,7 +167,9 @@ async function reachableAgent(ctx: ToolContext, input: unknown, ai?: AiCheck, pu
+@@ -204,7 +204,9 @@ async function reachableAgent(ctx: ToolContext, input: unknown, ai?: AiCheck, pu
        },
      };
    }
@@ -62,10 +62,10 @@ index 48889874d8f235d7009fa386babb5f4734a24eb6..e70515b0ad60ba12e33dc8794962826e
        refused: refuse(`@${handle} has no AI connected yet, so it can't answer. An owner can connect one on its page.`),
      };
 diff --git a/packages/engine/src/context.ts b/packages/engine/src/context.ts
-index ae0e373da615e2d503b34a2911da56963c311857..01095c4f52da4ec73f1d761d2574eec43ade0d4c 100644
+index 048bc9937fa292b763de152b048b811942d674c2..635f1303d9a5ae31610447d725db205efad901d3 100644
 --- a/packages/engine/src/context.ts
 +++ b/packages/engine/src/context.ts
-@@ -726,10 +726,11 @@ export async function teammatesNowAgain(
+@@ -731,10 +731,11 @@ export async function teammatesNowAgain(
    deps: Omit<AiStatusDeps, "db"> & { db: Database },
    orgId: string,
    system: ContextBlock[],
@@ -78,7 +78,7 @@ index ae0e373da615e2d503b34a2911da56963c311857..01095c4f52da4ec73f1d761d2574eec4
    return text ? system.map((b) => (b === block ? { ...b, text } : b)) : system.filter((b) => b !== block);
  }
  
-@@ -1203,9 +1204,11 @@ export async function buildRunContext(
+@@ -1217,9 +1218,11 @@ export async function buildRunContext(
      ...others.map((m) => ({ id: m.agentId as string, handle: m.agentHandle as string })),
      ...(named.length > TEAM_IN_PROMPT ? [] : named.map((a) => ({ id: a.id, handle: a.handle }))),
    ];
@@ -92,10 +92,10 @@ index ae0e373da615e2d503b34a2911da56963c311857..01095c4f52da4ec73f1d761d2574eec4
    const otherAgents = others
      .map((m) => {
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index e33c7001ab728f9f199ef97ca77d11353955817b..dc62a83f6608b7c90a5200d33dea31c44746a4a5 100644
+index c5bbf573c564fd96378c3026037e1cc738c57ec0..8f2bcc0cc6237bfa0d8984366eca2c4faa0bc8e7 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -2876,7 +2876,8 @@ async function executeRunInner(
+@@ -2897,7 +2897,8 @@ async function executeRunInner(
    // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
    if (transcript) {
      const ai = { db, gateway: deps.gateway, machines: deps.machines };
@@ -106,10 +106,10 @@ index e33c7001ab728f9f199ef97ca77d11353955817b..dc62a83f6608b7c90a5200d33dea31c4
    if (!transcript) {
      const contextDeps = deps.context;
 diff --git a/packages/engine/src/team.ts b/packages/engine/src/team.ts
-index 157918267faeb29645a0ccb5e8e54816dd4f4a59..4f737771dd4b4d20a678f376a9575b5b1361317b 100644
+index d3c2f0ee5647dd2d6c7a6388a1b58e9d42273072..4572e3f6ad347e7c9ab0dbf94408f52ae31a9ed3 100644
 --- a/packages/engine/src/team.ts
 +++ b/packages/engine/src/team.ts
-@@ -535,11 +535,12 @@ export async function teammatesNowPrompt(
+@@ -541,11 +541,12 @@ export async function teammatesNowPrompt(
    deps: Omit<AiStatusDeps, "db"> & { db: Database },
    orgId: string,
    listed: { id: string; handle: string }[],
@@ -124,7 +124,7 @@ index 157918267faeb29645a0ccb5e8e54816dd4f4a59..4f737771dd4b4d20a678f376a9575b5b
      isPersonalWorkspace(deps.db, orgId),
    ]);
 diff --git a/packages/engine/test/consultations.test.ts b/packages/engine/test/consultations.test.ts
-index fcc1d0e4101b8cc1f01821c884ef585e2f4ca1b9..37e8579a21678fb14301615005de0f9d33a31291 100644
+index 51314cef61b127e6166e0d9c7292a5efcc8c49c6..28f75849c77ba0172d79aa43c2e54285ba4b592b 100644
 --- a/packages/engine/test/consultations.test.ts
 +++ b/packages/engine/test/consultations.test.ts
 @@ -827,6 +827,62 @@ describe("ask_agent", () => {

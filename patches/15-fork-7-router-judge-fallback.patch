@@ -4,7 +4,7 @@ Date: Tue, 1 Dec 2026 11:24:40 +0000
 Subject: [PATCH] feat(engine): top-tier fallback with a visible warning when
  the router's judge fails
 
-Source: harryy2510/agentes-chat#7 at 4645835ea6, as is
+Source: harryy2510/agentes-chat#7 at 4645835ea6, refreshed on upstream 7a42ef040a (continuation imports and locale files merged with main's)
 ---
  .../src/features/chat/JudgeFallbackLine.tsx   | 16 ++++
  apps/mobile/src/features/chat/ToolCalls.tsx   |  5 +-
@@ -76,7 +76,7 @@ index 0000000000000000000000000000000000000000..65d63dc3269a85155c97504866759363
 +  );
 +}
 diff --git a/apps/mobile/src/features/chat/ToolCalls.tsx b/apps/mobile/src/features/chat/ToolCalls.tsx
-index 1a72b98d78b7c24ddf0e5ea55b25a1dad65e87c5..4451fe8ad0d6a6193770081c222dc26d8dd7bf42 100644
+index bec64bd0f7fc2f9dd7b86a10ce6b0d7dd9a55982..ab1b3d22f7c3b211e4904c2b1232b39efbcfa1cc 100644
 --- a/apps/mobile/src/features/chat/ToolCalls.tsx
 +++ b/apps/mobile/src/features/chat/ToolCalls.tsx
 @@ -76,6 +76,7 @@ import { useColors, useOrgId } from "../shared/hooks";
@@ -100,12 +100,12 @@ index 1a72b98d78b7c24ddf0e5ea55b25a1dad65e87c5..4451fe8ad0d6a6193770081c222dc26d
      ...blockItemsOf(items, t, language, logo),
    ];
 diff --git a/apps/server/src/routes/app/management.ts b/apps/server/src/routes/app/management.ts
-index 7cc1439dd491650432b2a7aaccffca4069408077..bd0894951e34a130da2449204c3d5ac89a049722 100644
+index f9bf24f35f5af8ad4dc3476efb3606c80bf9d23a..54effeb89c8318fb687ff6f006805eed1f3d4206 100644
 --- a/apps/server/src/routes/app/management.ts
 +++ b/apps/server/src/routes/app/management.ts
 @@ -477,6 +477,17 @@ const Run = z
          description:
-           "It went on with another account than its agent's own: the first it left, the last it moved to, and why (its plan's limit, the pause line of long work, the paid extra usage it would go into, or every run the account takes at once already thinking on it). Said in its details, never in the chat.",
+           "It went on with another account than its agent's own: the first it left, the last it moved to, and why (its plan's limit, the pause line of long work, the paid extra usage it would go into, every run the account takes at once already thinking on it, or its sign-in ended). Said in its details, never in the chat.",
        }),
 +    judgeFallback: z
 +      .object({
@@ -197,10 +197,10 @@ index d2cd8cafda13938d5eaae0958b10e1f5f555d868..52464ee39eced34a3dcce1e37717a8e5
                              <span className="agp-run__fail ac-iconline">
                                <Icon name="alert" size={14} />
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index f19eb3d72a8ba0643724fa0a02f98929fd257dfb..b590660019b5947386dafb69341a706004186e7b 100644
+index d799a88f2e0582e406507b86798ed5efdb0fbfb1..692cf427b37546494ecd0edb04d8beca0b913775 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -3488,6 +3488,16 @@ export interface Run {
+@@ -3574,6 +3574,16 @@ export interface Run {
    deniedRepo?: string | null;
    /** It went on with another account than its agent's own, and why (absent: an older server). */
    accountSwitch?: RunAccountSwitch | null;
@@ -306,16 +306,16 @@ index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..4eb7470fe238ef5b46b2033c8eaa9407
    } finally {
      clearTimeout(timer);
 diff --git a/packages/engine/src/continuation.ts b/packages/engine/src/continuation.ts
-index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc8c67ad12efb67e02b8a581d23b0bbd06e15902 100644
+index e4e95997fe2856595a97169ad85069e895f5fd1d..dbb585d8682c7205e8ebf3bda1eabbbe778ecf06 100644
 --- a/packages/engine/src/continuation.ts
 +++ b/packages/engine/src/continuation.ts
 @@ -12,8 +12,7 @@ import { publishDelivery } from "./delivery";
  import { isAgentOnlyDm } from "./dms";
  import { decisionNudge, FOLLOW_THROUGH_NUDGE, FOLLOW_THROUGH_NUDGE_DM, MISSION_ASK_NUDGE } from "./follow-through";
  import { cutText, cutTextEnd } from "./format";
--import { type Judge, JudgeBudgetError } from "./judge";
+-import { type Judge, JudgeBudgetError, type JudgeQuestion } from "./judge";
 -import { PLATFORM_CAP } from "./limits";
-+import { ConfidentialJudgeError, type Judge, JudgeBudgetError } from "./judge";
++import { ConfidentialJudgeError, type Judge, JudgeBudgetError, type JudgeQuestion } from "./judge";
  import type { NoticeKind } from "./notices";
  import { notifyRunFailed } from "./notification-producers";
  import { ANSWER_NUDGE } from "./reply-policy";
@@ -329,7 +329,7 @@ index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc8c67ad12efb67e02b8a581d23b0bbd
  export type ContinuationVerdict = "done" | "continue" | "ask" | "untried" | "secret" | "unbacked";
  
  /**
-@@ -766,10 +768,12 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
+@@ -772,10 +774,12 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
    try {
      verdict = await t.verdict();
    } catch (error) {
@@ -347,10 +347,10 @@ index 9deabec3f19dd9588d2ccf8d4747c552f3f47146..dc8c67ad12efb67e02b8a581d23b0bbd
          outcome: "continue",
          rule: "untried",
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824a208eeed 100644
+index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628a3b7122c 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -68,9 +68,13 @@ import {
+@@ -70,9 +70,13 @@ import {
    chooseAutoModel,
    fallbackChoice,
    inMission,
@@ -364,7 +364,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
    withAuto,
  } from "./auto-model";
  import type { BlockSpecReader } from "./block-state";
-@@ -230,6 +234,7 @@ import {
+@@ -233,6 +237,7 @@ import {
    decideTurnEnd,
    heldNudge,
    heldReplyRead,
@@ -372,7 +372,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
    type LearnSignal,
    localPathsCited,
    repeatedCalls,
-@@ -942,6 +947,11 @@ export interface Transcript {
+@@ -949,6 +954,11 @@ export interface Transcript {
     * one it moved to, as its run's details and Atividade show it. Never a line in the chat: the reply goes on.
     */
    accountSwitch?: AccountSwitch;
@@ -384,7 +384,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
    /** Caught up after a long wait on its plan or budget (`catch-up.ts`): since when it paused; whether it may pass. */
    catchUp?: { since: number; mayPass?: true };
    /** The check before that catch-up (`catch-up-triage.ts`): its last verdict, reused while nothing new came in. */
-@@ -2313,7 +2323,7 @@ async function executeRunInner(
+@@ -2329,7 +2339,7 @@ async function executeRunInner(
    const routineCalled = (trigger?.meta?.routine as { id?: unknown } | undefined)?.id;
    // "Automático": the judge picks the run's model tier and effort while the context is built; the
    // choice is applied once the brain is known, before the first model call. Never blocks: no answer in time
@@ -393,7 +393,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
    const askAuto = (): Promise<AutoChoice> => {
      if (!judge) return Promise.resolve(fallbackChoice("none"));
      const message = trigger?.body ?? topTrigger?.body ?? "";
-@@ -2350,7 +2360,7 @@ async function executeRunInner(
+@@ -2366,7 +2376,7 @@ async function executeRunInner(
    /** The computer that said this run's CLI is open (`warmAtClaim`): its first turn there starts no process. */
    let cliOpenOn: string | null = null;
    if (warmsAtClaim) {
@@ -402,7 +402,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
      void warmAtClaim(
        deps,
        agent,
-@@ -3841,7 +3851,11 @@ async function executeRunInner(
+@@ -3869,7 +3879,11 @@ async function executeRunInner(
          reason: choice.reason,
          source: choice.source,
        };
@@ -415,7 +415,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
        if (choice.source === "judge" && choice.tier === "small" && choice.effort === "low" && !run.background)
          t.system = [...t.system, { turn: true, found: true, text: QUICK_TURN_NOTE } as ContextBlock];
        later(() => saveTranscript(db, t));
-@@ -6907,6 +6921,7 @@ async function executeRunInner(
+@@ -6992,6 +7006,7 @@ async function executeRunInner(
          later(() =>
            addRunStep(db, run, "context", {
              continuation: recorded,
@@ -423,7 +423,7 @@ index dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b..fb02b2bcb9d9cf703f6ffd7f4abd4824
              ...(decision.outcome === "continue"
                ? {
                    nudged: decision.judgeError
-@@ -7184,6 +7199,7 @@ async function executeRunInner(
+@@ -7274,6 +7289,7 @@ async function executeRunInner(
        later(() =>
          addRunStep(db, run, "context", {
            continuation: recorded,
@@ -758,10 +758,10 @@ index 3914b0db28147c97f7dc153d36cde6e75bcb1f37..ee2376e2b27c97e0e1d676f9b47eac8c
  
  test("withJudgeBudget: one wait for all of a turn end's checks; after a timeout the run's later checks fail at once", async () => {
 diff --git a/packages/engine/test/usage-pause.test.ts b/packages/engine/test/usage-pause.test.ts
-index 2aca0cf89fd12328552d5fbdc8804c226e14af96..d0f63e34292fdd48d70f9720ae248cd6849fd9e9 100644
+index 1da134f9da341846b23f4ba4b4e4fb3a91e857db..04d16a035b804641ca0441c512e985274a3469a3 100644
 --- a/packages/engine/test/usage-pause.test.ts
 +++ b/packages/engine/test/usage-pause.test.ts
-@@ -2100,7 +2100,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
+@@ -2128,7 +2128,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
      );
      await post(f, "@dev oi");
      await drainOutbox(f.db, accountHandlers(f, brain));
@@ -770,7 +770,7 @@ index 2aca0cf89fd12328552d5fbdc8804c226e14af96..d0f63e34292fdd48d70f9720ae248cd6
      const [run] = await runs(f);
      expect(run?.status).toBe("done");
      expect(await notes(f, "plan_model_off_wait")).toEqual([]);
-@@ -2119,7 +2119,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
+@@ -2147,7 +2147,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
      const { brain, seen } = scripted(() => [{ type: "error", code: "claude_failed", message: FORBIDDEN }]);
      await post(f, "@dev oi");
      await drainOutbox(f.db, accountHandlers(f, brain));
@@ -779,7 +779,7 @@ index 2aca0cf89fd12328552d5fbdc8804c226e14af96..d0f63e34292fdd48d70f9720ae248cd6
      expect(waitOf((await runs(f))[0])).toMatchObject({ scope: "off" });
      const [note] = await notes(f, "plan_model_off_wait");
      expect(note?.meta.bodyParams).toMatchObject({ model: "GLM-5.3" });
-@@ -2133,7 +2133,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
+@@ -2161,7 +2161,7 @@ describe("a model OpenCode refuses for the key (a 403: the model or the account
      );
      await post(f, "@dev oi");
      await drainOutbox(f.db, accountHandlers(f, brain));
@@ -789,12 +789,12 @@ index 2aca0cf89fd12328552d5fbdc8804c226e14af96..d0f63e34292fdd48d70f9720ae248cd6
        (m) => m.author.type === "agent" && m.body === "feito",
      );
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 3c4b7732ec0d5fbcf3032c2bce0d06a0c06e7696..86c143aa5a3eb21b7cc51c17e98817e55af0e990 100644
+index bd14d6ec12b6bbd4a6c7c24130e7f940a9148947..eb792738058fde780f447e2ef6db62e4a04dbd6e 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -5310,6 +5310,13 @@ export const en = {
-     extra: "Went on with the <to/> account because the <from/> account would go into paid extra usage",
+@@ -5487,6 +5487,13 @@ export const en = {
      busy: "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once",
+     signed_out: "Went on with the <to/> account because the <from/> account is signed out",
    },
 +  /** A run whose model judge couldn't choose went to the top tier: said in its details (`{{effort}}` is lowercase). */
 +  runJudgeFallback: {
@@ -807,12 +807,12 @@ index 3c4b7732ec0d5fbcf3032c2bce0d06a0c06e7696..86c143aa5a3eb21b7cc51c17e98817e5
      list: "Channels",
      label: "Channel #{{name}}",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 9e26dccb433a05ea55ea151dbadb16639633ede9..7b8997384e6cf2c3013c527b755377342ad925e0 100644
+index cd3ec0ae2e00d51ccd7386e13c5a499df9f9df18..c3a9df0fb2b005425cccec67e5da110ea4294f9e 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -4833,6 +4833,12 @@
-     "extra": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> in die kostenpflichtige Zusatznutzung gehen würde",
-     "busy": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> schon so viele Gespräche gleichzeitig beantwortet hat, wie es kann"
+@@ -4938,6 +4938,12 @@
+     "busy": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> schon so viele Gespräche gleichzeitig beantwortet hat, wie es kann",
+     "signed_out": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> abgemeldet ist"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Der Modell-Richter hat zu lange gebraucht, daher lief es auf {{model}} mit Aufwand {{effort}}",
@@ -824,12 +824,12 @@ index 9e26dccb433a05ea55ea151dbadb16639633ede9..7b8997384e6cf2c3013c527b75537734
      "list": "Kanäle",
      "label": "Kanal #{{name}}",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -847,12 +847,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 90649dd743e4e2d182029dba806efefae0091bc4..e450b60261167a61554d4312b5b765dda5970170 100644
+index ee1ab9f61564cf9562347f279e05550c750d6d0a..a6b974158f6404b40b3b39a0f3b606405c498985 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -4983,6 +4983,12 @@
-     "extra": "Siguió con la cuenta <to/> porque la cuenta <from/> entraría en el uso extra de pago",
-     "busy": "Siguió con la cuenta <to/> porque la cuenta <from/> ya estaba respondiendo todas las conversaciones que puede a la vez"
+@@ -5094,6 +5094,12 @@
+     "busy": "Siguió con la cuenta <to/> porque la cuenta <from/> ya estaba respondiendo todas las conversaciones que puede a la vez",
+     "signed_out": "Siguió con la cuenta <to/> porque se cerró la sesión de la cuenta <from/>"
    },
 +  "runJudgeFallback": {
 +    "timeout": "El juez de modelo tardó demasiado, así que se ejecutó en {{model}} con esfuerzo {{effort}}",
@@ -864,12 +864,12 @@ index 90649dd743e4e2d182029dba806efefae0091bc4..e450b60261167a61554d4312b5b765dd
      "list": "Canales",
      "label": "Canal #{{name}}",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -887,12 +887,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 0a55d7ed7e5b3924ba91db4446a46167b58f1659..922147d0859633b0dedf8085ff94bb8e810489d7 100644
+index 8b76aae9673781d34194cb590f48d2102a5f31e4..01919e1454e7cf0ef1f8aa0d19803b5fc5a3cc1f 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -4992,6 +4992,12 @@
-     "extra": "A continué avec le compte <to/> car le compte <from/> passerait en usage supplémentaire payant",
-     "busy": "A continué avec le compte <to/> car le compte <from/> répondait déjà à autant de conversations qu'il peut à la fois"
+@@ -5103,6 +5103,12 @@
+     "busy": "A continué avec le compte <to/> car le compte <from/> répondait déjà à autant de conversations qu'il peut à la fois",
+     "signed_out": "A continué avec le compte <to/> car le compte <from/> est déconnecté"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Le juge de modèle a mis trop de temps, donc l’exécution s’est faite sur {{model}} avec un effort {{effort}}",
@@ -904,12 +904,12 @@ index 0a55d7ed7e5b3924ba91db4446a46167b58f1659..922147d0859633b0dedf8085ff94bb8e
      "list": "Canaux",
      "label": "Canal #{{name}}",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -927,12 +927,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index aaf10b473cc19e71e3ae8a74d3f10470f8d2efa3..06d54af619be44ffa4cbcbf2d941d64f1a03c19b 100644
+index 5d49343f59033614e2aa90a8d6959f5c74f25445..c17447d995bbd7ab8ec43f8131202e4ad632dee5 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -4656,6 +4656,12 @@
-     "extra": "Lanjut dengan akun <to/> karena akun <from/> akan masuk ke penggunaan tambahan berbayar",
-     "busy": "Lanjut dengan akun <to/> karena akun <from/> sudah menjawab percakapan sebanyak yang bisa ditanganinya sekaligus"
+@@ -4755,6 +4755,12 @@
+     "busy": "Lanjut dengan akun <to/> karena akun <from/> sudah menjawab percakapan sebanyak yang bisa ditanganinya sekaligus",
+     "signed_out": "Lanjut dengan akun <to/> karena akun <from/> sudah keluar"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Penilai model terlalu lama, jadi berjalan di {{model}} dengan upaya {{effort}}",
@@ -944,12 +944,12 @@ index aaf10b473cc19e71e3ae8a74d3f10470f8d2efa3..06d54af619be44ffa4cbcbf2d941d64f
      "list": "Kanal",
      "label": "Kanal #{{name}}",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -967,12 +967,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 2a9d252e5aa6ccd842b8ec4e38056aa1bdb3265e..3bb57a4c96bf1231c4b844b9b9cbb245d942c1ae 100644
+index a24fdbef1bf417a0a8caea3b1495a06a8c7836ee..b22140726b42330de9718c2eff2701276c213adf 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -4996,6 +4996,12 @@
-     "extra": "Ha continuato con l’account <to/> perché l’account <from/> passerebbe all’uso extra a pagamento",
-     "busy": "Ha continuato con l'account <to/> perché l'account <from/> stava già rispondendo a tutte le conversazioni che può gestire insieme"
+@@ -5107,6 +5107,12 @@
+     "busy": "Ha continuato con l'account <to/> perché l'account <from/> stava già rispondendo a tutte le conversazioni che può gestire insieme",
+     "signed_out": "Ha continuato con l’account <to/> perché l’account <from/> è disconnesso"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Il giudice del modello ha impiegato troppo, quindi è stato eseguito su {{model}} con sforzo {{effort}}",
@@ -984,12 +984,12 @@ index 2a9d252e5aa6ccd842b8ec4e38056aa1bdb3265e..3bb57a4c96bf1231c4b844b9b9cbb245
      "list": "Canali",
      "label": "Canale #{{name}}",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1007,12 +1007,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index df793e49218ddf284ef6335a5b38223b2704b61c..1c4a16bec6d6ea800af9c7230dab17d3a72efe91 100644
+index c5932ccf8d7295f99bc604db9a2d85214833f1c8..f1ee9b8b802a8a00abeb0262a68ae1691dbb9f12 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -4638,6 +4638,12 @@
-     "extra": "<from/> アカウントが有料の追加利用に入るため、<to/> アカウントで続けました",
-     "busy": "<from/> アカウントが同時に応答できる会話数の上限に達していたため、<to/> アカウントで続けました"
+@@ -4737,6 +4737,12 @@
+     "busy": "<from/> アカウントが同時に応答できる会話数の上限に達していたため、<to/> アカウントで続けました",
+     "signed_out": "<from/> アカウントのサインインが切れたため、<to/> アカウントで続けました"
    },
 +  "runJudgeFallback": {
 +    "timeout": "モデル判定がタイムアウトしたため、{{model}}・{{effort}}の推論量で実行しました",
@@ -1024,12 +1024,12 @@ index df793e49218ddf284ef6335a5b38223b2704b61c..1c4a16bec6d6ea800af9c7230dab17d3
      "list": "チャンネル",
      "label": "チャンネル#{{name}}",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1047,12 +1047,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index da9ca398ea4fd445380aad221b02f436e9108f43..8cd0e9e25a42f0c538d39ee6014ff4beb3731c7c 100644
+index 1b0e76d6913e6493e49962d9185a643934b11986..a516f6e45269cecb726fa3ecfa6c2f6c921f2fdc 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -4636,6 +4636,12 @@
-     "extra": "<from/> 계정이 유료 추가 사용량으로 넘어가게 되어 <to/> 계정으로 이어서 했어요",
-     "busy": "<from/> 계정이 동시에 답할 수 있는 대화 수만큼 이미 답하고 있어서 <to/> 계정으로 이어서 진행했습니다"
+@@ -4735,6 +4735,12 @@
+     "busy": "<from/> 계정이 동시에 답할 수 있는 대화 수만큼 이미 답하고 있어서 <to/> 계정으로 이어서 진행했습니다",
+     "signed_out": "<from/> 계정의 로그인이 끝나서 <to/> 계정으로 이어서 했어요"
    },
 +  "runJudgeFallback": {
 +    "timeout": "모델 판정이 시간 초과되어 {{model}}에서 {{effort}} 노력으로 실행했어요",
@@ -1064,12 +1064,12 @@ index da9ca398ea4fd445380aad221b02f436e9108f43..8cd0e9e25a42f0c538d39ee6014ff4be
      "list": "채널",
      "label": "채널 #{{name}}",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1087,12 +1087,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 8f22269e55582e2b1e6111540216e854c9714ac2..90c915412a3889434d8c5757c36d54cc3eff27e6 100644
+index 0fd0e393934b754a079b4b4348d428f90defe284..4ca2b7916f557db225dd6403bf1473f7d76cd6ca 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -4830,6 +4830,12 @@
-     "extra": "Ging verder met het account <to/> omdat het account <from/> in betaald extra gebruik zou gaan",
-     "busy": "Ging verder met het account <to/> omdat het account <from/> al zoveel gesprekken tegelijk beantwoordde als het kan"
+@@ -4935,6 +4935,12 @@
+     "busy": "Ging verder met het account <to/> omdat het account <from/> al zoveel gesprekken tegelijk beantwoordde als het kan",
+     "signed_out": "Ging verder met het account <to/> omdat het account <from/> is uitgelogd"
    },
 +  "runJudgeFallback": {
 +    "timeout": "De modelkeuze duurde te lang, dus het draaide op {{model}} met {{effort}} inspanning",
@@ -1104,12 +1104,12 @@ index 8f22269e55582e2b1e6111540216e854c9714ac2..90c915412a3889434d8c5757c36d54cc
      "list": "Kanalen",
      "label": "Kanaal #{{name}}",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1127,12 +1127,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index a9698fd7c7f8c25ba68d5f37cd6cacf63ed00f9e..8224d5391096fbaa6d683debdb172a9bd22a0935 100644
+index dca764b8e26a71447eeab958713ad1571f56bb15..7229f154fdd2838fc3bcc1e980a2f09103f71eaf 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -5153,6 +5153,12 @@
-     "extra": "Kontynuował na koncie <to/>, bo konto <from/> weszłoby w płatne dodatkowe użycie",
-     "busy": "Kontynuowano na koncie <to/>, bo konto <from/> odpowiadało już na tyle rozmów naraz, ile może"
+@@ -5270,6 +5270,12 @@
+     "busy": "Kontynuowano na koncie <to/>, bo konto <from/> odpowiadało już na tyle rozmów naraz, ile może",
+     "signed_out": "Kontynuował na koncie <to/>, bo konto <from/> jest wylogowane"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Sędzia modelu nie zdążył, więc uruchomiono na {{model}} z wysiłkiem {{effort}}",
@@ -1144,12 +1144,12 @@ index a9698fd7c7f8c25ba68d5f37cd6cacf63ed00f9e..8224d5391096fbaa6d683debdb172a9b
      "list": "Kanały",
      "label": "Kanał #{{name}}",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1167,12 +1167,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 16f8c8895865412cf177cf2c6e4065115eb77238..1b8bf0cbbe6e724f503e4e1fe7c8e30ba0268fca 100644
+index e5ff49c6bb7e9453a424dff9ccbb8683dc3b6171..a183127f3269920cb1da31f52f7a093b72b1112d 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -5153,6 +5153,12 @@
-     "extra": "Продолжил на аккаунте <to/>, потому что аккаунт <from/> перешёл бы в платное дополнительное использование",
-     "busy": "Продолжил с аккаунтом <to/>, потому что аккаунт <from/> уже отвечал на максимум разговоров одновременно"
+@@ -5270,6 +5270,12 @@
+     "busy": "Продолжил с аккаунтом <to/>, потому что аккаунт <from/> уже отвечал на максимум разговоров одновременно",
+     "signed_out": "Продолжил на аккаунте <to/>, потому что аккаунт <from/> вышел из системы"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Выбор модели занял слишком много времени, поэтому запуск шёл на {{model}} с усилием «{{effort}}»",
@@ -1184,12 +1184,12 @@ index 16f8c8895865412cf177cf2c6e4065115eb77238..1b8bf0cbbe6e724f503e4e1fe7c8e30b
      "list": "Каналы",
      "label": "Канал #{{name}}",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1207,12 +1207,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index a6a62d9b86720688433f5c0ccb6b4b4072bc4163..0ce339e49de4b9f666f923554857236c4f2d982f 100644
+index 16e1b7d244595f5642427553a8368c55213ca5ec..c1bc5c59fec990f5a99d33ccb3d62a4bbbe589b6 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -4802,6 +4802,12 @@
-     "extra": "<from/> hesabı ücretli ek kullanıma geçeceği için <to/> hesabıyla devam etti",
-     "busy": "<from/> hesabı aynı anda yanıtlayabileceği kadar sohbeti zaten yanıtladığı için <to/> hesabıyla devam etti"
+@@ -4907,6 +4907,12 @@
+     "busy": "<from/> hesabı aynı anda yanıtlayabileceği kadar sohbeti zaten yanıtladığı için <to/> hesabıyla devam etti",
+     "signed_out": "<from/> hesabının oturumu kapandığı için <to/> hesabıyla devam etti"
    },
 +  "runJudgeFallback": {
 +    "timeout": "Model seçici zaman aşımına uğradı, bu yüzden {{model}} üzerinde {{effort}} çabayla çalıştı",
@@ -1224,12 +1224,12 @@ index a6a62d9b86720688433f5c0ccb6b4b4072bc4163..0ce339e49de4b9f666f923554857236c
      "list": "Kanallar",
      "label": "#{{name}} kanalı",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1247,12 +1247,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 8c878ec68f465b3348c6014c17773476d821d177..cf1f4b36de9bfdb7c0ec0a4a3c048db245b57c5e 100644
+index 42fe1b231e739cf1013c0bd9678227b0f05ff860..b4b57d3b2e4c97bf0056ca95b9b2c1ac6676e3d7 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -4638,6 +4638,12 @@
-     "extra": "因 <from/> 账号将进入付费额外用量，改用 <to/> 账号继续",
-     "busy": "<from/> 账号已在同时回复它能承担的最多对话，因此改用 <to/> 账号继续"
+@@ -4737,6 +4737,12 @@
+     "busy": "<from/> 账号已在同时回复它能承担的最多对话，因此改用 <to/> 账号继续",
+     "signed_out": "因 <from/> 账号已退出登录，改用 <to/> 账号继续"
    },
 +  "runJudgeFallback": {
 +    "timeout": "模型评判超时，因此改用 {{model}}，推理强度为{{effort}}",
@@ -1264,12 +1264,12 @@ index 8c878ec68f465b3348c6014c17773476d821d177..cf1f4b36de9bfdb7c0ec0a4a3c048db2
      "list": "频道",
      "label": "频道 #{{name}}",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6f42462f7 100644
+index 16e6187bbce09f7340db915cd9945b2efdf5e83f..347165903cc2c97f30c573b9478d6ee4ad3114b7 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -11817,6 +11817,18 @@
-   "accountSwitch.busy": {
-     "value": "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once"
+@@ -12096,6 +12096,18 @@
+   "accountSwitch.signed_out": {
+     "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
 +  "runJudgeFallback.timeout": {
 +    "value": "The model judge timed out, so it ran on {{model}} at {{effort}} effort"
@@ -1287,12 +1287,12 @@ index 854b710999f0d99aa2791428e8f1d1f42840dca7..02f7ace66fdbb8bcc26a6b6c6790b0c6
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 78e6db5b484966603f00290acadfb240b46df1cf..a65a3273b63244541f296d578c902756fd3ca321 100644
+index 87cddd042148cf98b9e4d09b9880ca48dbfb839b..e336b797de26de662432a017a0865ae08d8d9c11 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -5182,6 +5182,12 @@ export const ptBR = {
-     extra: "Seguiu na conta <to/> porque a conta <from/> entraria no uso extra pago",
+@@ -5340,6 +5340,12 @@ export const ptBR = {
      busy: "Seguiu na conta <to/> porque a conta <from/> já estava respondendo o máximo de conversas ao mesmo tempo",
+     signed_out: "Seguiu na conta <to/> porque o login da conta <from/> acabou",
    },
 +  runJudgeFallback: {
 +    timeout: "O juiz de modelo demorou demais, então rodou no {{model}} com esforço {{effort}}",

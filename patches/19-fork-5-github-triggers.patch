@@ -1,63 +1,60 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
-Date: Mon, 30 Nov 2026 21:44:32 +0000
+Date: Sat, 5 Dec 2026 08:16:17 +0000
 Subject: [PATCH] feat(routines): GitHub triggers from the GitHub App's webhook
 
-Source: harryy2510/agentes-chat#5 at 13fa8e4399, merged onto the Slack and Telegram triggers: event lists kept side by side
+Source: harryy2510/agentes-chat#5 (agentes-chat/agentes-chat#1736). Refreshed on upstream 7a42ef040a: merged, closed and inline review comment triggers dropped (upstream #1884's github.pr_closed and github.pr_comment cover them), issue_comment limited to issues, the mergedPr and reviewComment templates dropped.
 ---
- apps/mobile/src/features/routines/logic.ts    |   9 +
- apps/server/src/routes/github-app.ts          |   7 +-
+ apps/mobile/src/features/routines/logic.ts    |   6 +
+ apps/server/src/routes/github-app.ts          |   5 +-
  apps/server/test/github-app.test.ts           |   2 +
- apps/web/src/pages/RoutinesPage.tsx           |   9 +
- packages/client/src/api/types.ts              |  11 +-
+ apps/web/src/pages/RoutinesPage.tsx           |   6 +
+ packages/client/src/api/types.ts              |   8 +-
  packages/client/src/lib/github-app.ts         |   2 +
- packages/client/src/lib/routine-templates.ts  |  12 +
+ packages/client/src/lib/routine-templates.ts  |  10 +
  .../engine/src/git/github-app-settings.ts     |   3 +
- packages/engine/src/git/github-events.ts      | 198 +++++++++++++++++
- packages/engine/src/routines.ts               |  20 +-
- packages/engine/src/schedule-tools.ts         |   9 +
- .../engine/test/github-routine-events.test.ts | 208 ++++++++++++++++++
- packages/i18n/src/en.ts                       |  39 ++++
- packages/i18n/src/locales/de.json             |  36 ++-
- packages/i18n/src/locales/de.source.json      |  72 ++++++
- packages/i18n/src/locales/es.json             |  36 ++-
- packages/i18n/src/locales/es.source.json      |  72 ++++++
- packages/i18n/src/locales/fr.json             |  36 ++-
- packages/i18n/src/locales/fr.source.json      |  72 ++++++
- packages/i18n/src/locales/id.json             |  36 ++-
- packages/i18n/src/locales/id.source.json      |  72 ++++++
- packages/i18n/src/locales/it.json             |  36 ++-
- packages/i18n/src/locales/it.source.json      |  72 ++++++
- packages/i18n/src/locales/ja.json             |  36 ++-
- packages/i18n/src/locales/ja.source.json      |  72 ++++++
- packages/i18n/src/locales/ko.json             |  36 ++-
- packages/i18n/src/locales/ko.source.json      |  72 ++++++
- packages/i18n/src/locales/nl.json             |  36 ++-
- packages/i18n/src/locales/nl.source.json      |  72 ++++++
- packages/i18n/src/locales/pl.json             |  36 ++-
- packages/i18n/src/locales/pl.source.json      |  72 ++++++
- packages/i18n/src/locales/ru.json             |  36 ++-
- packages/i18n/src/locales/ru.source.json      |  72 ++++++
- packages/i18n/src/locales/tr.json             |  36 ++-
- packages/i18n/src/locales/tr.source.json      |  72 ++++++
- packages/i18n/src/locales/zh-Hans.json        |  36 ++-
- packages/i18n/src/locales/zh-Hans.source.json |  72 ++++++
- packages/i18n/src/pt-BR.ts                    |  39 ++++
- 38 files changed, 1848 insertions(+), 16 deletions(-)
+ packages/engine/src/git/github-events.ts      | 173 ++++++++++++++++
+ packages/engine/src/routines.ts               |  23 ++-
+ packages/engine/src/schedule-tools.ts         |   6 +
+ .../engine/test/github-routine-events.test.ts | 190 ++++++++++++++++++
+ packages/i18n/src/en.ts                       |  24 +++
+ packages/i18n/src/locales/de.json             |  23 ++-
+ packages/i18n/src/locales/de.source.json      |  45 +++++
+ packages/i18n/src/locales/es.json             |  23 ++-
+ packages/i18n/src/locales/es.source.json      |  45 +++++
+ packages/i18n/src/locales/fr.json             |  23 ++-
+ packages/i18n/src/locales/fr.source.json      |  45 +++++
+ packages/i18n/src/locales/id.json             |  23 ++-
+ packages/i18n/src/locales/id.source.json      |  45 +++++
+ packages/i18n/src/locales/it.json             |  23 ++-
+ packages/i18n/src/locales/it.source.json      |  45 +++++
+ packages/i18n/src/locales/ja.json             |  23 ++-
+ packages/i18n/src/locales/ja.source.json      |  45 +++++
+ packages/i18n/src/locales/ko.json             |  23 ++-
+ packages/i18n/src/locales/ko.source.json      |  45 +++++
+ packages/i18n/src/locales/nl.json             |  23 ++-
+ packages/i18n/src/locales/nl.source.json      |  45 +++++
+ packages/i18n/src/locales/pl.json             |  23 ++-
+ packages/i18n/src/locales/pl.source.json      |  45 +++++
+ packages/i18n/src/locales/ru.json             |  23 ++-
+ packages/i18n/src/locales/ru.source.json      |  45 +++++
+ packages/i18n/src/locales/tr.json             |  23 ++-
+ packages/i18n/src/locales/tr.source.json      |  45 +++++
+ packages/i18n/src/locales/zh-Hans.json        |  23 ++-
+ packages/i18n/src/locales/zh-Hans.source.json |  45 +++++
+ packages/i18n/src/pt-BR.ts                    |  24 +++
+ 38 files changed, 1282 insertions(+), 16 deletions(-)
  create mode 100644 packages/engine/test/github-routine-events.test.ts
 
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
-index 2edc0e21eda1265ab030dd193cb4fda864250ef3..661d8a7f19c8764be892d47934f94df11cfde54b 100644
+index 0d96c68c8dce2f78fd3e9c353e908c4d33d06c9b..8eafc09e4c5865a89848ee00882b8592262cdd92 100644
 --- a/apps/mobile/src/features/routines/logic.ts
 +++ b/apps/mobile/src/features/routines/logic.ts
-@@ -39,6 +39,15 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -44,6 +44,12 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "telegram.mention",
    "telegram.group_message",
    "telegram.reaction",
-+  "github.pr_merged",
-+  "github.pr_closed",
 +  "github.pr_review_submitted",
-+  "github.pr_review_comment",
 +  "github.issue_opened",
 +  "github.issue_comment",
 +  "github.push",
@@ -67,34 +64,33 @@ index 2edc0e21eda1265ab030dd193cb4fda864250ef3..661d8a7f19c8764be892d47934f94df1
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/apps/server/src/routes/github-app.ts b/apps/server/src/routes/github-app.ts
-index c33b7dd73f0a62019194e94f7dcd74ecba2c2a52..5c7b285e253632a0827c95a01ff0c77431f30e76 100644
+index 7c1b3bd215fcc56c6e9406938219fa1e5575d21c..dee9da8e411ba140175fb40a9b082d15ad502699 100644
 --- a/apps/server/src/routes/github-app.ts
 +++ b/apps/server/src/routes/github-app.ts
-@@ -9,6 +9,7 @@ import {
-   convertGitHubAppManifest,
+@@ -12,6 +12,7 @@ import {
+   desktopGitHubAppRedirect,
    desktopReturnPath,
    emailLocale,
 +  fireGitHubAppRoutines,
    type GitHubAppInstallDeps,
    type GitHubAppSettings,
-   githubAppInstallable,
-@@ -621,7 +622,9 @@ export function registerGitHubAppWebhook(api: OpenAPIHono, deps: AppDeps) {
-     // What happens on the items: queued once per delivery, so GitHub hears back at once and a redelivery adds nothing.
+   githubAppCallbacks,
+@@ -898,7 +899,9 @@ export function registerGitHubAppWebhook(api: OpenAPIHono, deps: AppDeps) {
      const delivery = c.req.header("x-github-delivery") ?? null;
-     const queued = await queueGitHubAppEvent(deps.db, { event, delivery, payload, slug: app.slug });
--    if (queued) deps.wakeWorkers?.();
--    return c.json({ ok: true, result: queued ? "queued" : "ignored" }, 202);
-+    // The routines waiting on it start too, once per delivery (their own dedupe key).
+     const notice = await queueGitHubAppEvent(deps.db, { event, delivery, payload, slug: app.slug });
+     const routine = await queueGitHubAppRoutineEvent(deps.db, event, payload);
+-    const queued = notice || routine;
++    // The routines waiting on its other events start too, once per delivery (their own dedupe key).
 +    const fired = await fireGitHubAppRoutines(deps.db, { event, delivery, payload, slug: app.slug });
-+    if (queued || fired > 0) deps.wakeWorkers?.();
-+    return c.json({ ok: true, result: queued || fired > 0 ? "queued" : "ignored" }, 202);
++    const queued = notice || routine || fired > 0;
+     if (queued) deps.wakeWorkers?.();
+     return c.json({ ok: true, result: queued ? "queued" : "ignored" }, 202);
    });
- }
 diff --git a/apps/server/test/github-app.test.ts b/apps/server/test/github-app.test.ts
-index 8c515e72ea098c930ded387f6d522b211d8269c2..e8f36f4351478e6a17fe860dbd9b27bf58638ef1 100644
+index cfded0c2ab21d2aa81fe867f82ecaad10110e030..a16a97e800e9a59542564453d6e81e390f797e97 100644
 --- a/apps/server/test/github-app.test.ts
 +++ b/apps/server/test/github-app.test.ts
-@@ -210,6 +210,8 @@ test("what happens on the items is queued once per delivery; the owner is told w
+@@ -230,6 +230,8 @@ test("what happens on the items is queued once per delivery; the owner is told w
        "discussion",
        "discussion_comment",
        "check_run",
@@ -104,17 +100,14 @@ index 8c515e72ea098c930ded387f6d522b211d8269c2..e8f36f4351478e6a17fe860dbd9b27bf
      url: "https://github.com/organizations/acme/settings/apps/agentes-chat/permissions",
    });
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index 940ca33ab42d75cac5e0797cc15e42bcae1bdbbe..d94a5320be4c226e9cb48f89d72e6ece185548ec 100644
+index a46e13ebba75fe1c7789f3d55db59d60fe347ee9..e21bdf4c27cdc117f2b16636db393c6f995746b5 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -211,6 +211,15 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -217,6 +217,12 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "telegram.mention",
    "telegram.group_message",
    "telegram.reaction",
-+  "github.pr_merged",
-+  "github.pr_closed",
 +  "github.pr_review_submitted",
-+  "github.pr_review_comment",
 +  "github.issue_opened",
 +  "github.issue_comment",
 +  "github.push",
@@ -124,32 +117,29 @@ index 940ca33ab42d75cac5e0797cc15e42bcae1bdbbe..d94a5320be4c226e9cb48f89d72e6ece
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index 970be144300e1cfb525d01327b0f583e26d5407d..3d1e400dcbfdef3a1fcf566817efe950b0f6c74c 100644
+index 6e8d0252df0d1ecc0b0aac27bb2fd9d211ccf561..bb8f94e54f7331decdbe6bfd8698dae625041da5 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -4849,7 +4849,16 @@ export type RoutineEvent =
+@@ -4990,7 +4990,13 @@ export type RoutineEvent =
    | "telegram.dm"
    | "telegram.mention"
    | "telegram.group_message"
 -  | "telegram.reaction";
 +  | "telegram.reaction"
-+  | "github.pr_merged"
-+  | "github.pr_closed"
 +  | "github.pr_review_submitted"
-+  | "github.pr_review_comment"
 +  | "github.issue_opened"
 +  | "github.issue_comment"
 +  | "github.push"
 +  | "github.ci_failed"
 +  | "github.release_published";
  
- /**
-  * The rule as the API sends it: monthly/yearly positions are in `byWeekday`
+ /** Which pull requests and comments fire a GitHub pull request routine (the engine's `GitHubRoutineFilter`). */
+ export interface GitHubRoutineFilter {
 diff --git a/packages/client/src/lib/github-app.ts b/packages/client/src/lib/github-app.ts
-index b4f8cceafa51e20a8922e720d9a647c1fc68a9ea..fe6a14f6463bb70359363ed9ceba746711a0946c 100644
+index 7783fb304382317c4852de9d08fe4ef01a8d3f46..82888b52bb8ae431847ded4649e7aa4c7f43ae61 100644
 --- a/packages/client/src/lib/github-app.ts
 +++ b/packages/client/src/lib/github-app.ts
-@@ -59,6 +59,8 @@ const GITHUB_EVENT_LABELS: Record<string, string> = {
+@@ -62,6 +62,8 @@ const GITHUB_EVENT_LABELS: Record<string, string> = {
    discussion: "Discussion",
    discussion_comment: "Discussion comment",
    check_run: "Check run",
@@ -159,15 +149,13 @@ index b4f8cceafa51e20a8922e720d9a647c1fc68a9ea..fe6a14f6463bb70359363ed9ceba7467
  
  /** What the server's owner ticks on the app for agents to hear GitHub (`setup.events`); null when nothing is missing. */
 diff --git a/packages/client/src/lib/routine-templates.ts b/packages/client/src/lib/routine-templates.ts
-index adb71652056190a3919d9899cd2211b735a20612..c775e8f41be82786140886865d6ba47dfc4f6cfc 100644
+index adb71652056190a3919d9899cd2211b735a20612..5b65b875962304669516d77d2fd509e335033077 100644
 --- a/packages/client/src/lib/routine-templates.ts
 +++ b/packages/client/src/lib/routine-templates.ts
-@@ -153,6 +153,18 @@ export const ROUTINE_TEMPLATES = [
+@@ -153,6 +153,16 @@ export const ROUTINE_TEMPLATES = [
    },
    { key: "prs", area: "tech", kind: "event", event: "github.pr_opened", report: "always", apps: ["github"] },
    { key: "openPrs", area: "tech", kind: "schedule", rule: weekdays("10:00"), apps: ["github"] },
-+  { key: "mergedPr", area: "tech", kind: "event", event: "github.pr_merged", report: "always", apps: ["github"] },
-+  { key: "reviewComment", area: "tech", kind: "event", event: "github.pr_review_comment", apps: ["github"] },
 +  { key: "newIssue", area: "tech", kind: "event", event: "github.issue_opened", report: "always", apps: ["github"] },
 +  { key: "failedCi", area: "tech", kind: "event", event: "github.ci_failed", report: "always", apps: ["github"] },
 +  {
@@ -182,10 +170,10 @@ index adb71652056190a3919d9899cd2211b735a20612..c775e8f41be82786140886865d6ba47d
  
  export type RoutineTemplateItem = (typeof ROUTINE_TEMPLATES)[number];
 diff --git a/packages/engine/src/git/github-app-settings.ts b/packages/engine/src/git/github-app-settings.ts
-index 12bd7a60238fa08513ab9fb06fc754776f028ab6..6232972e0627e6ff906eb99ccfb3fb5d6e830180 100644
+index 2a46fa5115030b7bf3addd8fedad3137d0e1e20a..f35a7ce1cbf5820f33cf27ca9831a02dbf312fd1 100644
 --- a/packages/engine/src/git/github-app-settings.ts
 +++ b/packages/engine/src/git/github-app-settings.ts
-@@ -224,6 +224,9 @@ export const GITHUB_APP_EVENTS = [
+@@ -247,6 +247,9 @@ export const GITHUB_APP_EVENTS = [
    "discussion",
    "discussion_comment",
    "check_run",
@@ -194,12 +182,12 @@ index 12bd7a60238fa08513ab9fb06fc754776f028ab6..6232972e0627e6ff906eb99ccfb3fb5d
 +  "release",
  ] as const;
  
- /**
+ /** The app's settings page on GitHub, under the account that owns it (a person's, or an organization's). */
 diff --git a/packages/engine/src/git/github-events.ts b/packages/engine/src/git/github-events.ts
-index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7d40d90a8 100644
+index 000994518bdef5aaa12794033cbfd4e51e99c71b..c90f516c570d45cd1867f236e1f0695743528475 100644
 --- a/packages/engine/src/git/github-events.ts
 +++ b/packages/engine/src/git/github-events.ts
-@@ -17,6 +17,7 @@ import type { Notice } from "../notices";
+@@ -18,6 +18,7 @@ import type { Notice } from "../notices";
  import { getMembership } from "../organizations";
  import { enqueue } from "../outbox";
  import { RIGHT_HAND } from "../right-hand";
@@ -207,7 +195,7 @@ index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7
  import { forPeople } from "../run-resume";
  import { replyThreadOf } from "../runs";
  import { closedRefusal, orgStanding } from "../standing";
-@@ -314,6 +315,203 @@ export function githubAppEventOf(
+@@ -315,6 +316,178 @@ export function githubAppEventOf(
    };
  }
  
@@ -223,11 +211,11 @@ index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7
 +const ROUTINE_TEXT_CHARS = 2_000;
 +
 +/**
-+ * The routine event in what GitHub sent the app (`X-GitHub-Event` and its payload), null for any other: a pull request
-+ * merged or closed, a review submitted, an inline review comment, an issue opened, a comment on an issue or a pull
-+ * request, a push to a branch, a check that failed, a release published. What the app itself did (its bot, or text an
-+ * agent signed) starts nothing, so a routine never answers an agent's own work. `pr_opened` isn't here: the repository's
-+ * webhook brings it (`webhookEvent`), and it would fire twice.
++ * The routine event in what GitHub sent the app (`X-GitHub-Event` and its payload), null for any other: a review
++ * submitted on a pull request, an issue opened, a comment on an issue, a push to a branch, a check that failed, a
++ * release published. What the app itself did (its bot, or text an agent signed) starts nothing, so a routine never
++ * answers an agent's own work. A pull request opened, updated, commented on or closed isn't here: those are the
++ * `github.pr_*` events of `github-routines.ts`, and they would fire twice.
 + */
 +export function githubRoutineEventOf(
 +  event: string | null,
@@ -258,20 +246,6 @@ index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7
 +    author: str(obj(pr.user).login),
 +  };
 +  const validPr = Number.isInteger(prNumber) && prNumber > 0;
-+  if (event === "pull_request" && action === "closed" && validPr) {
-+    const merged = pr.merged === true;
-+    return made(
-+      merged ? "github.pr_merged" : "github.pr_closed",
-+      `PR #${prNumber} ${merged ? "merged" : "closed"} in ${repo}: ${prFacts.title}`,
-+      {
-+        ...prFacts,
-+        by: login,
-+        base: str(obj(pr.base).ref),
-+        branch: str(obj(pr.head).ref),
-+        body: text(pr.body),
-+      },
-+    );
-+  }
 +  if (event === "pull_request_review" && action === "submitted" && validPr) {
 +    const review = obj(payload.review);
 +    if (own(str(review.body))) return null;
@@ -282,17 +256,6 @@ index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7
 +      state,
 +      body: text(review.body),
 +      reviewUrl: str(review.html_url),
-+    });
-+  }
-+  if (event === "pull_request_review_comment" && action === "created" && validPr) {
-+    const comment = obj(payload.comment);
-+    if (own(str(comment.body))) return null;
-+    return made("github.pr_review_comment", `${login} commented on PR #${prNumber} in ${repo}`, {
-+      ...prFacts,
-+      by: login,
-+      body: text(comment.body),
-+      path: str(comment.path),
-+      commentUrl: str(comment.html_url),
 +    });
 +  }
 +  const issue = obj(payload.issue);
@@ -307,15 +270,15 @@ index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7
 +        labels: (Array.isArray(issue.labels) ? issue.labels : []).map((l) => str(obj(l).name)).filter(Boolean),
 +      });
 +    }
-+    if (event === "issue_comment" && action === "created") {
++    // A comment on a pull request is upstream's `github.pr_comment` (`githubPrEventOf`), so only an issue's here.
++    if (event === "issue_comment" && action === "created" && !issue.pull_request) {
 +      const comment = obj(payload.comment);
 +      if (own(str(comment.body))) return null;
-+      const onPullRequest = Boolean(issue.pull_request);
-+      return made(
-+        "github.issue_comment",
-+        `${login} commented on ${onPullRequest ? "PR" : "issue"} #${number} in ${repo}`,
-+        { ...facts, onPullRequest, body: text(comment.body), commentUrl: str(comment.html_url) },
-+      );
++      return made("github.issue_comment", `${login} commented on issue #${number} in ${repo}`, {
++        ...facts,
++        body: text(comment.body),
++        commentUrl: str(comment.html_url),
++      });
 +    }
 +  }
 +  if (event === "check_run" && action === "completed") {
@@ -409,27 +372,21 @@ index d87e499bfb0ab20b89f0778398edfc4ca22028d4..7840a7d801cb7e34c5e263c79afdd9e7
 +}
 +
  /**
-  * Queues what GitHub sent for an installation bound here (true), once per delivery (`X-GitHub-Delivery`: GitHub's
-  * Redeliver sends the same id): the webhook answers at once and the job does the rest. False when it isn't an event
+  * What happened, by GitHub's own ids: the same for the webhook's delivery and the poller's read of it (`github-poll.ts`),
+  * so whichever comes second is a duplicate. Null when the payload carries none (the delivery id is used then).
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 6750a6720589758820a792b3fe9c84bec8c13a95..2e166cff0fb62da330ef10b540307a2d18b66f67 100644
+index d41bf0ef3be7d4c8c939a9c597f9e19e76723bbb..52057f16de2b76e94a428aedd0c9c1cd1f1993eb 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -193,6 +193,24 @@ export const ROUTINE_EVENTS = [
+@@ -206,6 +206,18 @@ export const ROUTINE_EVENTS = [
    "telegram.group_message",
    /** Someone adds a reaction to a message in a chat where the Telegram bot is an admin. */
    "telegram.reaction",
-+  /** The GitHub App's webhook (`githubRoutineEventOf`): a pull request merged. */
-+  "github.pr_merged",
-+  /** A pull request closed without being merged. */
-+  "github.pr_closed",
-+  /** A review submitted on a pull request (approved, changes requested or a comment). */
++  /** The GitHub App's webhook (`githubRoutineEventOf`): a review submitted on a pull request (approved, changes requested or a comment). */
 +  "github.pr_review_submitted",
-+  /** An inline comment on a pull request's diff. */
-+  "github.pr_review_comment",
 +  /** An issue opened. */
 +  "github.issue_opened",
-+  /** A comment on an issue or on a pull request's conversation. */
++  /** A comment on an issue (a pull request's are `github.pr_comment`). */
 +  "github.issue_comment",
 +  /** Commits pushed to a branch. */
 +  "github.push",
@@ -440,29 +397,42 @@ index 6750a6720589758820a792b3fe9c84bec8c13a95..2e166cff0fb62da330ef10b540307a2d
  ] as const;
  export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
  /** The Slack events a routine may narrow to one channel (a direct message has no channel to pick). */
-@@ -208,7 +226,7 @@ export const isBotEvent = (event: string) => event.startsWith("telegram.") || ev
- const botConnectorOf = (event: string) => (event.startsWith("telegram.") ? "telegram" : "slack-app");
+@@ -222,7 +234,8 @@ const botConnectorOf = (event: string) => (event.startsWith("telegram.") ? "tele
  /**
-  * The webhook an event comes through (`webhooks.ts`): a routine on it never runs while the workspace has none. The
-- * GitHub App's own webhook (`github-app-installs.ts`) keeps installations in step and fires no routine.
-+ * GitHub App's own webhook fires the other `github.*` events (`githubRoutineEventOf`), so they need no webhook here.
+  * The webhook an event comes through (`webhooks.ts`): a routine on it never runs while the workspace has none. A pull
+  * request's events also come from the GitHub App's webhook and the poller (`github-routines.ts`), so they need none
+- * where the app is installed or GitHub connected (`githubEventsReach`).
++ * where the app is installed or GitHub connected (`githubEventsReach`). The GitHub App's webhook also fires the other
++ * `github.*` events (`githubRoutineEventOf`), which need no webhook here.
   */
  export const EVENT_WEBHOOK: Partial<Record<RoutineEvent, "github" | "sentry">> = {
    "github.pr_opened": "github",
+@@ -277,7 +290,13 @@ export type RoutineTrigger =
+    * event's channel ID it listens to (null: every channel). `connection`: the Telegram bot or Slack app (its
+    * connection's id) it listens to (null: every one of the workspace).
+    */
+-  | { type: "event"; event: RoutineEvent; github?: GitHubRoutineFilter; channel: string | null; connection: string | null }
++  | {
++      type: "event";
++      event: RoutineEvent;
++      github?: GitHubRoutineFilter;
++      channel: string | null;
++      connection: string | null;
++    }
+   /** A one-off (reminders): fires once at `at`, then the routine is done (inactive). */
+   | { type: "once"; at: string; timezone: string; description: string }
+   /**
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index 4d8c07c51b593f1add215edaff76214ad9c0536b..0a9f5c278efb9553abda27a223f9db95b2ee5a51 100644
+index d9db26f23a913d4f9300a4d3a6450813c0011f7a..1955a0a89d5d2896d5dd8313f90973e5dc69e8e4 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
-@@ -199,6 +199,15 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+@@ -202,6 +202,12 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
    "telegram.group_message":
      "someone writes in a Telegram group the workspace's bot reads (not a mention of it, which is telegram.mention; needs privacy mode off in @BotFather, or the bot an admin)",
    "telegram.reaction": "someone adds a reaction to a message in a Telegram chat where the workspace's bot is an admin",
-+  "github.pr_merged": "a pull request is merged on GitHub",
-+  "github.pr_closed": "a pull request is closed on GitHub without being merged",
 +  "github.pr_review_submitted": "a review is submitted on a pull request on GitHub",
-+  "github.pr_review_comment": "someone comments on a line of a pull request's diff on GitHub",
 +  "github.issue_opened": "an issue is opened on GitHub",
-+  "github.issue_comment": "someone comments on a GitHub issue or on a pull request's conversation",
++  "github.issue_comment": "someone comments on a GitHub issue (a comment on a pull request is github.pr_comment)",
 +  "github.push": "commits are pushed to a GitHub repository",
 +  "github.ci_failed": "a check (CI) fails on GitHub",
 +  "github.release_published": "a release is published on GitHub",
@@ -471,10 +441,10 @@ index 4d8c07c51b593f1add215edaff76214ad9c0536b..0a9f5c278efb9553abda27a223f9db95
  /** The zone a routine's times are read in (schedules and one-offs have their own). */
 diff --git a/packages/engine/test/github-routine-events.test.ts b/packages/engine/test/github-routine-events.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c88c98c95
+index 0000000000000000000000000000000000000000..1df0d5b5af618d9518f87355dc742d347c35306c
 --- /dev/null
 +++ b/packages/engine/test/github-routine-events.test.ts
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,190 @@
 +import { afterEach, describe, expect, test } from "bun:test";
 +import { eq, schema } from "@agenteschat/db";
 +import { createRoutine, fireGitHubAppRoutines, githubRoutineEventOf, signedBody } from "../src";
@@ -512,45 +482,31 @@ index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c
 +  const of = (event: string, payload: Record<string, unknown>) =>
 +    githubRoutineEventOf(event, { ...base, ...payload }, SLUG);
 +
-+  test("a pull request merged or closed", () => {
-+    const merged = of("pull_request", {
-+      action: "closed",
-+      pull_request: { ...pull, merged: true, head: { ref: "fix" }, base: { ref: "main" } },
-+    });
-+    expect(merged).toMatchObject({
-+      installationId: 7,
-+      event: "github.pr_merged",
-+      summary: "PR #12 merged in acme/app: Fix login",
-+      data: { repo: "acme/app", number: 12, url: pull.html_url, branch: "fix", base: "main", by: "ana" },
-+    });
-+    expect(of("pull_request", { action: "closed", pull_request: { ...pull, merged: false } })?.event).toBe(
-+      "github.pr_closed",
-+    );
-+    expect(of("pull_request", { action: "opened", pull_request: pull })).toBeNull();
-+    expect(of("pull_request", { action: "closed", pull_request: { title: "no number" } })).toBeNull();
-+  });
-+
-+  test("a review submitted, and an inline review comment", () => {
++  test("a review submitted; what upstream's pull request routines cover starts nothing here", () => {
 +    expect(
 +      of("pull_request_review", {
 +        action: "submitted",
 +        pull_request: pull,
 +        review: { state: "APPROVED", body: "ship it", html_url: "https://github.com/acme/app/pull/12#r1" },
 +      }),
-+    ).toMatchObject({ event: "github.pr_review_submitted", data: { number: 12, state: "approved", body: "ship it" } });
++    ).toMatchObject({
++      installationId: 7,
++      event: "github.pr_review_submitted",
++      summary: "ana reviewed PR #12 in acme/app (approved)",
++      data: { repo: "acme/app", number: 12, url: pull.html_url, state: "approved", body: "ship it", by: "ana" },
++    });
++    // Merged, closed and commented on are `github.pr_closed` and `github.pr_comment` (github-routines.ts).
++    expect(of("pull_request", { action: "closed", pull_request: { ...pull, merged: true } })).toBeNull();
++    expect(of("pull_request", { action: "opened", pull_request: pull })).toBeNull();
 +    expect(
-+      of("pull_request_review_comment", {
-+        action: "created",
-+        pull_request: pull,
-+        comment: { body: "why?", path: "src/a.ts", html_url: "https://github.com/acme/app/pull/12#c1" },
-+      }),
-+    ).toMatchObject({ event: "github.pr_review_comment", data: { number: 12, path: "src/a.ts", body: "why?" } });
++      of("pull_request_review_comment", { action: "created", pull_request: pull, comment: { body: "why?" } }),
++    ).toBeNull();
 +    expect(
-+      of("pull_request_review_comment", { action: "edited", pull_request: pull, comment: { body: "x" } }),
++      of("issue_comment", { action: "created", issue: { ...issue, pull_request: {} }, comment: { body: "lgtm" } }),
 +    ).toBeNull();
 +  });
 +
-+  test("an issue opened, and a comment on an issue or a pull request", () => {
++  test("an issue opened, and a comment on an issue", () => {
 +    expect(of("issues", { action: "opened", issue })).toMatchObject({
 +      event: "github.issue_opened",
 +      summary: "Issue #3 opened in acme/app: Crash",
@@ -559,11 +515,9 @@ index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c
 +    expect(of("issues", { action: "closed", issue })).toBeNull();
 +    expect(of("issue_comment", { action: "created", issue, comment: { body: "me too" } })).toMatchObject({
 +      event: "github.issue_comment",
-+      data: { number: 3, onPullRequest: false, body: "me too" },
++      summary: "ana commented on issue #3 in acme/app",
++      data: { number: 3, body: "me too" },
 +    });
-+    expect(
-+      of("issue_comment", { action: "created", issue: { ...issue, pull_request: {} }, comment: { body: "lgtm" } }),
-+    ).toMatchObject({ event: "github.issue_comment", data: { onPullRequest: true } });
 +  });
 +
 +  test("a failed check, a push to a branch and a published release", () => {
@@ -627,7 +581,7 @@ index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c
 +});
 +
 +describe("a delivery starts its routines once", () => {
-+  async function routineOn(event: "github.pr_merged" | "github.issue_opened" | "github.ci_failed") {
++  async function routineOn(event: "github.pr_review_submitted" | "github.issue_opened" | "github.ci_failed") {
 +    return createRoutine(routineDeps(f), f.owner.id, f.org.id, {
 +      agentId: f.agent.id,
 +      prompt: "Handle it.",
@@ -647,17 +601,17 @@ index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c
 +      accountType: "Organization",
 +      createdByUserId: f.owner.id,
 +    });
-+    const merged = await routineOn("github.pr_merged");
++    const reviewed = await routineOn("github.pr_review_submitted");
 +    const opened = await routineOn("github.issue_opened");
 +    const failed = await routineOn("github.ci_failed");
 +    const deliver = (event: string, delivery: string | null, payload: Record<string, unknown>) =>
 +      fireGitHubAppRoutines(f.db, { event, delivery, payload: { ...base, ...payload }, slug: SLUG });
-+    const mergedPayload = { action: "closed", pull_request: { ...pull, merged: true } };
++    const review = { action: "submitted", pull_request: pull, review: { state: "APPROVED", body: "ship it" } };
 +
-+    expect(await deliver("pull_request", "d-1", mergedPayload)).toBe(1);
-+    expect(await deliver("pull_request", "d-1", mergedPayload)).toBe(0);
-+    expect(await runsOf(merged.id)).toHaveLength(1);
-+    expect((await runsOf(merged.id))[0]?.dedupeKey).toBe("github:d-1");
++    expect(await deliver("pull_request_review", "d-1", review)).toBe(1);
++    expect(await deliver("pull_request_review", "d-1", review)).toBe(0);
++    expect(await runsOf(reviewed.id)).toHaveLength(1);
++    expect((await runsOf(reviewed.id))[0]?.dedupeKey).toBe("github:d-1");
 +    expect(await runsOf(opened.id)).toHaveLength(0);
 +
 +    expect(await deliver("issues", "d-2", { action: "opened", issue })).toBe(1);
@@ -672,37 +626,23 @@ index 0000000000000000000000000000000000000000..207230837562222a55d613356b01c69c
 +    // An installation no workspace has bound, and an event nobody listens to, start nothing.
 +    expect(
 +      await fireGitHubAppRoutines(f.db, {
-+        event: "pull_request",
++        event: "pull_request_review",
 +        delivery: "d-4",
-+        payload: { ...base, ...mergedPayload, installation: { id: 99 } },
++        payload: { ...base, ...review, installation: { id: 99 } },
 +        slug: SLUG,
 +      }),
 +    ).toBe(0);
-+    expect(await deliver("pull_request", "d-5", { action: "closed", pull_request: { ...pull, merged: false } })).toBe(
-+      0,
-+    );
++    expect(await deliver("release", "d-5", { action: "published", release: { tag_name: "v1" } })).toBe(0);
 +  });
 +});
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 77f035e4ab7671b00edeb9247e4006f3e3a68362..dd443fcd4b78ee4de24f1503194c67966adbe456 100644
+index 123b9e29cd7faeb1349572e7c5b40314245dc00e..04224061b15030533fb10461096f71256cdc5990 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -10198,6 +10198,36 @@ export const en = {
+@@ -10560,6 +10560,24 @@ export const en = {
          prompt:
            "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first.",
        },
-+      mergedPr: {
-+        name: "Changelog for merged PRs",
-+        text: "When a PR is merged, the agent writes what changed.",
-+        prompt:
-+          "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know.",
-+      },
-+      reviewComment: {
-+        name: "Answer review comments",
-+        text: "When someone comments on a line of a PR, the agent answers if it can help.",
-+        prompt:
-+          "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post.",
-+      },
 +      newIssue: {
 +        name: "Triage new issues",
 +        text: "When an issue is opened, the agent labels it and says what's missing.",
@@ -724,14 +664,11 @@ index 77f035e4ab7671b00edeb9247e4006f3e3a68362..dd443fcd4b78ee4de24f1503194c6796
        week: {
          name: "Week wrap-up",
          text: "Friday at 5pm: decisions and open items.",
-@@ -10208,6 +10238,15 @@ export const en = {
-     event: {
-       "sentry.issue_created": "New Sentry error",
-       "github.pr_opened": "PR opened on GitHub",
-+      "github.pr_merged": "PR merged on GitHub",
-+      "github.pr_closed": "PR closed on GitHub",
+@@ -10573,6 +10591,12 @@ export const en = {
+       "github.pr_updated": "New commits on a PR on GitHub",
+       "github.pr_comment": "Comment on a PR on GitHub",
+       "github.pr_closed": "PR merged or closed on GitHub",
 +      "github.pr_review_submitted": "Review submitted on GitHub",
-+      "github.pr_review_comment": "Review comment on GitHub",
 +      "github.issue_opened": "Issue opened on GitHub",
 +      "github.issue_comment": "Comment on a GitHub issue",
 +      "github.push": "Push to GitHub",
@@ -741,23 +678,13 @@ index 77f035e4ab7671b00edeb9247e4006f3e3a68362..dd443fcd4b78ee4de24f1503194c6796
        "deploy.succeeded": "Deploy finished",
        "telegram.message": "Message to the Telegram bot (private or mention)",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index b51afbcdcc9db38b76ac62e15d9873d4456f8ef8..0a20c4dfba54a9aec81d4b7d35261b67dd61c4f7 100644
+index 925b8d22150d4f0b53c6c166ede4f8ec53c8d094..bdc584470b0e97b520185cdc8009c01582885170 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -9533,6 +9533,31 @@
+@@ -9776,6 +9776,21 @@
          "text": "Werktags um 10 Uhr, die offenen PRs, die noch niemand geprüft hat.",
          "prompt": "Sieh dir die offenen PRs an, die noch auf ein Review warten. Sag zu jedem, was er ändert, wie lange er schon wartet und was man zuerst ansehen sollte."
        },
-+      "mergedPr": {
-+        "name": "Changelog für gemergte PRs",
-+        "text": "Wenn ein PR gemergt wird, schreibt der Agent, was sich geändert hat.",
-+        "prompt": "Ein Pull Request wurde auf GitHub gemergt (das Ereignis enthält Repo, Nummer und Link). Lies ihn und schreib einen kurzen Changelog-Eintrag: was sich geändert hat, warum, und was Nutzer wissen müssen."
-+      },
-+      "reviewComment": {
-+        "name": "Auf Review-Kommentare antworten",
-+        "text": "Wenn jemand eine Zeile eines PRs kommentiert, antwortet der Agent, wenn er helfen kann.",
-+        "prompt": "Jemand hat eine Zeile eines Pull Requests kommentiert (das Ereignis enthält Repo, PR-Nummer, Datei und Kommentar). Lies den Code drumherum und den Kommentar. Wenn du antworten oder erklären kannst, antworte im PR mit den GitHub-Tools. Ist es eine Änderungsbitte, die du nicht umsetzen kannst, oder gibt es nichts hinzuzufügen, tu nichts und poste nichts."
-+      },
 +      "newIssue": {
 +        "name": "Neue Issues sichten",
 +        "text": "Wenn ein Issue eröffnet wird, labelt der Agent es und sagt, was fehlt.",
@@ -776,16 +703,13 @@ index b51afbcdcc9db38b76ac62e15d9873d4456f8ef8..0a20c4dfba54a9aec81d4b7d35261b67
        "week": {
          "name": "Wochenrückblick",
          "text": "Freitag um 17 Uhr: Entscheidungen und offene Punkte.",
-@@ -9545,7 +9570,16 @@
-         "issue_created": "Neuer Sentry-Fehler"
-       },
-       "github": {
--        "pr_opened": "PR auf GitHub geöffnet"
-+        "pr_opened": "PR auf GitHub geöffnet",
-+        "pr_merged": "PR auf GitHub gemergt",
-+        "pr_closed": "PR auf GitHub geschlossen",
+@@ -9791,7 +9806,13 @@
+         "pr_opened": "PR auf GitHub geöffnet",
+         "pr_updated": "Neue Commits in einem PR auf GitHub",
+         "pr_comment": "Kommentar zu einem PR auf GitHub",
+-        "pr_closed": "PR auf GitHub gemergt oder geschlossen"
++        "pr_closed": "PR auf GitHub gemergt oder geschlossen",
 +        "pr_review_submitted": "Review auf GitHub abgegeben",
-+        "pr_review_comment": "Review-Kommentar auf GitHub",
 +        "issue_opened": "Issue auf GitHub eröffnet",
 +        "issue_comment": "Kommentar zu einem GitHub-Issue",
 +        "push": "Push auf GitHub",
@@ -795,31 +719,13 @@ index b51afbcdcc9db38b76ac62e15d9873d4456f8ef8..0a20c4dfba54a9aec81d4b7d35261b67
        "issue": {
          "created": "Aufgabe in agentes erstellt"
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -850,21 +756,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -885,23 +782,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 7ddaefd9f8eaf7bcc1c853694b9fcea24bdd24ea..e64425c4feefb3279d6f8f4b0391f9641117ec87 100644
+index 597ec43f5680366b96ba7ddca263153b5a75a81e..262bb309810ad4e2ab0474843fbb0c16ebc1ac7d 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -9809,6 +9809,31 @@
+@@ -10062,6 +10062,21 @@
          "text": "Días laborables a las 10, los PRs abiertos que nadie revisó.",
          "prompt": "Mira los PRs abiertos que todavía esperan revisión. Para cada uno, di qué cambia, cuánto tiempo lleva esperando y qué mirar primero."
        },
-+      "mergedPr": {
-+        "name": "Changelog de PRs fusionados",
-+        "text": "Cuando se fusiona un PR, el agente escribe qué cambió.",
-+        "prompt": "Se fusionó un pull request en GitHub (el evento trae su repo, número y enlace). Léelo y escribe una entrada breve de changelog: qué cambió, por qué y lo que necesita saber quien lo usa."
-+      },
-+      "reviewComment": {
-+        "name": "Responder comentarios de revisión",
-+        "text": "Cuando alguien comenta una línea de un PR, el agente responde si puede ayudar.",
-+        "prompt": "Alguien comentó una línea de un pull request (el evento trae el repo, el número del PR, el archivo y el comentario). Lee el código alrededor y el comentario. Si puedes responder o explicar, contesta en el PR con las herramientas de GitHub. Si es un pedido de cambio que no puedes hacer, o no hay nada que añadir, no hagas nada y no publiques."
-+      },
 +      "newIssue": {
 +        "name": "Clasificar issues nuevos",
 +        "text": "Cuando se abre un issue, el agente lo etiqueta y dice qué falta.",
@@ -920,16 +807,13 @@ index 7ddaefd9f8eaf7bcc1c853694b9fcea24bdd24ea..e64425c4feefb3279d6f8f4b0391f964
        "week": {
          "name": "Cierre de la semana",
          "text": "Viernes a las 17: decisiones y pendientes.",
-@@ -9821,7 +9846,16 @@
-         "issue_created": "Nuevo error en Sentry"
-       },
-       "github": {
--        "pr_opened": "PR abierto en GitHub"
-+        "pr_opened": "PR abierto en GitHub",
-+        "pr_merged": "PR fusionado en GitHub",
-+        "pr_closed": "PR cerrado en GitHub",
+@@ -10077,7 +10092,13 @@
+         "pr_opened": "PR abierto en GitHub",
+         "pr_updated": "Commits nuevos en un PR de GitHub",
+         "pr_comment": "Comentario en un PR de GitHub",
+-        "pr_closed": "PR fusionado o cerrado en GitHub"
++        "pr_closed": "PR fusionado o cerrado en GitHub",
 +        "pr_review_submitted": "Revisión enviada en GitHub",
-+        "pr_review_comment": "Comentario de revisión en GitHub",
 +        "issue_opened": "Issue abierto en GitHub",
 +        "issue_comment": "Comentario en un issue de GitHub",
 +        "push": "Push a GitHub",
@@ -939,31 +823,13 @@ index 7ddaefd9f8eaf7bcc1c853694b9fcea24bdd24ea..e64425c4feefb3279d6f8f4b0391f964
        "issue": {
          "created": "Tarea creada en agentes"
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -994,21 +860,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1029,23 +886,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 1182ad7bf3bdab913adb38faed61897457be6302..d45142b6d55cdf143e559492beb2229aee469f3a 100644
+index f31ffe3a5450635311d28ca6a48fa37bb4af50ab..038075eba9e16b56da5c33e46cec190fe1bd5546 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -9862,6 +9862,31 @@
+@@ -10115,6 +10115,21 @@
          "text": "Les jours ouvrés à 10 h, les PR ouvertes que personne n'a relues.",
          "prompt": "Regarde les PR ouvertes qui attendent encore une relecture. Pour chacune, dis ce qu'elle change, depuis combien de temps elle attend et ce qu'il faut regarder en premier."
        },
-+      "mergedPr": {
-+        "name": "Changelog des PR fusionnées",
-+        "text": "Quand une PR est fusionnée, l'agent écrit ce qui a changé.",
-+        "prompt": "Une pull request a été fusionnée sur GitHub (l'événement contient son dépôt, son numéro et son lien). Lis-la et écris une courte entrée de changelog : ce qui a changé, pourquoi, et ce que doivent savoir ceux qui l'utilisent."
-+      },
-+      "reviewComment": {
-+        "name": "Répondre aux commentaires de revue",
-+        "text": "Quand quelqu'un commente une ligne d'une PR, l'agent répond s'il peut aider.",
-+        "prompt": "Quelqu'un a commenté une ligne d'une pull request (l'événement contient le dépôt, le numéro de la PR, le fichier et le commentaire). Lis le code autour et le commentaire. Si tu peux répondre ou expliquer, réponds sur la PR avec les outils GitHub. Si c'est une demande de changement que tu ne peux pas faire, ou s'il n'y a rien à ajouter, ne fais rien et ne publie rien."
-+      },
 +      "newIssue": {
 +        "name": "Trier les nouvelles issues",
 +        "text": "Quand une issue est ouverte, l'agent l'étiquette et dit ce qui manque.",
@@ -1064,16 +911,13 @@ index 1182ad7bf3bdab913adb38faed61897457be6302..d45142b6d55cdf143e559492beb2229a
        "week": {
          "name": "Bilan de la semaine",
          "text": "Le vendredi à 17 h : décisions et points ouverts.",
-@@ -9874,7 +9899,16 @@
-         "issue_created": "Nouvelle erreur Sentry"
-       },
-       "github": {
--        "pr_opened": "PR ouverte sur GitHub"
-+        "pr_opened": "PR ouverte sur GitHub",
-+        "pr_merged": "PR fusionnée sur GitHub",
-+        "pr_closed": "PR fermée sur GitHub",
+@@ -10130,7 +10145,13 @@
+         "pr_opened": "PR ouverte sur GitHub",
+         "pr_updated": "Nouveaux commits sur une PR sur GitHub",
+         "pr_comment": "Commentaire sur une PR sur GitHub",
+-        "pr_closed": "PR fusionnée ou fermée sur GitHub"
++        "pr_closed": "PR fusionnée ou fermée sur GitHub",
 +        "pr_review_submitted": "Revue soumise sur GitHub",
-+        "pr_review_comment": "Commentaire de revue sur GitHub",
 +        "issue_opened": "Issue ouverte sur GitHub",
 +        "issue_comment": "Commentaire sur une issue GitHub",
 +        "push": "Push sur GitHub",
@@ -1083,31 +927,13 @@ index 1182ad7bf3bdab913adb38faed61897457be6302..d45142b6d55cdf143e559492beb2229a
        "issue": {
          "created": "Tâche créée dans agentes"
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -1138,21 +964,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1173,23 +990,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 0f37d53c0a67f74f4673a809a4fd51b0a70efc1d..d7ec08765ec2d0e4fd7808ea32ef4e708230c4a9 100644
+index 1b444fe0ffe3f2ffcf4ffd94e719ea6dbc833ddb..aacea4fe7264d1a6570e2790b7f018741b6f7abf 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -9217,6 +9217,31 @@
+@@ -9450,6 +9450,21 @@
          "text": "Hari kerja pukul 10, PR terbuka yang belum ditinjau siapa pun.",
          "prompt": "Lihat PR terbuka yang masih menunggu ditinjau. Untuk masing-masing, sebutkan apa yang diubahnya, sudah berapa lama menunggu, dan apa yang perlu dilihat lebih dulu."
        },
-+      "mergedPr": {
-+        "name": "Changelog untuk PR yang di-merge",
-+        "text": "Saat PR di-merge, agen menulis apa yang berubah.",
-+        "prompt": "Sebuah pull request di-merge di GitHub (event berisi repo, nomor, dan tautannya). Baca lalu tulis entri changelog singkat: apa yang berubah, kenapa, dan apa yang perlu diketahui penggunanya."
-+      },
-+      "reviewComment": {
-+        "name": "Jawab komentar review",
-+        "text": "Saat seseorang mengomentari baris PR, agen menjawab jika bisa membantu.",
-+        "prompt": "Seseorang mengomentari baris di pull request (event berisi repo, nomor PR, file, dan komentarnya). Baca kode di sekitarnya dan komentarnya. Jika kamu bisa menjawab atau menjelaskan, balas di PR dengan alat GitHub. Jika itu permintaan perubahan yang tidak bisa kamu lakukan, atau tidak ada yang perlu ditambahkan, jangan lakukan apa pun dan jangan memposting."
-+      },
 +      "newIssue": {
 +        "name": "Triase issue baru",
 +        "text": "Saat issue dibuka, agen memberi label dan menyebut apa yang kurang.",
@@ -1208,16 +1015,13 @@ index 0f37d53c0a67f74f4673a809a4fd51b0a70efc1d..d7ec08765ec2d0e4fd7808ea32ef4e70
        "week": {
          "name": "Rangkuman minggu ini",
          "text": "Jumat pukul 5 sore: keputusan dan hal yang masih terbuka.",
-@@ -9229,7 +9254,16 @@
-         "issue_created": "Error Sentry baru"
-       },
-       "github": {
--        "pr_opened": "PR dibuka di GitHub"
-+        "pr_opened": "PR dibuka di GitHub",
-+        "pr_merged": "PR di-merge di GitHub",
-+        "pr_closed": "PR ditutup di GitHub",
+@@ -9465,7 +9480,13 @@
+         "pr_opened": "PR dibuka di GitHub",
+         "pr_updated": "Commit baru di PR GitHub",
+         "pr_comment": "Komentar di PR GitHub",
+-        "pr_closed": "PR digabung atau ditutup di GitHub"
++        "pr_closed": "PR digabung atau ditutup di GitHub",
 +        "pr_review_submitted": "Review dikirim di GitHub",
-+        "pr_review_comment": "Komentar review di GitHub",
 +        "issue_opened": "Issue dibuka di GitHub",
 +        "issue_comment": "Komentar di issue GitHub",
 +        "push": "Push ke GitHub",
@@ -1227,31 +1031,13 @@ index 0f37d53c0a67f74f4673a809a4fd51b0a70efc1d..d7ec08765ec2d0e4fd7808ea32ef4e70
        "issue": {
          "created": "Tugas dibuat di agentes"
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -1282,21 +1068,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1317,23 +1094,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index d5ea16343583e81b4838197058227dbd48ba53d1..2273558b3a991d546bf92874d76e827d9b437148 100644
+index bae391e60042defc782fa39a621526a486235e65..5e037b128145d293aeffc7cc95e0dab5dfd18d16 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -9874,6 +9874,31 @@
+@@ -10128,6 +10128,21 @@
          "text": "Nei giorni feriali alle 10, le PR aperte che nessuno ha ancora rivisto.",
          "prompt": "Guarda le PR aperte che aspettano ancora una revisione. Per ognuna, di' cosa cambia, da quanto aspetta e cosa guardare per primo."
        },
-+      "mergedPr": {
-+        "name": "Changelog delle PR unite",
-+        "text": "Quando una PR viene unita, l'agente scrive cosa è cambiato.",
-+        "prompt": "Una pull request è stata unita su GitHub (l'evento ha repo, numero e link). Leggila e scrivi una breve voce di changelog: cosa è cambiato, perché e cosa deve sapere chi la usa."
-+      },
-+      "reviewComment": {
-+        "name": "Rispondere ai commenti di revisione",
-+        "text": "Quando qualcuno commenta una riga di una PR, l'agente risponde se può aiutare.",
-+        "prompt": "Qualcuno ha commentato una riga di una pull request (l'evento ha il repo, il numero della PR, il file e il commento). Leggi il codice intorno e il commento. Se puoi rispondere o spiegare, rispondi sulla PR con gli strumenti di GitHub. Se è una richiesta di modifica che non puoi fare, o non c'è nulla da aggiungere, non fare nulla e non pubblicare."
-+      },
 +      "newIssue": {
 +        "name": "Smistare le nuove issue",
 +        "text": "Quando si apre una issue, l'agente la etichetta e dice cosa manca.",
@@ -1352,16 +1119,13 @@ index d5ea16343583e81b4838197058227dbd48ba53d1..2273558b3a991d546bf92874d76e827d
        "week": {
          "name": "Bilancio della settimana",
          "text": "Venerdì alle 17: decisioni e punti aperti.",
-@@ -9886,7 +9911,16 @@
-         "issue_created": "Nuovo errore su Sentry"
-       },
-       "github": {
--        "pr_opened": "PR aperta su GitHub"
-+        "pr_opened": "PR aperta su GitHub",
-+        "pr_merged": "PR unita su GitHub",
-+        "pr_closed": "PR chiusa su GitHub",
+@@ -10143,7 +10158,13 @@
+         "pr_opened": "PR aperta su GitHub",
+         "pr_updated": "Nuovi commit su una PR su GitHub",
+         "pr_comment": "Commento su una PR su GitHub",
+-        "pr_closed": "PR unita o chiusa su GitHub"
++        "pr_closed": "PR unita o chiusa su GitHub",
 +        "pr_review_submitted": "Revisione inviata su GitHub",
-+        "pr_review_comment": "Commento di revisione su GitHub",
 +        "issue_opened": "Issue aperta su GitHub",
 +        "issue_comment": "Commento su una issue GitHub",
 +        "push": "Push su GitHub",
@@ -1371,31 +1135,13 @@ index d5ea16343583e81b4838197058227dbd48ba53d1..2273558b3a991d546bf92874d76e827d
        "issue": {
          "created": "Attività creata in agentes"
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -1426,21 +1172,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1461,23 +1198,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 301e34b27cfc1501beef5d29da63e96df7f45ef3..32a3976769605751f750785c5f1f349f031984b8 100644
+index 63f79d2c26ac4168629a4df4528003b5dc153693..5e5e32c48cce3014e55242460463c7caf0cbae3d 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -9173,6 +9173,31 @@
+@@ -9406,6 +9406,21 @@
          "text": "平日10時に、まだ誰もレビューしていない未完了のPR。",
          "prompt": "まだレビューを待っている未完了のPRを確認してください。それぞれについて、何を変更するか、どれくらい待っているか、最初に何を見るべきかを書いてください。"
        },
-+      "mergedPr": {
-+        "name": "マージされた PR の変更履歴",
-+        "text": "PR がマージされると、エージェントが変更内容を書きます。",
-+        "prompt": "GitHub でプルリクエストがマージされました（イベントにリポジトリ、番号、リンクがあります）。内容を読み、短い変更履歴を書いてください：何が変わったか、なぜか、使う人が知っておくべきこと。"
-+      },
-+      "reviewComment": {
-+        "name": "レビューコメントに答える",
-+        "text": "PR の行にコメントが付くと、役に立てる場合にエージェントが答えます。",
-+        "prompt": "プルリクエストの行にコメントが付きました（イベントにリポジトリ、PR 番号、ファイル、コメントがあります）。周辺のコードとコメントを読んでください。答えたり説明したりできるなら、GitHub ツールで PR に返信してください。対応できない変更依頼だったり、付け加えることがなかったりする場合は、何もせず投稿もしないでください。"
-+      },
 +      "newIssue": {
 +        "name": "新しい Issue を仕分ける",
 +        "text": "Issue が作成されると、エージェントがラベルを付け、足りない情報を伝えます。",
@@ -1496,16 +1223,13 @@ index 301e34b27cfc1501beef5d29da63e96df7f45ef3..32a3976769605751f750785c5f1f349f
        "week": {
          "name": "週のまとめ",
          "text": "金曜の17時に、決定事項と未完了の項目をまとめます。",
-@@ -9185,7 +9210,16 @@
-         "issue_created": "Sentryの新しいエラー"
-       },
-       "github": {
--        "pr_opened": "GitHubでPRが作成されたとき"
-+        "pr_opened": "GitHubでPRが作成されたとき",
-+        "pr_merged": "GitHub で PR がマージされた",
-+        "pr_closed": "GitHub で PR がクローズされた",
+@@ -9421,7 +9436,13 @@
+         "pr_opened": "GitHubでPRが作成されたとき",
+         "pr_updated": "GitHubのPRに新しいコミットがあったとき",
+         "pr_comment": "GitHubのPRにコメントがあったとき",
+-        "pr_closed": "GitHubでPRがマージまたはクローズされたとき"
++        "pr_closed": "GitHubでPRがマージまたはクローズされたとき",
 +        "pr_review_submitted": "GitHub でレビューが提出された",
-+        "pr_review_comment": "GitHub のレビューコメント",
 +        "issue_opened": "GitHub で Issue が作成された",
 +        "issue_comment": "GitHub の Issue へのコメント",
 +        "push": "GitHub へのプッシュ",
@@ -1515,31 +1239,13 @@ index 301e34b27cfc1501beef5d29da63e96df7f45ef3..32a3976769605751f750785c5f1f349f
        "issue": {
          "created": "agentesでタスクが作成されたとき"
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -1570,21 +1276,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1605,23 +1302,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index d59276ca5e678735edf9afb81af044dc51195e4c..5fe0c3e0ba3611180a8b7079d7701069e1a93d6f 100644
+index e8b99ba3abd41d18a442f4a8219d491074403259..f769b5ddb1750dfa60462c2afd143b0969bccc1e 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -9170,6 +9170,31 @@
+@@ -9403,6 +9403,21 @@
          "text": "평일 오전 10시, 아직 아무도 리뷰하지 않은 열린 PR.",
          "prompt": "아직 리뷰를 기다리는 열린 PR을 확인하세요. 각각에 대해 무엇을 바꾸는지, 얼마나 기다렸는지, 먼저 무엇을 봐야 하는지 알려 주세요."
        },
-+      "mergedPr": {
-+        "name": "병합된 PR 변경 기록",
-+        "text": "PR이 병합되면 에이전트가 무엇이 바뀌었는지 씁니다.",
-+        "prompt": "GitHub에서 풀 리퀘스트가 병합되었습니다(이벤트에 저장소, 번호, 링크가 있습니다). 읽어 보고 짧은 변경 기록을 쓰세요: 무엇이 바뀌었는지, 왜인지, 사용하는 사람이 알아야 할 것."
-+      },
-+      "reviewComment": {
-+        "name": "리뷰 댓글에 답하기",
-+        "text": "누군가 PR의 한 줄에 댓글을 달면, 도울 수 있을 때 에이전트가 답합니다.",
-+        "prompt": "누군가 풀 리퀘스트의 한 줄에 댓글을 달았습니다(이벤트에 저장소, PR 번호, 파일, 댓글이 있습니다). 주변 코드와 댓글을 읽으세요. 답하거나 설명할 수 있다면 GitHub 도구로 PR에 답글을 다세요. 할 수 없는 변경 요청이거나 덧붙일 것이 없다면 아무것도 하지 말고 게시하지 마세요."
-+      },
 +      "newIssue": {
 +        "name": "새 이슈 분류하기",
 +        "text": "이슈가 열리면 에이전트가 라벨을 달고 빠진 정보를 알려 줍니다.",
@@ -1640,16 +1327,13 @@ index d59276ca5e678735edf9afb81af044dc51195e4c..5fe0c3e0ba3611180a8b7079d7701069
        "week": {
          "name": "주간 정리",
          "text": "금요일 오후 5시: 결정 사항과 남은 일.",
-@@ -9182,7 +9207,16 @@
-         "issue_created": "새 Sentry 오류"
-       },
-       "github": {
--        "pr_opened": "GitHub에서 PR 열림"
-+        "pr_opened": "GitHub에서 PR 열림",
-+        "pr_merged": "GitHub에서 PR 병합됨",
-+        "pr_closed": "GitHub에서 PR 닫힘",
+@@ -9418,7 +9433,13 @@
+         "pr_opened": "GitHub에서 PR 열림",
+         "pr_updated": "GitHub PR에 새 커밋이 올라왔을 때",
+         "pr_comment": "GitHub PR에 댓글이 달렸을 때",
+-        "pr_closed": "GitHub에서 PR이 병합되거나 닫혔을 때"
++        "pr_closed": "GitHub에서 PR이 병합되거나 닫혔을 때",
 +        "pr_review_submitted": "GitHub에서 리뷰 제출됨",
-+        "pr_review_comment": "GitHub 리뷰 댓글",
 +        "issue_opened": "GitHub에서 이슈 열림",
 +        "issue_comment": "GitHub 이슈 댓글",
 +        "push": "GitHub에 푸시",
@@ -1659,31 +1343,13 @@ index d59276ca5e678735edf9afb81af044dc51195e4c..5fe0c3e0ba3611180a8b7079d7701069
        "issue": {
          "created": "agentes에서 작업 생성됨"
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -1714,21 +1380,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1749,23 +1406,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 997264c599e4b6d6192d217c74303432d94d8be5..379df172ab96b6bd5a4e0011638c417662a08369 100644
+index 3be2c605c2716d5c7b83019b3d8b0434586a3cac..e8256ceeda0151aae06ad03388e2d72e37bc79c4 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -9574,6 +9574,31 @@
+@@ -9817,6 +9817,21 @@
          "text": "Werkdagen om 10:00, de open PR's die nog niemand heeft gereviewd.",
          "prompt": "Bekijk de open PR's die nog op een review wachten. Zeg bij elke PR wat hij verandert, hoe lang hij al wacht en waar je eerst naar moet kijken."
        },
-+      "mergedPr": {
-+        "name": "Changelog voor gemergde PR's",
-+        "text": "Als een PR gemerged wordt, schrijft de agent wat er veranderd is.",
-+        "prompt": "Er is een pull request gemerged op GitHub (het event heeft de repo, het nummer en de link). Lees hem en schrijf een korte changelog-regel: wat er veranderd is, waarom, en wat gebruikers moeten weten."
-+      },
-+      "reviewComment": {
-+        "name": "Reviewopmerkingen beantwoorden",
-+        "text": "Als iemand een regel van een PR becommentarieert, antwoordt de agent als die kan helpen.",
-+        "prompt": "Iemand heeft een regel van een pull request becommentarieerd (het event heeft de repo, het PR-nummer, het bestand en de opmerking). Lees de code eromheen en de opmerking. Kun je antwoorden of uitleggen, reageer dan op de PR met de GitHub-tools. Is het een wijzigingsverzoek dat je niet kunt uitvoeren, of valt er niets toe te voegen, doe dan niets en plaats niets."
-+      },
 +      "newIssue": {
 +        "name": "Nieuwe issues sorteren",
 +        "text": "Als er een issue geopend wordt, labelt de agent het en zegt wat er ontbreekt.",
@@ -1784,16 +1431,13 @@ index 997264c599e4b6d6192d217c74303432d94d8be5..379df172ab96b6bd5a4e0011638c4176
        "week": {
          "name": "Weekafsluiting",
          "text": "Vrijdag om 17:00: besluiten en open punten.",
-@@ -9586,7 +9611,16 @@
-         "issue_created": "Nieuwe Sentry-fout"
-       },
-       "github": {
--        "pr_opened": "PR geopend op GitHub"
-+        "pr_opened": "PR geopend op GitHub",
-+        "pr_merged": "PR gemerged op GitHub",
-+        "pr_closed": "PR gesloten op GitHub",
+@@ -9832,7 +9847,13 @@
+         "pr_opened": "PR geopend op GitHub",
+         "pr_updated": "Nieuwe commits op een PR op GitHub",
+         "pr_comment": "Reactie op een PR op GitHub",
+-        "pr_closed": "PR samengevoegd of gesloten op GitHub"
++        "pr_closed": "PR samengevoegd of gesloten op GitHub",
 +        "pr_review_submitted": "Review ingediend op GitHub",
-+        "pr_review_comment": "Reviewopmerking op GitHub",
 +        "issue_opened": "Issue geopend op GitHub",
 +        "issue_comment": "Opmerking bij een GitHub-issue",
 +        "push": "Push naar GitHub",
@@ -1803,31 +1447,13 @@ index 997264c599e4b6d6192d217c74303432d94d8be5..379df172ab96b6bd5a4e0011638c4176
        "issue": {
          "created": "Taak gemaakt in agentes"
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -1858,21 +1484,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -1893,23 +1510,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 3b9945374727a52c946f906c2c67550f2bb7ef85..c5763c24d8c02806503ac362ac49a430bc63c779 100644
+index b00b83c9be7bc53636bf3bd15082d4312f8f49e6..e498b416ac7f1d464d5b2e7068de6371b96bd36c 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -10171,6 +10171,31 @@
+@@ -10435,6 +10435,21 @@
          "text": "W dni robocze o 10:00, otwarte PR, których nikt jeszcze nie przejrzał.",
          "prompt": "Przejrzyj otwarte PR, które wciąż czekają na przegląd. Przy każdym napisz, co zmienia, jak długo czeka i na co spojrzeć najpierw."
        },
-+      "mergedPr": {
-+        "name": "Changelog scalonych PR-ów",
-+        "text": "Gdy PR zostanie scalony, agent opisuje, co się zmieniło.",
-+        "prompt": "Pull request został scalony na GitHubie (zdarzenie ma repozytorium, numer i link). Przeczytaj go i napisz krótki wpis do changeloga: co się zmieniło, dlaczego i co powinni wiedzieć użytkownicy."
-+      },
-+      "reviewComment": {
-+        "name": "Odpowiadaj na komentarze z review",
-+        "text": "Gdy ktoś skomentuje linię PR-a, agent odpowiada, jeśli może pomóc.",
-+        "prompt": "Ktoś skomentował linię pull requesta (zdarzenie ma repozytorium, numer PR-a, plik i komentarz). Przeczytaj kod wokół i komentarz. Jeśli możesz odpowiedzieć lub wyjaśnić, odpowiedz w PR-ze narzędziami GitHuba. Jeśli to prośba o zmianę, której nie możesz wprowadzić, albo nie ma nic do dodania, nic nie rób i nic nie publikuj."
-+      },
 +      "newIssue": {
 +        "name": "Segreguj nowe zgłoszenia",
 +        "text": "Gdy ktoś otworzy zgłoszenie, agent nadaje etykiety i mówi, czego brakuje.",
@@ -1928,16 +1535,13 @@ index 3b9945374727a52c946f906c2c67550f2bb7ef85..c5763c24d8c02806503ac362ac49a430
        "week": {
          "name": "Podsumowanie tygodnia",
          "text": "Piątek o 17:00: decyzje i otwarte sprawy.",
-@@ -10183,7 +10208,16 @@
-         "issue_created": "Nowy błąd w Sentry"
-       },
-       "github": {
--        "pr_opened": "Otwarty PR na GitHubie"
-+        "pr_opened": "Otwarty PR na GitHubie",
-+        "pr_merged": "PR scalony na GitHubie",
-+        "pr_closed": "PR zamknięty na GitHubie",
+@@ -10450,7 +10465,13 @@
+         "pr_opened": "Otwarty PR na GitHubie",
+         "pr_updated": "Nowe commity w PR na GitHubie",
+         "pr_comment": "Komentarz do PR na GitHubie",
+-        "pr_closed": "PR scalony lub zamknięty na GitHubie"
++        "pr_closed": "PR scalony lub zamknięty na GitHubie",
 +        "pr_review_submitted": "Review przesłane na GitHubie",
-+        "pr_review_comment": "Komentarz z review na GitHubie",
 +        "issue_opened": "Zgłoszenie otwarte na GitHubie",
 +        "issue_comment": "Komentarz do zgłoszenia na GitHubie",
 +        "push": "Push na GitHuba",
@@ -1947,31 +1551,13 @@ index 3b9945374727a52c946f906c2c67550f2bb7ef85..c5763c24d8c02806503ac362ac49a430
        "issue": {
          "created": "Zadanie utworzone w agentes"
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -2002,21 +1588,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -2037,23 +1614,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 51ae3d5a1c4bdafa5258e6c61082f4e39eb3f18c..a6bbb088db0a0cbe23c7a1d35bff829b9b516612 100644
+index 5a3c07af499a4c970f467ed2c7617d6e428c68a9..2ee602a87ed6d7cba1c79b4e2a16b5103c23749c 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -10140,6 +10140,31 @@
+@@ -10404,6 +10404,21 @@
          "text": "По будням в 10:00, открытые PR, которые ещё никто не посмотрел.",
          "prompt": "Посмотри открытые PR, которые всё ещё ждут ревью. Для каждого скажи, что он меняет, сколько уже ждёт и на что посмотреть в первую очередь."
        },
-+      "mergedPr": {
-+        "name": "Чейнджлог влитых PR",
-+        "text": "Когда PR влит, агент пишет, что изменилось.",
-+        "prompt": "На GitHub влит pull request (в событии его репозиторий, номер и ссылка). Прочитай его и напиши короткую запись в чейнджлог: что изменилось, зачем и что нужно знать тем, кто этим пользуется."
-+      },
-+      "reviewComment": {
-+        "name": "Отвечать на комментарии ревью",
-+        "text": "Когда кто-то комментирует строку PR, агент отвечает, если может помочь.",
-+        "prompt": "Кто-то прокомментировал строку pull request (в событии репозиторий, номер PR, файл и комментарий). Прочитай код вокруг и комментарий. Если можешь ответить или объяснить, ответь в PR инструментами GitHub. Если это просьба об изменении, которое ты не можешь сделать, или добавить нечего, ничего не делай и ничего не публикуй."
-+      },
 +      "newIssue": {
 +        "name": "Разбирать новые задачи",
 +        "text": "Когда открывают задачу, агент ставит метки и говорит, чего не хватает.",
@@ -2072,16 +1639,13 @@ index 51ae3d5a1c4bdafa5258e6c61082f4e39eb3f18c..a6bbb088db0a0cbe23c7a1d35bff829b
        "week": {
          "name": "Итоги недели",
          "text": "В пятницу в 17:00: решения и открытые вопросы.",
-@@ -10152,7 +10177,16 @@
-         "issue_created": "Новая ошибка в Sentry"
-       },
-       "github": {
--        "pr_opened": "Открыт PR в GitHub"
-+        "pr_opened": "Открыт PR в GitHub",
-+        "pr_merged": "PR влит на GitHub",
-+        "pr_closed": "PR закрыт на GitHub",
+@@ -10419,7 +10434,13 @@
+         "pr_opened": "Открыт PR в GitHub",
+         "pr_updated": "Новые коммиты в PR на GitHub",
+         "pr_comment": "Комментарий к PR на GitHub",
+-        "pr_closed": "PR слит или закрыт на GitHub"
++        "pr_closed": "PR слит или закрыт на GitHub",
 +        "pr_review_submitted": "Ревью отправлено на GitHub",
-+        "pr_review_comment": "Комментарий ревью на GitHub",
 +        "issue_opened": "Задача открыта на GitHub",
 +        "issue_comment": "Комментарий к задаче на GitHub",
 +        "push": "Пуш на GitHub",
@@ -2091,31 +1655,13 @@ index 51ae3d5a1c4bdafa5258e6c61082f4e39eb3f18c..a6bbb088db0a0cbe23c7a1d35bff829b
        "issue": {
          "created": "Создана задача в agentes"
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -2146,21 +1692,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -2181,23 +1718,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 659f43b0fa99f632f12d5ef50737330048508280..8ffb3463a3081033c06d94da76191789080bf52d 100644
+index 22a17377ede65687cbf035886620c2bd50fbb385..01bba30b4605f883602109aa781131e5989cde8f 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -9474,6 +9474,31 @@
+@@ -9717,6 +9717,21 @@
          "text": "Hafta içi saat 10'da, henüz kimsenin incelemediği açık PR'lar.",
          "prompt": "Hâlâ inceleme bekleyen açık PR'lara bak. Her biri için neyi değiştirdiğini, ne kadar süredir beklediğini ve önce neye bakılması gerektiğini söyle."
        },
-+      "mergedPr": {
-+        "name": "Birleştirilen PR'lar için değişiklik günlüğü",
-+        "text": "Bir PR birleştirildiğinde ajan neyin değiştiğini yazar.",
-+        "prompt": "GitHub'da bir pull request birleştirildi (olayda deposu, numarası ve bağlantısı var). Oku ve kısa bir değişiklik günlüğü girdisi yaz: ne değişti, neden ve kullananların bilmesi gerekenler."
-+      },
-+      "reviewComment": {
-+        "name": "İnceleme yorumlarını yanıtla",
-+        "text": "Biri bir PR satırına yorum yaptığında ajan yardımcı olabilirse yanıtlar.",
-+        "prompt": "Biri bir pull request satırına yorum yaptı (olayda depo, PR numarası, dosya ve yorum var). Etrafındaki kodu ve yorumu oku. Yanıtlayabilir ya da açıklayabilirsen GitHub araçlarıyla PR'da yanıt ver. Yapamayacağın bir değişiklik isteğiyse ya da eklenecek bir şey yoksa hiçbir şey yapma ve paylaşım yapma."
-+      },
 +      "newIssue": {
 +        "name": "Yeni issue'ları ayıkla",
 +        "text": "Bir issue açıldığında ajan etiketler ve neyin eksik olduğunu söyler.",
@@ -2216,16 +1743,13 @@ index 659f43b0fa99f632f12d5ef50737330048508280..8ffb3463a3081033c06d94da76191789
        "week": {
          "name": "Hafta kapanışı",
          "text": "Cuma saat 17'de: kararlar ve açık işler.",
-@@ -9486,7 +9511,16 @@
-         "issue_created": "Yeni Sentry hatası"
-       },
-       "github": {
--        "pr_opened": "GitHub'da PR açıldı"
-+        "pr_opened": "GitHub'da PR açıldı",
-+        "pr_merged": "GitHub'da PR birleştirildi",
-+        "pr_closed": "GitHub'da PR kapatıldı",
+@@ -9732,7 +9747,13 @@
+         "pr_opened": "GitHub'da PR açıldı",
+         "pr_updated": "GitHub'daki bir PR'a yeni commit'ler",
+         "pr_comment": "GitHub'daki bir PR'a yorum",
+-        "pr_closed": "GitHub'da PR birleştirildi veya kapatıldı"
++        "pr_closed": "GitHub'da PR birleştirildi veya kapatıldı",
 +        "pr_review_submitted": "GitHub'da inceleme gönderildi",
-+        "pr_review_comment": "GitHub'da inceleme yorumu",
 +        "issue_opened": "GitHub'da issue açıldı",
 +        "issue_comment": "GitHub issue'suna yorum",
 +        "push": "GitHub'a push",
@@ -2235,31 +1759,13 @@ index 659f43b0fa99f632f12d5ef50737330048508280..8ffb3463a3081033c06d94da76191789
        "issue": {
          "created": "agentes'te görev oluşturuldu"
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -2290,21 +1796,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -2325,23 +1822,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 811e13e79d19662a7d1612a4275290c725a478c4..d8cb04d7182b8deccfc3bee653504148dbc87c52 100644
+index b5b7a6bbb42ff88239f9bb85913657daff609fa0..6fdb225065ebae3d0cc1a8e66a06730a98f0f7bb 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -9216,6 +9216,31 @@
+@@ -9449,6 +9449,21 @@
          "text": "工作日 10 点，还没人审查的未关闭 PR。",
          "prompt": "查看仍在等待审查的未关闭 PR。逐个说明它改了什么、已经等了多久，以及应该先看什么。"
        },
-+      "mergedPr": {
-+        "name": "已合并 PR 的变更日志",
-+        "text": "PR 合并后，代理写下改了什么。",
-+        "prompt": "GitHub 上有一个拉取请求被合并了（事件中有其仓库、编号和链接）。阅读它并写一条简短的变更日志：改了什么、为什么改，以及使用者需要知道的事。"
-+      },
-+      "reviewComment": {
-+        "name": "回复评审评论",
-+        "text": "有人评论 PR 的某一行时，代理在能帮上忙时回复。",
-+        "prompt": "有人评论了拉取请求的某一行（事件中有仓库、PR 编号、文件和评论）。阅读周围的代码和评论。如果你能回答或解释，就用 GitHub 工具在 PR 上回复。如果是你无法完成的修改请求，或者没有可补充的内容，就什么都不做，也不要发帖。"
-+      },
 +      "newIssue": {
 +        "name": "分拣新 issue",
 +        "text": "有 issue 被创建时，代理打上标签并指出缺少什么。",
@@ -2360,16 +1847,13 @@ index 811e13e79d19662a7d1612a4275290c725a478c4..d8cb04d7182b8deccfc3bee653504148
        "week": {
          "name": "每周总结",
          "text": "周五下午 5 点：决定和待办事项。",
-@@ -9228,7 +9253,16 @@
-         "issue_created": "Sentry 出现新错误"
-       },
-       "github": {
--        "pr_opened": "GitHub 上创建了 PR"
-+        "pr_opened": "GitHub 上创建了 PR",
-+        "pr_merged": "GitHub 上 PR 已合并",
-+        "pr_closed": "GitHub 上 PR 已关闭",
+@@ -9464,7 +9479,13 @@
+         "pr_opened": "GitHub 上创建了 PR",
+         "pr_updated": "GitHub 上的 PR 有新提交",
+         "pr_comment": "GitHub 上的 PR 有新评论",
+-        "pr_closed": "GitHub 上的 PR 已合并或关闭"
++        "pr_closed": "GitHub 上的 PR 已合并或关闭",
 +        "pr_review_submitted": "GitHub 上提交了评审",
-+        "pr_review_comment": "GitHub 上的评审评论",
 +        "issue_opened": "GitHub 上新建了 issue",
 +        "issue_comment": "GitHub issue 上的评论",
 +        "push": "推送到 GitHub",
@@ -2379,31 +1863,13 @@ index 811e13e79d19662a7d1612a4275290c725a478c4..d8cb04d7182b8deccfc3bee653504148
        "issue": {
          "created": "在 agentes 中创建了任务"
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351d6784210 100644
+index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -23038,6 +23038,51 @@
+@@ -23647,6 +23647,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
-+  "routines.presets.mergedPr.name": {
-+    "value": "Changelog for merged PRs"
-+  },
-+  "routines.presets.mergedPr.text": {
-+    "value": "When a PR is merged, the agent writes what changed."
-+  },
-+  "routines.presets.mergedPr.prompt": {
-+    "value": "A pull request was merged on GitHub (the event has its repo, number and link). Read it and write a short changelog entry: what changed, why, and anything people using it need to know."
-+  },
-+  "routines.presets.reviewComment.name": {
-+    "value": "Answer review comments"
-+  },
-+  "routines.presets.reviewComment.text": {
-+    "value": "When someone comments on a line of a PR, the agent answers if it can help."
-+  },
-+  "routines.presets.reviewComment.prompt": {
-+    "value": "Someone commented on a line of a pull request (the event has the repo, the PR number, the file and the comment). Read the code around it and the comment. If you can answer or explain, reply on the PR with the GitHub tools. If it is a request for a change you can't make, or there is nothing to add, do nothing and don't post."
-+  },
 +  "routines.presets.newIssue.name": {
 +    "value": "Triage new issues"
 +  },
@@ -2434,21 +1900,12 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23056,6 +23101,33 @@
-   "routines.event.github.pr_opened": {
-     "value": "PR opened on GitHub"
+@@ -23674,6 +23701,24 @@
+   "routines.event.github.pr_closed": {
+     "value": "PR merged or closed on GitHub"
    },
-+  "routines.event.github.pr_merged": {
-+    "value": "PR merged on GitHub"
-+  },
-+  "routines.event.github.pr_closed": {
-+    "value": "PR closed on GitHub"
-+  },
 +  "routines.event.github.pr_review_submitted": {
 +    "value": "Review submitted on GitHub"
-+  },
-+  "routines.event.github.pr_review_comment": {
-+    "value": "Review comment on GitHub"
 +  },
 +  "routines.event.github.issue_opened": {
 +    "value": "Issue opened on GitHub"
@@ -2469,25 +1926,13 @@ index d20ab4e364cb69e52e6086a011740e546d5a00c4..475f5d2c9ddfee4f3791061791e3e351
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 88159dcd1868e4e8d4cfd49dc40721cde74269d8..a4dab22d3b5b85d65bd3d7b2378f95a1164c717f 100644
+index c2917eb4abdf9dec17e3cde667cbac5a72fb46f7..0645cc5e7acac021681bff1de39f3956985de9d2 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -10146,6 +10146,36 @@ export const ptBR = {
+@@ -10458,6 +10458,24 @@ export const ptBR = {
          prompt:
            "Veja os PRs abertos que ainda esperam revisão. Para cada um, diga o que ele muda, há quanto tempo espera e o que olhar primeiro.",
        },
-+      mergedPr: {
-+        name: "Changelog dos PRs mesclados",
-+        text: "Quando um PR é mesclado, o agente escreve o que mudou.",
-+        prompt:
-+          "Um pull request foi mesclado no GitHub (o evento traz o repositório, o número e o link). Leia e escreva uma entrada curta de changelog: o que mudou, por quê e o que quem usa precisa saber.",
-+      },
-+      reviewComment: {
-+        name: "Responder comentários de revisão",
-+        text: "Quando alguém comenta uma linha de um PR, o agente responde se puder ajudar.",
-+        prompt:
-+          "Alguém comentou uma linha de um pull request (o evento traz o repositório, o número do PR, o arquivo e o comentário). Leia o código em volta e o comentário. Se puder responder ou explicar, responda no PR com as ferramentas do GitHub. Se for um pedido de mudança que você não pode fazer, ou não houver o que acrescentar, não faça nada e não publique.",
-+      },
 +      newIssue: {
 +        name: "Triar issues novas",
 +        text: "Quando uma issue é aberta, o agente põe etiquetas e diz o que falta.",
@@ -2509,14 +1954,11 @@ index 88159dcd1868e4e8d4cfd49dc40721cde74269d8..a4dab22d3b5b85d65bd3d7b2378f95a1
        week: {
          name: "Fechamento da semana",
          text: "Sexta às 17h: decisões e pendências.",
-@@ -10156,6 +10186,15 @@ export const ptBR = {
-     event: {
-       "sentry.issue_created": "Erro novo no Sentry",
-       "github.pr_opened": "PR aberto no GitHub",
-+      "github.pr_merged": "PR mesclado no GitHub",
-+      "github.pr_closed": "PR fechado no GitHub",
+@@ -10471,6 +10489,12 @@ export const ptBR = {
+       "github.pr_updated": "Commits novos num PR no GitHub",
+       "github.pr_comment": "Comentário num PR no GitHub",
+       "github.pr_closed": "PR mesclado ou fechado no GitHub",
 +      "github.pr_review_submitted": "Revisão enviada no GitHub",
-+      "github.pr_review_comment": "Comentário de revisão no GitHub",
 +      "github.issue_opened": "Issue aberta no GitHub",
 +      "github.issue_comment": "Comentário numa issue do GitHub",
 +      "github.push": "Push no GitHub",

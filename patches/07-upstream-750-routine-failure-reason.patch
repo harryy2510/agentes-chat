@@ -19,10 +19,10 @@ Source: agentes-chat/agentes-chat#750 at d8879c7525, refreshed onto main 0dc3ba1
  10 files changed, 144 insertions(+), 11 deletions(-)
 
 diff --git a/apps/server/src/routes/app/routines.ts b/apps/server/src/routes/app/routines.ts
-index 0dbf38791aeded3d8966562f99ff686b68de7940..efb6ddfce85e637e7fc07045bebefd6e7b1ea182 100644
+index d225a0c553174cd6dbbf854b6c044281ddf80b56..e376ee07903f51e7f03c49a80aafcf00b1199ddf 100644
 --- a/apps/server/src/routes/app/routines.ts
 +++ b/apps/server/src/routes/app/routines.ts
-@@ -181,7 +181,10 @@ const RoutineRun = z
+@@ -199,7 +199,10 @@ const RoutineRun = z
        description:
          "Why it was skipped, missed, failed or stopped (`previous_running`, `waiting_computer`, `stopped`, `budget_exceeded`…): the app translates it.",
      }),
@@ -35,7 +35,7 @@ index 0dbf38791aeded3d8966562f99ff686b68de7940..efb6ddfce85e637e7fc07045bebefd6e
        description: "Its record or report, cut in a routine's `recentRuns`; empty when you may not read it.",
      }),
 diff --git a/packages/client/src/lib/routine-view.ts b/packages/client/src/lib/routine-view.ts
-index bc8e7ec732f87c4ababac6d3a38e9558ddd3059f..0a42c407d3e9ef15769e8318f2e0bddbbca01490 100644
+index 5feac2f8783bf1b081037ec9d3ac82bbeda52166..75e1073b0f79f306ab52d570c83a7a44b2edca9b 100644
 --- a/packages/client/src/lib/routine-view.ts
 +++ b/packages/client/src/lib/routine-view.ts
 @@ -163,6 +163,11 @@ export function runOutcome(
@@ -73,10 +73,10 @@ index ca61cca6951115b697dfb0aa970dd29bdd6890b3..20a78f919d72c7059ec84ac600fc87eb
      expect(say(run({ status: "reported", code: "auto_report" })).key).toBe("routines.outcome.reported");
      expect(say(run({ status: "silent" })).key).toBe("routines.outcome.silent");
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index dc62a83f6608b7c90a5200d33dea31c44746a4a5..dbc3aa8a4241c85ca5c7937eaca85fb00a70f42b 100644
+index 8f2bcc0cc6237bfa0d8984366eca2c4faa0bc8e7..9c35690d656f8f0e850ff2dd81fc974b20cad0a3 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -354,7 +354,13 @@ import {
+@@ -358,7 +358,13 @@ import {
  import { seatState } from "./right-hand-seats";
  import { routineBriefOf } from "./routine-brief";
  import { missStaleRoutineRun, routineRunWaitingForComputer, routineRunWaitingForPlan } from "./routine-firing";
@@ -91,7 +91,7 @@ index dc62a83f6608b7c90a5200d33dea31c44746a4a5..dbc3aa8a4241c85ca5c7937eaca85fb0
  import {
    ACTIVE_RUN_STATUSES,
    personAmong,
-@@ -1958,7 +1964,9 @@ async function executeRunInner(
+@@ -1972,7 +1978,9 @@ async function executeRunInner(
        error: reason,
        ...(brainFailure ? { failure: brainFailure } : {}),
      });
@@ -103,10 +103,10 @@ index dc62a83f6608b7c90a5200d33dea31c44746a4a5..dbc3aa8a4241c85ca5c7937eaca85fb0
      await finished("failed", reason);
      // An archived agent answers nobody, nor does a paused workspace or agent; any other failure leaves the
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 077478a67c2febe8ea9edd84c5a9311e05333958..79db76ee36bb463574a543e2f41c04ee3c4eb2a1 100644
+index 10169667de24d18f942f62d2c3dc916b3e51ce66..1f06de6ecf1714e35a2feb3b3d5a30b1fde3a038 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -114,7 +114,7 @@ import {
+@@ -121,7 +121,7 @@ import {
    type ScheduleRule,
  } from "./rrule";
  import { runState } from "./run-state";
@@ -115,7 +115,7 @@ index 077478a67c2febe8ea9edd84c5a9311e05333958..79db76ee36bb463574a543e2f41c04ee
  import { describeWhen, parseSchedule, readSchedule, type ScheduleParse } from "./schedule";
  import { assertCanWork, closedRefusal, deletionPending, orgStanding, standingRefusal } from "./standing";
  import { alwaysAsks } from "./tools/gateway";
-@@ -279,7 +279,10 @@ export interface RoutineRunView {
+@@ -298,7 +298,10 @@ export interface RoutineRunView {
    id: string;
    at: string;
    status: RoutineRunStatus;
@@ -127,7 +127,7 @@ index 077478a67c2febe8ea9edd84c5a9311e05333958..79db76ee36bb463574a543e2f41c04ee
    code: string | null;
    codeParams?: Record<string, string>;
    /** Its record or report, cut in `recentRuns`; '' when the viewer may not see what routines read. */
-@@ -735,6 +738,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+@@ -760,6 +763,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
        link: null,
        finishedAt: null,
      };
@@ -138,7 +138,7 @@ index 077478a67c2febe8ea9edd84c5a9311e05333958..79db76ee36bb463574a543e2f41c04ee
    return {
      id: run.id,
      at: run.at.toISOString(),
-@@ -743,15 +750,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+@@ -768,15 +775,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
      code: cause
        ? cause.errorCode.replace(/^run\./, "")
        : status !== "waiting"
@@ -158,10 +158,10 @@ index 077478a67c2febe8ea9edd84c5a9311e05333958..79db76ee36bb463574a543e2f41c04ee
      brain: run.brain,
      link: link && run.messageId ? { ...link, messageId: run.messageId } : null,
 diff --git a/packages/engine/src/runs.ts b/packages/engine/src/runs.ts
-index f658abb33097c313a97ce94c13b8c8dfe7277507..f516a7396e42f658b5f9d778533814266ee981ea 100644
+index 270d1688ee13a84efc2a093d5a86b3cc3afb7f7b..1221c027b52afe9c43b9d2f35b12a22375dc6f85 100644
 --- a/packages/engine/src/runs.ts
 +++ b/packages/engine/src/runs.ts
-@@ -463,6 +463,27 @@ export function runErrorDetail(error: string | null | undefined): {
+@@ -479,6 +479,27 @@ export function runErrorDetail(error: string | null | undefined): {
    return { errorCode: "run.failed", errorParams: { detail: error.slice(0, 300) } };
  }
  
@@ -190,7 +190,7 @@ index f658abb33097c313a97ce94c13b8c8dfe7277507..f516a7396e42f658b5f9d77853381426
  export function providerFailure(error: string | null | undefined) {
    const detail = runErrorDetail(error);
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index 2363882012bc4c64567e01916b7eda244fb32f58..2a06855c93b2ff689f3d84e54d17607ab6578496 100644
+index 6ba2a29c725a5d84e9729ebf0eb8b89955f0dcc8..96d6f34c0b51b453236385c049562599a9fb4e78 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
 @@ -49,6 +49,7 @@ import { RUN_APPROVED_ACTION } from "./tools/gateway";
@@ -201,7 +201,7 @@ index 2363882012bc4c64567e01916b7eda244fb32f58..2a06855c93b2ff689f3d84e54d17607a
  
  export const SCHEDULE_SCOPE = "schedule:write";
  
-@@ -286,11 +287,21 @@ function needsText(r: RoutineView) {
+@@ -289,11 +290,21 @@ function needsText(r: RoutineView) {
    return ` It can't run yet: no ${name} webhook sends this workspace its events, so nothing starts it. Tell the person what it needs: someone who manages connectors opens this routine in Rotinas and follows the ${name} webhook steps shown there. Until then it never runs; if they'd rather not wait, offer a schedule that checks instead.`;
  }
  
@@ -267,7 +267,7 @@ index c75dadaa69a0067936400497d7b26b4b125598ca..e52dcc629fabe838ef3eb7dc86026acd
      await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, away.id));
      await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, asking.id));
 diff --git a/packages/engine/test/run-reasons.test.ts b/packages/engine/test/run-reasons.test.ts
-index 860c08b68b17d0f40dd4f18b5c23e8546e361cda..c1ef9e1b9019c4e4747b7940b203e73406c57d83 100644
+index e33d3143acb1eff5e48ac1b598da1ee7a8367537..bb3c60e23c66468fba2c5240416640aed8ad2597 100644
 --- a/packages/engine/test/run-reasons.test.ts
 +++ b/packages/engine/test/run-reasons.test.ts
 @@ -4,6 +4,7 @@ import { SYSTEM_REFUSED } from "../src/brains/types";
@@ -278,7 +278,7 @@ index 860c08b68b17d0f40dd4f18b5c23e8546e361cda..c1ef9e1b9019c4e4747b7940b203e734
    cliFailureText,
    cliRefusedStart,
    OUR_ERROR,
-@@ -323,3 +324,24 @@ test("a brain refused for its computer's system reads as that, in the person's w
+@@ -332,3 +333,24 @@ test("a brain refused for its computer's system reads as that, in the person's w
      errorParams: { brain: "Grok Build" },
    });
  });

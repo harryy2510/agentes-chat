@@ -3,7 +3,7 @@ From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Sat, 5 Dec 2026 08:16:17 +0000
 Subject: [PATCH] feat(routines): GitHub triggers from the GitHub App's webhook
 
-Source: harryy2510/agentes-chat#5 (agentes-chat/agentes-chat#1736). Refreshed on upstream 7a42ef040a: merged, closed and inline review comment triggers dropped (upstream #1884's github.pr_closed and github.pr_comment cover them), issue_comment limited to issues, the mergedPr and reviewComment templates dropped.
+Source: harryy2510/agentes-chat#5 (agentes-chat/agentes-chat#1736) at 4eda89c13b. Refreshed on upstream 7a42ef040a: merged, closed and inline review comment triggers dropped (upstream #1884's github.pr_closed and github.pr_comment cover them), issue_comment limited to issues, the mergedPr and reviewComment templates dropped.
 ---
  apps/mobile/src/features/routines/logic.ts    |   6 +
  apps/server/src/routes/github-app.ts          |   5 +-
@@ -12,10 +12,12 @@ Source: harryy2510/agentes-chat#5 (agentes-chat/agentes-chat#1736). Refreshed on
  packages/client/src/api/types.ts              |   8 +-
  packages/client/src/lib/github-app.ts         |   2 +
  packages/client/src/lib/routine-templates.ts  |  10 +
+ packages/client/src/lib/routine-view.ts       |   8 +-
  .../engine/src/git/github-app-settings.ts     |   3 +
  packages/engine/src/git/github-events.ts      | 173 ++++++++++++++++
  packages/engine/src/routines.ts               |  23 ++-
  packages/engine/src/schedule-tools.ts         |   6 +
+ .../engine/test/github-app-settings.test.ts   |   3 +
  .../engine/test/github-routine-events.test.ts | 190 ++++++++++++++++++
  packages/i18n/src/en.ts                       |  24 +++
  packages/i18n/src/locales/de.json             |  23 ++-
@@ -43,7 +45,7 @@ Source: harryy2510/agentes-chat#5 (agentes-chat/agentes-chat#1736). Refreshed on
  packages/i18n/src/locales/zh-Hans.json        |  23 ++-
  packages/i18n/src/locales/zh-Hans.source.json |  45 +++++
  packages/i18n/src/pt-BR.ts                    |  24 +++
- 38 files changed, 1282 insertions(+), 16 deletions(-)
+ 40 files changed, 1291 insertions(+), 18 deletions(-)
  create mode 100644 packages/engine/test/github-routine-events.test.ts
 
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
@@ -100,7 +102,7 @@ index cfded0c2ab21d2aa81fe867f82ecaad10110e030..a16a97e800e9a59542564453d6e81e39
      url: "https://github.com/organizations/acme/settings/apps/agentes-chat/permissions",
    });
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index a46e13ebba75fe1c7789f3d55db59d60fe347ee9..e21bdf4c27cdc117f2b16636db393c6f995746b5 100644
+index f605b2d74e7e187828574cb838b1c9cddaca025f..02a27407c725cd92534d2c0af969649b3c35e294 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
 @@ -217,6 +217,12 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
@@ -169,6 +171,35 @@ index adb71652056190a3919d9899cd2211b735a20612..5b65b875962304669516d77d2fd509e3
  ] as const satisfies readonly RoutineTemplate[];
  
  export type RoutineTemplateItem = (typeof ROUTINE_TEMPLATES)[number];
+diff --git a/packages/client/src/lib/routine-view.ts b/packages/client/src/lib/routine-view.ts
+index 75e1073b0f79f306ab52d570c83a7a44b2edca9b..91afd0a2373314169c81d7706d245c81f95327aa 100644
+--- a/packages/client/src/lib/routine-view.ts
++++ b/packages/client/src/lib/routine-view.ts
+@@ -10,6 +10,7 @@ import type {
+   WebhookProvider,
+ } from "../api/types";
+ import { clockAt, whenAt } from "./format";
++import { isGitHubPrEvent } from "./routine-github";
+ 
+ /** How a run went, as its pixel and words say it. */
+ export type RunStatus = "ok" | "silent" | "failed" | "skipped";
+@@ -454,11 +455,14 @@ export function busyOnComputer(
+     : { key: "routines.busyAnyComputer", values: { count: perDay } };
+ }
+ 
+-/** The service whose webhook brings an event (the engine's `EVENT_WEBHOOK`); null for one made here. */
++/**
++ * The service whose webhook brings an event (the engine's `EVENT_WEBHOOK`); null for one made here, or one only the
++ * GitHub App's webhook brings (review submitted, issues, pushes, failed checks, releases), which needs none here.
++ */
+ export const eventWebhook = (event: RoutineEvent): WebhookProvider | null =>
+   event === "sentry.issue_created"
+     ? "sentry"
+-    : event.startsWith("github.") || event === "deploy.succeeded"
++    : isGitHubPrEvent(event) || event === "deploy.succeeded"
+       ? "github"
+       : null;
+ 
 diff --git a/packages/engine/src/git/github-app-settings.ts b/packages/engine/src/git/github-app-settings.ts
 index 2a46fa5115030b7bf3addd8fedad3137d0e1e20a..f35a7ce1cbf5820f33cf27ca9831a02dbf312fd1 100644
 --- a/packages/engine/src/git/github-app-settings.ts
@@ -375,7 +406,7 @@ index 000994518bdef5aaa12794033cbfd4e51e99c71b..c90f516c570d45cd1867f236e1f06957
   * What happened, by GitHub's own ids: the same for the webhook's delivery and the poller's read of it (`github-poll.ts`),
   * so whichever comes second is a duplicate. Null when the payload carries none (the delivery id is used then).
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index d41bf0ef3be7d4c8c939a9c597f9e19e76723bbb..52057f16de2b76e94a428aedd0c9c1cd1f1993eb 100644
+index f8db4c0b4f509aa150f04d81cc23a9f3ff2eb15d..6056d1f76ba3d7357b3f409e158f8c9851831708 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
 @@ -206,6 +206,18 @@ export const ROUTINE_EVENTS = [
@@ -439,6 +470,20 @@ index d9db26f23a913d4f9300a4d3a6450813c0011f7a..1955a0a89d5d2896d5dd8313f90973e5
  };
  
  /** The zone a routine's times are read in (schedules and one-offs have their own). */
+diff --git a/packages/engine/test/github-app-settings.test.ts b/packages/engine/test/github-app-settings.test.ts
+index dcdfa376adf689227d8d820c59d0f1e40c53853b..9eb9ce0d5c9e8f70b9fd6822c370e4fb51a57180 100644
+--- a/packages/engine/test/github-app-settings.test.ts
++++ b/packages/engine/test/github-app-settings.test.ts
+@@ -246,6 +246,9 @@ describe("GitHub's manifest flow", () => {
+       "discussion",
+       "discussion_comment",
+       "check_run",
++      // Routines only: commits pushed and releases published.
++      "push",
++      "release",
+     ]);
+     // GitHub can't deliver to plain http; a long host keeps the name within GitHub's 34 characters.
+     expect(githubAppManifest("http://192.168.0.10:3000").hook_attributes.active).toBe(false);
 diff --git a/packages/engine/test/github-routine-events.test.ts b/packages/engine/test/github-routine-events.test.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..1df0d5b5af618d9518f87355dc742d347c35306c
@@ -636,7 +681,7 @@ index 0000000000000000000000000000000000000000..1df0d5b5af618d9518f87355dc742d34
 +  });
 +});
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 123b9e29cd7faeb1349572e7c5b40314245dc00e..04224061b15030533fb10461096f71256cdc5990 100644
+index 9437156ef782c343f09942291bb5d5d5e18efec7..fa39e423404219029001a375a9d5358ff350cb64 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
 @@ -10560,6 +10560,24 @@ export const en = {
@@ -678,7 +723,7 @@ index 123b9e29cd7faeb1349572e7c5b40314245dc00e..04224061b15030533fb10461096f7125
        "deploy.succeeded": "Deploy finished",
        "telegram.message": "Message to the Telegram bot (private or mention)",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 925b8d22150d4f0b53c6c166ede4f8ec53c8d094..bdc584470b0e97b520185cdc8009c01582885170 100644
+index a51167775aa7c03e8866d0a81857afe630493349..b2c1d68b27ef88fc4d3fb5087213ad4caa7ca357 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
 @@ -9776,6 +9776,21 @@
@@ -719,7 +764,7 @@ index 925b8d22150d4f0b53c6c166ede4f8ec53c8d094..bdc584470b0e97b520185cdc8009c015
        "issue": {
          "created": "Aufgabe in agentes erstellt"
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
 @@ -23647,6 +23647,33 @@
@@ -782,7 +827,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 597ec43f5680366b96ba7ddca263153b5a75a81e..262bb309810ad4e2ab0474843fbb0c16ebc1ac7d 100644
+index 3f9b3a646917640e97031f508a7956aeed9b58c0..28853d8b5bf651aec92dfb9ec3b1d5f04e6fae96 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
 @@ -10062,6 +10062,21 @@
@@ -823,7 +868,7 @@ index 597ec43f5680366b96ba7ddca263153b5a75a81e..262bb309810ad4e2ab0474843fbb0c16
        "issue": {
          "created": "Tarea creada en agentes"
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
 @@ -23647,6 +23647,33 @@
@@ -886,7 +931,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index f31ffe3a5450635311d28ca6a48fa37bb4af50ab..038075eba9e16b56da5c33e46cec190fe1bd5546 100644
+index fe02f209c391fa0c2845abfba67986910685f3ff..3841d0545d9b20807887b0b52358900ec47fddec 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
 @@ -10115,6 +10115,21 @@
@@ -927,7 +972,7 @@ index f31ffe3a5450635311d28ca6a48fa37bb4af50ab..038075eba9e16b56da5c33e46cec190f
        "issue": {
          "created": "Tâche créée dans agentes"
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
 @@ -23647,6 +23647,33 @@
@@ -990,7 +1035,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 1b444fe0ffe3f2ffcf4ffd94e719ea6dbc833ddb..aacea4fe7264d1a6570e2790b7f018741b6f7abf 100644
+index 12a5960143f9b4bfd80c6fa10b2f283e045bb68c..05b18f3f53425a5d8fe96d0633346b38c44622cd 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
 @@ -9450,6 +9450,21 @@
@@ -1031,7 +1076,7 @@ index 1b444fe0ffe3f2ffcf4ffd94e719ea6dbc833ddb..aacea4fe7264d1a6570e2790b7f01874
        "issue": {
          "created": "Tugas dibuat di agentes"
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
 @@ -23647,6 +23647,33 @@
@@ -1094,7 +1139,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index bae391e60042defc782fa39a621526a486235e65..5e037b128145d293aeffc7cc95e0dab5dfd18d16 100644
+index c1441ebb657bb81af455b0ae732309d2b2aa3698..1b86b1b4f67b7163b81cbd2b4f6dff4ae54a40e9 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
 @@ -10128,6 +10128,21 @@
@@ -1135,7 +1180,7 @@ index bae391e60042defc782fa39a621526a486235e65..5e037b128145d293aeffc7cc95e0dab5
        "issue": {
          "created": "Attività creata in agentes"
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
 @@ -23647,6 +23647,33 @@
@@ -1198,7 +1243,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 63f79d2c26ac4168629a4df4528003b5dc153693..5e5e32c48cce3014e55242460463c7caf0cbae3d 100644
+index 99b966391a0b127e6a15e13c1014619eec1f7367..708bd94694fc447ec4fd81435fc933c9bc9da637 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
 @@ -9406,6 +9406,21 @@
@@ -1239,7 +1284,7 @@ index 63f79d2c26ac4168629a4df4528003b5dc153693..5e5e32c48cce3014e55242460463c7ca
        "issue": {
          "created": "agentesでタスクが作成されたとき"
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
 @@ -23647,6 +23647,33 @@
@@ -1302,7 +1347,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index e8b99ba3abd41d18a442f4a8219d491074403259..f769b5ddb1750dfa60462c2afd143b0969bccc1e 100644
+index 2fd0a75e3bf6e5fcc5f86a249aaa63a59025e59a..02b6b19df2fcc5a92667c6b9ca15cdb46eefb359 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
 @@ -9403,6 +9403,21 @@
@@ -1343,7 +1388,7 @@ index e8b99ba3abd41d18a442f4a8219d491074403259..f769b5ddb1750dfa60462c2afd143b09
        "issue": {
          "created": "agentes에서 작업 생성됨"
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
 @@ -23647,6 +23647,33 @@
@@ -1406,7 +1451,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 3be2c605c2716d5c7b83019b3d8b0434586a3cac..e8256ceeda0151aae06ad03388e2d72e37bc79c4 100644
+index c8a5c826539a9aa98403ad46a862f58e156b624b..6029a99cca5fc9beba705bf7f2ce34a511f9a353 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
 @@ -9817,6 +9817,21 @@
@@ -1447,7 +1492,7 @@ index 3be2c605c2716d5c7b83019b3d8b0434586a3cac..e8256ceeda0151aae06ad03388e2d72e
        "issue": {
          "created": "Taak gemaakt in agentes"
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
 @@ -23647,6 +23647,33 @@
@@ -1510,7 +1555,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index b00b83c9be7bc53636bf3bd15082d4312f8f49e6..e498b416ac7f1d464d5b2e7068de6371b96bd36c 100644
+index 767f4c2d1f8019818a44370f74c01633273334e7..12c2d1282375e6347c77732bd2af82c15a073c20 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
 @@ -10435,6 +10435,21 @@
@@ -1551,7 +1596,7 @@ index b00b83c9be7bc53636bf3bd15082d4312f8f49e6..e498b416ac7f1d464d5b2e7068de6371
        "issue": {
          "created": "Zadanie utworzone w agentes"
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
 @@ -23647,6 +23647,33 @@
@@ -1614,7 +1659,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 5a3c07af499a4c970f467ed2c7617d6e428c68a9..2ee602a87ed6d7cba1c79b4e2a16b5103c23749c 100644
+index 8ebdea087fbe34d74b23f39790072a18cc39aead..cf1dea9c621e7b592b5aafba1d1944a7f124f6c0 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
 @@ -10404,6 +10404,21 @@
@@ -1655,7 +1700,7 @@ index 5a3c07af499a4c970f467ed2c7617d6e428c68a9..2ee602a87ed6d7cba1c79b4e2a16b510
        "issue": {
          "created": "Создана задача в agentes"
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
 @@ -23647,6 +23647,33 @@
@@ -1718,7 +1763,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 22a17377ede65687cbf035886620c2bd50fbb385..01bba30b4605f883602109aa781131e5989cde8f 100644
+index d5876e33e9ba0b7ebdc644c6e54807f7b01b5a8a..b930ef70ab46406c6d68b0e4ff5f4870c9bff9a2 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
 @@ -9717,6 +9717,21 @@
@@ -1759,7 +1804,7 @@ index 22a17377ede65687cbf035886620c2bd50fbb385..01bba30b4605f883602109aa781131e5
        "issue": {
          "created": "agentes'te görev oluşturuldu"
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
 @@ -23647,6 +23647,33 @@
@@ -1822,7 +1867,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index b5b7a6bbb42ff88239f9bb85913657daff609fa0..6fdb225065ebae3d0cc1a8e66a06730a98f0f7bb 100644
+index ad1da882fcf502c26b34a46d57bb86c1c40f481b..d6052b67008b103677ffe3c8700b83881e8f7883 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
 @@ -9449,6 +9449,21 @@
@@ -1863,7 +1908,7 @@ index b5b7a6bbb42ff88239f9bb85913657daff609fa0..6fdb225065ebae3d0cc1a8e66a06730a
        "issue": {
          "created": "在 agentes 中创建了任务"
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e662642ff9288e 100644
+index aad6f3c2a12b3a84dffcd43e0f240f683812a9a3..71c1fbfdd33f145d28bc8209bd6a3383095d4fba 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
 @@ -23647,6 +23647,33 @@
@@ -1926,7 +1971,7 @@ index 48bace61d10b34625023a4d39c5a68e0f5be1d58..0f43358c02838e1ea4db2958b5e66264
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index c2917eb4abdf9dec17e3cde667cbac5a72fb46f7..0645cc5e7acac021681bff1de39f3956985de9d2 100644
+index 4175345629af70e5fd4302131eb8ff257ba22708..b34407d9a4fd40c989a564b957452925ac8dcc6b 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
 @@ -10458,6 +10458,24 @@ export const ptBR = {

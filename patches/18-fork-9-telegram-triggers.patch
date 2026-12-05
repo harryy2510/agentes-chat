@@ -61,7 +61,7 @@ index f56bc702a447e95cd0eec69b70cd53e3fa24190e..0d96c68c8dce2f78fd3e9c353e908c4d
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index 783dac30fe14de3abd5d49b637309685f149ae73..a46e13ebba75fe1c7789f3d55db59d60fe347ee9 100644
+index 638c38ac92ec731b697c9b78babc6d9acc37ff7f..f605b2d74e7e187828574cb838b1c9cddaca025f 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
 @@ -213,6 +213,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
@@ -470,7 +470,7 @@ index 0cd69986a3c1caa19fb33b8a771783a02d52dd65..1b469fcb0466582ab2f1f9d9de3a80a8
    return ingestTelegramUpdates(db, connection, updates);
  }
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index e88b6c6f73bca985e174d1aa4b7942752f867c9a..d41bf0ef3be7d4c8c939a9c597f9e19e76723bbb 100644
+index ec2820914949fdd968b3bfe1e512ecd7f6d5357d..f8db4c0b4f509aa150f04d81cc23a9f3ff2eb15d 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
 @@ -198,6 +198,14 @@ export const ROUTINE_EVENTS = [
@@ -578,7 +578,7 @@ index 53b5158258fc36695ca0b8335568ec25f1c8155f..b64e91cb7df8b3d437001e3097897ed9
    const tg = fakeTelegram();
    const ctx = await world(tg.http);
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 47e4e680b251d6dab2d9eb97e1aa819eadae7047..123b9e29cd7faeb1349572e7c5b40314245dc00e 100644
+index 59701e0e27fd2a6081a08ab0d48808642578514b..9437156ef782c343f09942291bb5d5d5e18efec7 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
 @@ -10497,6 +10497,30 @@ export const en = {
@@ -626,7 +626,7 @@ index 47e4e680b251d6dab2d9eb97e1aa819eadae7047..123b9e29cd7faeb1349572e7c5b40314
        "slack.dm": "Direct message to Slack",
        "slack.mention": "Mentioned in Slack",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 69236ba1b1386756b61d62898f53582320b9b0b9..925b8d22150d4f0b53c6c166ede4f8ec53c8d094 100644
+index c9c687d75dc8e7623a4c243bc2056af7e51770d6..a51167775aa7c03e8866d0a81857afe630493349 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
 @@ -9721,6 +9721,26 @@
@@ -670,7 +670,7 @@ index 69236ba1b1386756b61d62898f53582320b9b0b9..925b8d22150d4f0b53c6c166ede4f8ec
        "slack": {
          "message": "Nachricht an Slack (direkt oder Erwähnung)",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
 @@ -23548,6 +23548,42 @@
@@ -738,7 +738,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 26e46c762e6b83b04fff7908bf4438fdd51a0f9d..597ec43f5680366b96ba7ddca263153b5a75a81e 100644
+index 8a6c3872ba61e16eeec2a88addc4fed09972e09f..3f9b3a646917640e97031f508a7956aeed9b58c0 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
 @@ -10007,6 +10007,26 @@
@@ -782,7 +782,7 @@ index 26e46c762e6b83b04fff7908bf4438fdd51a0f9d..597ec43f5680366b96ba7ddca263153b
        "slack": {
          "message": "Mensaje a Slack (directo o mención)",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
 @@ -23548,6 +23548,42 @@
@@ -850,7 +850,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 8a46a7d9eb4090298fe813347b402e4ca3a392b3..f31ffe3a5450635311d28ca6a48fa37bb4af50ab 100644
+index bf8e1e6a6711d529fd865bf1acf45a7d52316ff7..fe02f209c391fa0c2845abfba67986910685f3ff 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
 @@ -10060,6 +10060,26 @@
@@ -894,7 +894,7 @@ index 8a46a7d9eb4090298fe813347b402e4ca3a392b3..f31ffe3a5450635311d28ca6a48fa37b
        "slack": {
          "message": "Message à Slack (privé ou mention)",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
 @@ -23548,6 +23548,42 @@
@@ -962,7 +962,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index c1c7ff0142bdb25a32f0215488bd2cdad2c2bf6b..1b444fe0ffe3f2ffcf4ffd94e719ea6dbc833ddb 100644
+index c90af039fa724873fa199119161901f0db33c3fc..12a5960143f9b4bfd80c6fa10b2f283e045bb68c 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
 @@ -9395,6 +9395,26 @@
@@ -1006,7 +1006,7 @@ index c1c7ff0142bdb25a32f0215488bd2cdad2c2bf6b..1b444fe0ffe3f2ffcf4ffd94e719ea6d
        "slack": {
          "message": "Pesan ke Slack (langsung atau sebutan)",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
 @@ -23548,6 +23548,42 @@
@@ -1074,7 +1074,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index c8d34002a84aa258ad4deff1ead418c019038a0a..bae391e60042defc782fa39a621526a486235e65 100644
+index beb4a71ba3de56a11b02ba9a5296b4e2a4890738..c1441ebb657bb81af455b0ae732309d2b2aa3698 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
 @@ -10073,6 +10073,26 @@
@@ -1118,7 +1118,7 @@ index c8d34002a84aa258ad4deff1ead418c019038a0a..bae391e60042defc782fa39a621526a4
        "slack": {
          "message": "Messaggio a Slack (diretto o menzione)",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
 @@ -23548,6 +23548,42 @@
@@ -1186,7 +1186,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index d9cdd8b72364b378b032c227f771a2db4a2152fc..63f79d2c26ac4168629a4df4528003b5dc153693 100644
+index c1a427530af9fafe6aedba124f62c5993f832b78..99b966391a0b127e6a15e13c1014619eec1f7367 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
 @@ -9351,6 +9351,26 @@
@@ -1230,7 +1230,7 @@ index d9cdd8b72364b378b032c227f771a2db4a2152fc..63f79d2c26ac4168629a4df4528003b5
        "slack": {
          "message": "Slackへのメッセージ(ダイレクトまたはメンション)",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
 @@ -23548,6 +23548,42 @@
@@ -1298,7 +1298,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index ece6612e15e67b4a292a3de51716f08516d5bcf3..e8b99ba3abd41d18a442f4a8219d491074403259 100644
+index 6795fbcbebc02626e1fe187769f0b1daa97dc71e..2fd0a75e3bf6e5fcc5f86a249aaa63a59025e59a 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
 @@ -9348,6 +9348,26 @@
@@ -1342,7 +1342,7 @@ index ece6612e15e67b4a292a3de51716f08516d5bcf3..e8b99ba3abd41d18a442f4a8219d4910
        "slack": {
          "message": "Slack 메시지(다이렉트 또는 멘션)",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
 @@ -23548,6 +23548,42 @@
@@ -1410,7 +1410,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 87102b0ef677b512df8e9889a1a24e1c1ea184fe..3be2c605c2716d5c7b83019b3d8b0434586a3cac 100644
+index dafb06dbd2c3fc5aae6e2eff1e8c4a03176e17c6..c8a5c826539a9aa98403ad46a862f58e156b624b 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
 @@ -9762,6 +9762,26 @@
@@ -1454,7 +1454,7 @@ index 87102b0ef677b512df8e9889a1a24e1c1ea184fe..3be2c605c2716d5c7b83019b3d8b0434
        "slack": {
          "message": "Bericht aan Slack (privé of vermelding)",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
 @@ -23548,6 +23548,42 @@
@@ -1522,7 +1522,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 051a69e3f9d0f3015f56bd6448a9d609cee73b7f..b00b83c9be7bc53636bf3bd15082d4312f8f49e6 100644
+index 130c35923450abbeb7b5c10daf5a9923d72e1e70..767f4c2d1f8019818a44370f74c01633273334e7 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
 @@ -10380,6 +10380,26 @@
@@ -1566,7 +1566,7 @@ index 051a69e3f9d0f3015f56bd6448a9d609cee73b7f..b00b83c9be7bc53636bf3bd15082d431
        "slack": {
          "message": "Wiadomość do Slacka (prywatna lub wzmianka)",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
 @@ -23548,6 +23548,42 @@
@@ -1634,7 +1634,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index f85ad1d28f1608f5d95f2e7868ea5d0f3761027d..5a3c07af499a4c970f467ed2c7617d6e428c68a9 100644
+index b1c16e030d4cb8ee8e1bcd6e0a17cb3ef555f89a..8ebdea087fbe34d74b23f39790072a18cc39aead 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
 @@ -10349,6 +10349,26 @@
@@ -1678,7 +1678,7 @@ index f85ad1d28f1608f5d95f2e7868ea5d0f3761027d..5a3c07af499a4c970f467ed2c7617d6e
        "slack": {
          "message": "Сообщение в Slack (личное или упоминание)",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
 @@ -23548,6 +23548,42 @@
@@ -1746,7 +1746,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 3418a9b52a8aa75c9465b5ea3685d30510fb8b01..22a17377ede65687cbf035886620c2bd50fbb385 100644
+index 1d391bc2903f3bdc07b9bdcbb48a17201820ac82..d5876e33e9ba0b7ebdc644c6e54807f7b01b5a8a 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
 @@ -9662,6 +9662,26 @@
@@ -1790,7 +1790,7 @@ index 3418a9b52a8aa75c9465b5ea3685d30510fb8b01..22a17377ede65687cbf035886620c2bd
        "slack": {
          "message": "Slack'e mesaj (doğrudan veya anma)",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
 @@ -23548,6 +23548,42 @@
@@ -1858,7 +1858,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 757fd04e4bc33490342097817cf284ec5d820484..b5b7a6bbb42ff88239f9bb85913657daff609fa0 100644
+index e3ae9e72eadce95b3a09e747c9c8b19ed879e3df..ad1da882fcf502c26b34a46d57bb86c1c40f481b 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
 @@ -9394,6 +9394,26 @@
@@ -1902,7 +1902,7 @@ index 757fd04e4bc33490342097817cf284ec5d820484..b5b7a6bbb42ff88239f9bb85913657da
        "slack": {
          "message": "发给 Slack 的消息(私信或提及)",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0f5be1d58 100644
+index 76f3331d91ffd701cd03077bf2b1ceeda63b808a..aad6f3c2a12b3a84dffcd43e0f240f683812a9a3 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
 @@ -23548,6 +23548,42 @@
@@ -1970,7 +1970,7 @@ index 273354fb170e8ee3cafe9158f5e900faa52d95e4..48bace61d10b34625023a4d39c5a68e0
    "routines.event.slack.message": {
      "value": "Message to Slack (direct or mention)"
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index cbf0e1732985fa5f18ee820532c2c53deead3530..c2917eb4abdf9dec17e3cde667cbac5a72fb46f7 100644
+index b502f9ebbf748e95552c847fe9d31f1f35b04122..4175345629af70e5fd4302131eb8ff257ba22708 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
 @@ -10395,6 +10395,30 @@ export const ptBR = {

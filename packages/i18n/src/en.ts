@@ -10673,6 +10673,10 @@ export const en = {
       slackChannel: "Slack channel",
       slackChannelHelp:
         "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in.",
+      bot: "Bot",
+      botHelp:
+        "The workspace has more than one bot for this: only messages to the one you pick start it. Every bot: any of them.",
+      anyBot: "Every bot",
       cancel: "Cancel",
       create: "Create routine",
       created: "Routine created.",
@@ -18122,6 +18126,7 @@ export const en = {
       githubRepoInvalid: "Write each repository as owner/name ({{repo}} isn't one).",
       githubAuthorInvalid: "{{login}} isn't a GitHub username. Check how it's written.",
       slackChannelInvalid: "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD.",
+      botUnknown: "That bot or Slack app isn't connected to this workspace anymore. Pick another one.",
       githubRepoNotAllowed: "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here.",
       webhookPaused: "Turn the routine on to test it.",
       groupByInvalid: "Write a path such as conversation.id, with a field name between each dot.",

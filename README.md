@@ -54,3 +54,5 @@ Say in its `Source:` line what you changed to make it fit.
 
 - agentes-chat/agentes-chat#938 (a bare "Done." counted as answered): upstream fixed it in `c14afd2d1b`. A turn
   with no words now never gets the "Done." stand-in, so the patch has nothing left to do.
+- agentes-chat/agentes-chat#645 (browser downloads in the agent's folder): upstream did it in `2c01fe816e` (#1966),
+  where `prepareProfile` sets Chrome's download folder to the agent's `downloads`.

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Tue, 1 Dec 2026 11:24:42 +0000
-Subject: [PATCH] feat(browser): list editors in browser_read, and paste from a
- file
+Subject: [PATCH 15/23] feat(browser): list editors in browser_read, and paste
+ from a file
 
 Source: harryy2510/agentes-chat#6 at bbf1f372a5 (its own commits on top of #3)
 ---
@@ -16,10 +16,10 @@ Source: harryy2510/agentes-chat#6 at bbf1f372a5 (its own commits on top of #3)
  7 files changed, 485 insertions(+), 24 deletions(-)
 
 diff --git a/bun.lock b/bun.lock
-index b35cba16a2ebbe5bfbca0fb1639d95c0bdc754ff..475bb0ee2cf0e69da9aec991592c73000c7f1a78 100644
+index f88c94ec071ac76acb503d817809abe0f425ff03..d5f7acce12ab7fa18ddef93c3b8e968f8e49b047 100644
 --- a/bun.lock
 +++ b/bun.lock
-@@ -304,6 +304,7 @@
+@@ -313,6 +313,7 @@
        },
        "devDependencies": {
          "@electric-sql/pglite": "0.5.8",
@@ -64,11 +64,11 @@ index 10e736d0e60a2f14d0b59487bef8c74b97a36232..1871989d7b2af0d85220ad71325c1531
    "license": "AGPL-3.0-only"
  }
 diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
-index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b7209c007ac6 100644
+index 9cded9328e2838ef084f173df0486ae6cb8a8460..ea1d3d2fccab3ce73b0c883416dba6a11aa8cf55 100644
 --- a/packages/engine/src/browser/surface.ts
 +++ b/packages/engine/src/browser/surface.ts
-@@ -96,6 +96,147 @@ const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBat
- ];
+@@ -104,6 +104,147 @@ const WHEEL: Record<"up" | "down" | "left" | "right", [number, number]> = {
+ };
  
  export const BROWSER_PASTE_CHARS = 100_000;
 +/** A `fill` of more than this goes in as one insert, as a paste does. */
@@ -215,7 +215,7 @@ index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b720
  
  const FOCUS_ERROR = "that element can't take focus: target its [contenteditable], textarea or .cm-content";
  const takesText = (node: string) =>
-@@ -107,10 +248,35 @@ const script = (body: string): BrowserBatchCommand => ({
+@@ -115,10 +256,35 @@ const script = (body: string): BrowserBatchCommand => ({
    timeoutSeconds: COMMAND_SECONDS,
  });
  
@@ -251,7 +251,7 @@ index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b720
    return script(
      `const matches = document.querySelectorAll(${JSON.stringify(selector)});
       if (matches.length !== 1) throw new Error("the CSS selector must match one element");
-@@ -170,18 +336,18 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
+@@ -178,18 +344,18 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
    const [first = '""', ...rest] = pasteParts(text);
    const insert = (value: string) =>
      `if (!document.execCommand("insertText", false, ${value})) throw new Error("Couldn't insert text at the current focus");`;
@@ -273,7 +273,7 @@ index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b720
          `${key} const paste = window[key];
           if (!paste) throw new Error("The browser lost the pending paste");
           paste.value += ${part};
-@@ -225,11 +391,12 @@ export function actionCommands(
+@@ -240,11 +406,12 @@ export function actionCommands(
        if (isPoint(action.at)) throw new Error("a box is ticked by its element, not by a point on the page");
        return [c(action.kind, ref(action.at))];
      case "fill":
@@ -290,10 +290,10 @@ index 5d8366bd08ccf9a4246e1e453e7d116a351c72e3..ceb3da7d22805db4a0ef01723920b720
            ]
          : [c("fill", ref(action.at), action.text)];
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba559c268d1 100644
+index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb8f24d3d7 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -123,6 +123,8 @@ import {
+@@ -126,6 +126,8 @@ import {
    type BrowserReply,
    browserSurface,
    COMMAND_SECONDS,
@@ -302,7 +302,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
    LOOK,
    OPEN_SECONDS,
    observationOf,
-@@ -412,6 +414,9 @@ export function normalizeRef(ref: string) {
+@@ -415,6 +417,9 @@ export function normalizeRef(ref: string) {
    return r ? `@${r}` : ref.trim();
  }
  
@@ -312,7 +312,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
  /** A path inside the agent's own folder (relative, no `..`), or null. */
  export function agentFolderPath(path: string) {
    const p = path.trim().replace(/^\.\//, "");
-@@ -675,7 +680,7 @@ const targetProp = {
+@@ -678,7 +683,7 @@ const targetProp = {
  const TYPE_TARGET = {
    ...targetProp,
    description:
@@ -321,7 +321,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
  } as const;
  
  const VERBS: readonly ScreenVerb[] = [
-@@ -709,7 +714,7 @@ const STEP_SCHEMA: JsonSchema = {
+@@ -712,7 +717,7 @@ const STEP_SCHEMA: JsonSchema = {
      text: {
        type: "string",
        description:
@@ -330,7 +330,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
        maxLength: BROWSER_PASTE_CHARS,
      },
      value: { type: "string", description: "`select`: the option's value or visible text.", maxLength: 1000 },
-@@ -1202,6 +1207,43 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1213,6 +1218,43 @@ export function createBrowserToolSource(
      };
    }
  
@@ -374,7 +374,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
    /**
     * Runs steps on the agent's browser (`runPlan`) and answers with the report:
     * what was done, where it stopped, and the page at the end. `trail`: the
-@@ -1228,6 +1270,18 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1239,6 +1281,18 @@ export function createBrowserToolSource(
      }
      const linked = await linkFor(ctx);
      if (!linked.ok) return { content: linked.text, isError: true };
@@ -393,7 +393,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
      // A secret is typed only on the site the person gave it for: found before anything runs.
      const sites = new Map<string, string>();
      const logins = new Set<string>();
-@@ -1300,6 +1354,12 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1311,6 +1365,12 @@ export function createBrowserToolSource(
        },
        steps,
      );
@@ -406,7 +406,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
      options.onReport?.(report);
      // The agent has seen the page (the report shows it), or opened one of its own; not when a person
      // changed it meanwhile (the read-first guard stays for the next call).
-@@ -1674,7 +1734,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1685,7 +1745,7 @@ export function createBrowserToolSource(
      ),
      tool(
        "browser_read",
@@ -415,7 +415,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
        {
          type: "object",
          properties: {
-@@ -1700,8 +1760,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1711,8 +1771,13 @@ export function createBrowserToolSource(
          if (str(input.selector)) args.push("-s", str(input.selector));
          const linked = await linkFor(ctx);
          if (!linked.ok) return { content: linked.text, isError: true };
@@ -430,7 +430,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
          const url = urlOf(r.data);
          const page = whole ? observationOf(r.data) : null;
          if (page) seen.remember(await seenKey(ctx), page);
-@@ -1737,7 +1802,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1748,7 +1813,7 @@ export function createBrowserToolSource(
          }
          const text = dataText(r.data).trim();
          return {
@@ -439,7 +439,7 @@ index 138509a3107257513c26c406c96c3b32eb0b1a3e..7144814308a12b127e91d7415951dba5
            data: { ...(url ? { url } : {}), ...profileData(linked.profile) },
          };
        },
-@@ -1751,13 +1816,13 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1762,13 +1827,13 @@ export function createBrowserToolSource(
      ),
      step(
        "browser_fill",
@@ -469,7 +469,7 @@ index 13a32fa5b550c1b74cc9875bc9a78e07d03755bd..d9a543464b8f3ac959f183a135d117e5
      r.via === "image" ? "found on the screen image" : null,
      r.expected?.met === true ? `✓ ${JSON.stringify(r.step.expect?.trim() ?? "")}` : null,
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index fadb14d438a0bded79fafe21360df0ad37b31be6..5d91aee64ac60d497ff95e2073eebb7293b21bd1 100644
+index 8d76267e4b565db771637e990f3bd2833964e883..8f1188e92010434a0a3281b4216143d936dd0448 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -13,6 +13,7 @@ import {

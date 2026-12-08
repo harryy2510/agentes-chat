@@ -2,10 +2,12 @@
 
 This branch holds no app code. It holds the changes we run on top of upstream
 [agentes-chat/agentes-chat](https://github.com/agentes-chat/agentes-chat), one patch file per pull request.
-The build takes upstream `main` as it is, applies the patches in order, checks the result and builds the image.
+The build takes upstream at the commit in `UPSTREAM` (the one the stack was last checked on), applies the patches in order, checks the result and builds the image.
 When upstream moves, a patch that no longer fits fails on its own and the others still go in.
 
 - `series`: the patches, in the order they apply. A line starting with `#` is left out.
+- `UPSTREAM`: the upstream commit the stack was last refreshed and checked on. Every patch applies cleanly there.
+  A push here builds the image on it, and the phone script builds on it too, so both match. Update it with each refresh.
 - `patches/`: one `git format-patch` file each. Its message says where it came from (`Source:`).
 - `scripts/apply.sh <checkout>`: applies `series` to an upstream checkout, one commit per patch.
 - `.github/workflows/build.yml`: runs on every push here and by hand (Actions › Build patched › Run workflow,

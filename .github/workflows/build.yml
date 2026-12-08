@@ -1,4 +1,4 @@
-# Upstream main, plus every patch in `series`, then checked and built as the server's image.
+# Upstream (the commit in UPSTREAM, or a ref given by hand), plus every patch in `series`, then checked and built as the server's image.
 # A patch that no longer applies is skipped and named in the run's summary; the rest are still applied and
 # checked, so one stale patch never hides whether the others work. The image is published only when every
 # patch applied and the checks passed: ghcr.io/<owner>/agentes:patched, :patched-<upstream commit> and
@@ -35,11 +35,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: stack
+      # A push builds on the upstream commit the stack was checked on (UPSTREAM), the same one the phone
+      # script uses; a run by hand builds on the ref it was given.
+      - name: Pick the upstream commit
+        id: base
+        run: |
+          ref="${{ inputs.ref }}"
+          if [[ -z "$ref" && -f stack/UPSTREAM ]]; then ref=$(tr -d '[:space:]' < stack/UPSTREAM); fi
+          echo "ref=${ref:-main}" >> "$GITHUB_OUTPUT"
       # Full history without blobs: a patch's three-way merge fetches the files it needs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agentes-chat/agentes-chat
-          ref: ${{ inputs.ref || 'main' }}
+          ref: ${{ steps.base.outputs.ref }}
           path: app
           fetch-depth: 0
           filter: blob:none

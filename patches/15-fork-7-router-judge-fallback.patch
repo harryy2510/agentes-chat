@@ -4,13 +4,13 @@ Date: Tue, 1 Dec 2026 11:24:40 +0000
 Subject: [PATCH] feat(engine): top-tier fallback with a visible warning when
  the router's judge fails
 
-Source: harryy2510/agentes-chat#7 at 4645835ea6, refreshed on upstream 7a42ef040a (continuation imports and locale files merged with main's)
+Source: harryy2510/agentes-chat#7 at 4645835ea6, refreshed on upstream 7a42ef040a (continuation imports and locale files merged with main's); refreshed on upstream eb7250b942: the judge line sits beside main's left-out MCP servers notes
 ---
  .../src/features/chat/JudgeFallbackLine.tsx   | 16 ++++
  apps/mobile/src/features/chat/ToolCalls.tsx   |  5 +-
  apps/server/src/routes/app/management.ts      | 11 +++
  apps/web/src/chat/JudgeFallbackLine.tsx       | 15 ++++
- apps/web/src/components/ToolCalls.tsx         | 12 ++-
+ apps/web/src/components/ToolCalls.tsx         |  5 +-
  apps/web/src/pages/agent/ActivityTab.tsx      |  6 ++
  packages/client/src/api/types.ts              | 10 +++
  packages/engine/src/auto-model.ts             | 57 ++++++++++++--
@@ -49,7 +49,7 @@ Source: harryy2510/agentes-chat#7 at 4645835ea6, refreshed on upstream 7a42ef040
  packages/i18n/src/locales/zh-Hans.json        |  6 ++
  packages/i18n/src/locales/zh-Hans.source.json | 12 +++
  packages/i18n/src/pt-BR.ts                    |  6 ++
- 43 files changed, 489 insertions(+), 52 deletions(-)
+ 43 files changed, 485 insertions(+), 49 deletions(-)
  create mode 100644 apps/mobile/src/features/chat/JudgeFallbackLine.tsx
  create mode 100644 apps/web/src/chat/JudgeFallbackLine.tsx
 
@@ -76,10 +76,10 @@ index 0000000000000000000000000000000000000000..65d63dc3269a85155c97504866759363
 +  );
 +}
 diff --git a/apps/mobile/src/features/chat/ToolCalls.tsx b/apps/mobile/src/features/chat/ToolCalls.tsx
-index bec64bd0f7fc2f9dd7b86a10ce6b0d7dd9a55982..ab1b3d22f7c3b211e4904c2b1232b39efbcfa1cc 100644
+index fb99f6eb7719eccf1d70706d2c8f5dc6b92e946e..41e32b51d8daed6617c4632f827e0b2ee8de8841 100644
 --- a/apps/mobile/src/features/chat/ToolCalls.tsx
 +++ b/apps/mobile/src/features/chat/ToolCalls.tsx
-@@ -76,6 +76,7 @@ import { useColors, useOrgId } from "../shared/hooks";
+@@ -78,6 +78,7 @@ import { useColors, useOrgId } from "../shared/hooks";
  import { MONO, tapHaptic } from "../shared/parts";
  import { AccountSwitchLine } from "./AccountRef";
  import { CodeCard } from "./CodeCard";
@@ -87,18 +87,18 @@ index bec64bd0f7fc2f9dd7b86a10ce6b0d7dd9a55982..ab1b3d22f7c3b211e4904c2b1232b39e
  import { keepOpen, keptOpen } from "./kept-sizes";
  import { useMessageCardFrame } from "./look";
  import { MessageText } from "./MessageText";
-@@ -839,8 +840,10 @@ export function SavedTools({
+@@ -853,8 +854,10 @@ export function SavedTools({
        : null;
    const items = work ? toolItemsSaved(work) : [];
    const switched = runData?.run?.accountSwitch;
--  // It went on with another account: said here, never in the chat.
+-  // It went on with another account, or left out some of its agent's own MCP servers: said here, never in the chat.
 +  const fellBack = runData?.run?.judgeFallback;
-+  // It went on with another account, or its model judge couldn't choose: said here, never in the chat.
++  // It went on with another account, left out some of its agent's own MCP servers, or its model judge couldn't choose: said here, never in the chat.
    const blockItems: BlockItem[] = [
 +    ...(fellBack ? [{ kind: "note" as const, key: "judge", node: <JudgeFallbackLine fallback={fellBack} /> }] : []),
      ...(switched ? [{ kind: "note" as const, key: "account", node: <AccountSwitchLine move={switched} /> }] : []),
+     ...(work ? leftOutNotes(t, work) : []),
      ...blockItemsOf(items, t, language, logo),
-   ];
 diff --git a/apps/server/src/routes/app/management.ts b/apps/server/src/routes/app/management.ts
 index f9bf24f35f5af8ad4dc3476efb3606c80bf9d23a..54effeb89c8318fb687ff6f006805eed1f3d4206 100644
 --- a/apps/server/src/routes/app/management.ts
@@ -143,10 +143,10 @@ index 0000000000000000000000000000000000000000..f58c19bc4fb6cadf24e494d759e712b5
 +  );
 +}
 diff --git a/apps/web/src/components/ToolCalls.tsx b/apps/web/src/components/ToolCalls.tsx
-index a2946c61cf2db9920156bbae7f0f948d45b8a874..072694915192764c4d703e29e0a4c7f6de2a2374 100644
+index 47ececcecf73e3da05d71c0803423a081251e236..fbbe447cb3e8ee9cf1082c5ac1a9c5bc5350363f 100644
 --- a/apps/web/src/components/ToolCalls.tsx
 +++ b/apps/web/src/components/ToolCalls.tsx
-@@ -57,6 +57,7 @@ import type { TFunction } from "i18next";
+@@ -59,6 +59,7 @@ import type { TFunction } from "i18next";
  import { type ReactNode, useState } from "react";
  import { useTranslation } from "react-i18next";
  import { AccountSwitchLine } from "@/chat/AccountRef";
@@ -154,26 +154,20 @@ index a2946c61cf2db9920156bbae7f0f948d45b8a874..072694915192764c4d703e29e0a4c7f6
  import { ConnectorIcon } from "@/components/ConnectorIcon";
  import { CodePanel, formatBytes, OutputView } from "@/components/LiveCode";
  import { useOrg } from "@/components/org-context";
-@@ -435,10 +436,13 @@ export function SavedTools({
+@@ -445,8 +446,10 @@ export function SavedTools({
    const items = work ? toolItemsSaved(work) : [];
    const toolItems = useBlockItems(items);
    const switched = run.data?.run?.accountSwitch;
--  // It went on with another account: said here, never in the chat.
--  const blockItems: ToolBlockItem[] = switched
--    ? [{ kind: "note", key: "account", node: <AccountSwitchLine move={switched} /> }, ...toolItems]
--    : toolItems;
+-  // It went on with another account, or left out some of its agent's own MCP servers: said here, never in the chat.
 +  const fellBack = run.data?.run?.judgeFallback;
-+  // It went on with another account, or its model judge couldn't choose: said here, never in the chat.
-+  const blockItems: ToolBlockItem[] = [
++  // It went on with another account, left out some of its agent's own MCP servers, or its model judge couldn't choose: said here, never in the chat.
+   const blockItems: ToolBlockItem[] = [
 +    ...(fellBack ? [{ kind: "note" as const, key: "judge", node: <JudgeFallbackLine fallback={fellBack} /> }] : []),
-+    ...(switched ? [{ kind: "note" as const, key: "account", node: <AccountSwitchLine move={switched} /> }] : []),
-+    ...toolItems,
-+  ];
-   // Nothing more to show than the message does: no tools (lookups and reactions aren't counted), or only the ones
-   // its own cards show (where it browsed).
-   // No `meta.work` (a reply saved before it): a block that loads the run's steps when opened, gone if it called none.
+     ...(switched ? [{ kind: "note" as const, key: "account", node: <AccountSwitchLine move={switched} /> }] : []),
+     ...(work ? leftOutNotes(t, work) : []),
+     ...toolItems,
 diff --git a/apps/web/src/pages/agent/ActivityTab.tsx b/apps/web/src/pages/agent/ActivityTab.tsx
-index d2cd8cafda13938d5eaae0958b10e1f5f555d868..52464ee39eced34a3dcce1e37717a8e5cb546574 100644
+index 63a74fbab9142830089f263436e8da9dc3c73f77..3b733291daf96b9ad3d6c13f88e1ea3e04dd27c3 100644
 --- a/apps/web/src/pages/agent/ActivityTab.tsx
 +++ b/apps/web/src/pages/agent/ActivityTab.tsx
 @@ -34,6 +34,7 @@ import type { TFunction } from "i18next";
@@ -184,7 +178,7 @@ index d2cd8cafda13938d5eaae0958b10e1f5f555d868..52464ee39eced34a3dcce1e37717a8e5
  import { usd } from "@/components/AgentFields";
  import { AskAgentButton } from "@/components/AskAgentButton";
  import { ErrorState, LoadingList } from "@/components/Loading";
-@@ -350,6 +351,11 @@ export function ActivityTab() {
+@@ -352,6 +353,11 @@ export function ActivityTab() {
                                <AccountSwitchLine move={r.accountSwitch} />
                              </span>
                            )}
@@ -197,10 +191,10 @@ index d2cd8cafda13938d5eaae0958b10e1f5f555d868..52464ee39eced34a3dcce1e37717a8e5
                              <span className="agp-run__fail ac-iconline">
                                <Icon name="alert" size={14} />
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index d799a88f2e0582e406507b86798ed5efdb0fbfb1..692cf427b37546494ecd0edb04d8beca0b913775 100644
+index 88ffab55cf27311209ef9117d4d838381d9d6ca2..a26bd214899f00969bef7dadaeac33ba69da135b 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -3574,6 +3574,16 @@ export interface Run {
+@@ -3588,6 +3588,16 @@ export interface Run {
    deniedRepo?: string | null;
    /** It went on with another account than its agent's own, and why (absent: an older server). */
    accountSwitch?: RunAccountSwitch | null;
@@ -218,7 +212,7 @@ index d799a88f2e0582e406507b86798ed5efdb0fbfb1..692cf427b37546494ecd0edb04d8beca
  
  /** An account a run thought with: its id, and the name it went by then (with its owner's when not the agent owner's). */
 diff --git a/packages/engine/src/auto-model.ts b/packages/engine/src/auto-model.ts
-index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..4eb7470fe238ef5b46b2033c8eaa9407a068936a 100644
+index 194b0b19df2092545a1f4be32503d67ba0998bcb..b2ad61fd61c88d22693126a3f89a1db9cd248f7f 100644
 --- a/packages/engine/src/auto-model.ts
 +++ b/packages/engine/src/auto-model.ts
 @@ -15,7 +15,7 @@ import type { BrainKind } from "./brains/types";
@@ -288,7 +282,7 @@ index 236c7392a0441aeab0954d19f2881e0e58f7c6a0..4eb7470fe238ef5b46b2033c8eaa9407
  }
  
  /** Never the small tier: with a long tool list, the smallest models miss tools they have and give up on the task. */
-@@ -221,7 +260,15 @@ async function askAutoChoice(
+@@ -228,7 +267,15 @@ async function askAutoChoice(
        },
        input,
      );
@@ -347,7 +341,7 @@ index e4e95997fe2856595a97169ad85069e895f5fd1d..dbb585d8682c7205e8ebf3bda1eabbbe
          outcome: "continue",
          rule: "untried",
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628a3b7122c 100644
+index 15ca215c71d801911f2557dcb26de1c05ea427b1..85cf9f10fdb4dc9d47959ef18ba6302105d9e860 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
 @@ -70,9 +70,13 @@ import {
@@ -372,7 +366,7 @@ index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628
    type LearnSignal,
    localPathsCited,
    repeatedCalls,
-@@ -949,6 +954,11 @@ export interface Transcript {
+@@ -947,6 +952,11 @@ export interface Transcript {
     * one it moved to, as its run's details and Atividade show it. Never a line in the chat: the reply goes on.
     */
    accountSwitch?: AccountSwitch;
@@ -384,7 +378,7 @@ index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628
    /** Caught up after a long wait on its plan or budget (`catch-up.ts`): since when it paused; whether it may pass. */
    catchUp?: { since: number; mayPass?: true };
    /** The check before that catch-up (`catch-up-triage.ts`): its last verdict, reused while nothing new came in. */
-@@ -2329,7 +2339,7 @@ async function executeRunInner(
+@@ -2313,7 +2323,7 @@ async function executeRunInner(
    const routineCalled = (trigger?.meta?.routine as { id?: unknown } | undefined)?.id;
    // "Automático": the judge picks the run's model tier and effort while the context is built; the
    // choice is applied once the brain is known, before the first model call. Never blocks: no answer in time
@@ -393,7 +387,7 @@ index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628
    const askAuto = (): Promise<AutoChoice> => {
      if (!judge) return Promise.resolve(fallbackChoice("none"));
      const message = trigger?.body ?? topTrigger?.body ?? "";
-@@ -2366,7 +2376,7 @@ async function executeRunInner(
+@@ -2350,7 +2360,7 @@ async function executeRunInner(
    /** The computer that said this run's CLI is open (`warmAtClaim`): its first turn there starts no process. */
    let cliOpenOn: string | null = null;
    if (warmsAtClaim) {
@@ -402,7 +396,7 @@ index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628
      void warmAtClaim(
        deps,
        agent,
-@@ -3869,7 +3879,11 @@ async function executeRunInner(
+@@ -3832,7 +3842,11 @@ async function executeRunInner(
          reason: choice.reason,
          source: choice.source,
        };
@@ -415,7 +409,7 @@ index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628
        if (choice.source === "judge" && choice.tier === "small" && choice.effort === "low" && !run.background)
          t.system = [...t.system, { turn: true, found: true, text: QUICK_TURN_NOTE } as ContextBlock];
        later(() => saveTranscript(db, t));
-@@ -6992,6 +7006,7 @@ async function executeRunInner(
+@@ -6958,6 +6972,7 @@ async function executeRunInner(
          later(() =>
            addRunStep(db, run, "context", {
              continuation: recorded,
@@ -423,7 +417,7 @@ index 9c35690d656f8f0e850ff2dd81fc974b20cad0a3..96168e84b8333d48d181bc222a45f628
              ...(decision.outcome === "continue"
                ? {
                    nudged: decision.judgeError
-@@ -7274,6 +7289,7 @@ async function executeRunInner(
+@@ -7240,6 +7255,7 @@ async function executeRunInner(
        later(() =>
          addRunStep(db, run, "context", {
            continuation: recorded,
@@ -513,7 +507,7 @@ index 3b6d332f1d69864c72a3d0eee19a7711e9a67686..9129a97b74dae8184812fd9f03470296
    // What `resolveBrain` names a session it found none to pick up for: this run's own, which the real one won't get.
    const ownId = brainSessionId(agent.id, `${conversation}:${run.id}`, "claude_code");
 diff --git a/packages/engine/test/auto-model.test.ts b/packages/engine/test/auto-model.test.ts
-index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd834d9010 100644
+index a32cc9b46d1cc8c508788aeaffdb15bd1ae3d6e2..4668c3770902b3084bb713add3a6b8084ae465b7 100644
 --- a/packages/engine/test/auto-model.test.ts
 +++ b/packages/engine/test/auto-model.test.ts
 @@ -19,6 +19,7 @@ import {
@@ -542,7 +536,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd
    withAuto,
  } from "../src";
  import { type Fixture, setup } from "./fixtures";
-@@ -153,14 +157,34 @@ describe("chooseAutoModel", () => {
+@@ -173,14 +177,34 @@ describe("chooseAutoModel", () => {
      expect(await chooseAutoModel(judged("medium", 0.4), { ...asked, mission: true })).toMatchObject({ effort: "high" });
    });
  
@@ -581,7 +575,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd
      // Past 0.8 s the run doesn't wait for it.
      const late: Judge = { name: "late", ask: () => Bun.sleep(900).then(() => ({})) };
      expect(await chooseAutoModel(late, input)).toMatchObject({ source: "timeout" });
-@@ -170,9 +194,9 @@ describe("chooseAutoModel", () => {
+@@ -190,9 +214,9 @@ describe("chooseAutoModel", () => {
          throw new Error("down");
        },
      };
@@ -593,7 +587,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd
    });
  });
  
-@@ -595,7 +619,7 @@ describe("a run of an agent on Automático", () => {
+@@ -615,7 +639,7 @@ describe("a run of an agent on Automático", () => {
      expect(await ask("@dev revisa o PR")).not.toContain("# A quick turn");
    });
  
@@ -602,7 +596,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd
      f = await setup({
        judge: (kind) => {
          if (kind === "auto_model") throw new Error("judge down");
-@@ -606,14 +630,36 @@ describe("a run of an agent on Automático", () => {
+@@ -626,14 +650,36 @@ describe("a run of an agent on Automático", () => {
      await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { model: AUTO_MODEL });
      await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "@dev oi" });
      await drainOutbox(f.db, f.handlers);
@@ -644,7 +638,7 @@ index b010b50f3dd00f89dd020125325b24fdeb1ee6bb..fae8fee4349bc12e34208dfaee0217bd
    });
  
    test("an agent with an OpenAI key picks from OpenAI's line", async () => {
-@@ -628,6 +674,10 @@ describe("a run of an agent on Automático", () => {
+@@ -648,6 +694,10 @@ describe("a run of an agent on Automático", () => {
      await drainOutbox(f.db, f.handlers);
      expect(f.provider.calls).toHaveLength(0);
      expect(f.openaiProvider.calls[0]?.request).toMatchObject({ model: "gpt-6-luna", effort: "high" });
@@ -789,10 +783,10 @@ index 1da134f9da341846b23f4ba4b4e4fb3a91e857db..04d16a035b804641ca0441c512e98527
        (m) => m.author.type === "agent" && m.body === "feito",
      );
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index d438e8d749f933b1881b885d985cec3db799a64d..a9390d04165f8e4b13f796120a22c232ed23ef44 100644
+index f6f31be9b56c934e692fdaa83667e59248363460..2db5fcf7ddd6bcf27a3d467d5e2d8c25d6332524 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -5487,6 +5487,13 @@ export const en = {
+@@ -5571,6 +5571,13 @@ export const en = {
      busy: "Went on with the <to/> account because the <from/> account was already answering as many conversations as it can at once",
      signed_out: "Went on with the <to/> account because the <from/> account is signed out",
    },
@@ -807,10 +801,10 @@ index d438e8d749f933b1881b885d985cec3db799a64d..a9390d04165f8e4b13f796120a22c232
      list: "Channels",
      label: "Channel #{{name}}",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index cd418b9324b137ac43f5fc0c0579c947350a57b9..87cf593b78bbd2f279b3825546db795a43138df7 100644
+index e29aaaf46b736c69abdca3dd72324b2fe2f95e48..c65d989cc1a47577def87140e628247aa71a0de6 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -4938,6 +4938,12 @@
+@@ -4986,6 +4986,12 @@
      "busy": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> schon so viele Gespräche gleichzeitig beantwortet hat, wie es kann",
      "signed_out": "Hat mit dem Konto <to/> weitergemacht, weil das Konto <from/> abgemeldet ist"
    },
@@ -824,10 +818,10 @@ index cd418b9324b137ac43f5fc0c0579c947350a57b9..87cf593b78bbd2f279b3825546db795a
      "list": "Kanäle",
      "label": "Kanal #{{name}}",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -847,10 +841,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index b30b4f1ca4fc3e4138876e2069307b8c0b24fa89..e39b2bb94cd9ff1b2c0a49e42b70d6c5a6ef746d 100644
+index 29d9c5ee18c7db43d56aaf1d3571a3504ad796d9..e5549865ef8895f1a1f30e921834f79ee6670412 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -5094,6 +5094,12 @@
+@@ -5144,6 +5144,12 @@
      "busy": "Siguió con la cuenta <to/> porque la cuenta <from/> ya estaba respondiendo todas las conversaciones que puede a la vez",
      "signed_out": "Siguió con la cuenta <to/> porque se cerró la sesión de la cuenta <from/>"
    },
@@ -864,10 +858,10 @@ index b30b4f1ca4fc3e4138876e2069307b8c0b24fa89..e39b2bb94cd9ff1b2c0a49e42b70d6c5
      "list": "Canales",
      "label": "Canal #{{name}}",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -887,10 +881,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 700ba3058a1a7bdbe93be912d66aa698deb742dc..593222b175a9cd63bc3baa55185916763c1614e4 100644
+index 1b32757eb02bc4ec378a25f83d85b1c4e140a849..d98941daf4498a4d1a0db9decb6489cdb98919de 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -5103,6 +5103,12 @@
+@@ -5153,6 +5153,12 @@
      "busy": "A continué avec le compte <to/> car le compte <from/> répondait déjà à autant de conversations qu'il peut à la fois",
      "signed_out": "A continué avec le compte <to/> car le compte <from/> est déconnecté"
    },
@@ -904,10 +898,10 @@ index 700ba3058a1a7bdbe93be912d66aa698deb742dc..593222b175a9cd63bc3baa5518591676
      "list": "Canaux",
      "label": "Canal #{{name}}",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -927,10 +921,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 9d8c67d74a13db8e3026fdb05682bd4ce77a9401..3fedd9976bbb6f5cc905dfe9ccb35f3d6bf81277 100644
+index a49f8e0ff8c096d55e7d9f974ea771bad3ae3d9a..8bdbc4d7dbc053cc456f6740611b1e529a3b4bb1 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -4755,6 +4755,12 @@
+@@ -4801,6 +4801,12 @@
      "busy": "Lanjut dengan akun <to/> karena akun <from/> sudah menjawab percakapan sebanyak yang bisa ditanganinya sekaligus",
      "signed_out": "Lanjut dengan akun <to/> karena akun <from/> sudah keluar"
    },
@@ -944,10 +938,10 @@ index 9d8c67d74a13db8e3026fdb05682bd4ce77a9401..3fedd9976bbb6f5cc905dfe9ccb35f3d
      "list": "Kanal",
      "label": "Kanal #{{name}}",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -967,10 +961,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 29785b52f3cf7d774a5341043dfc10f851dc06f4..c1fe03129eadd9a1c12fa18c34af06cba15899af 100644
+index a017e2a85f29f6e2a85d5c90d6b007d350b60259..d3500160b2f72cb69b525f44340d99cd7078c667 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -5107,6 +5107,12 @@
+@@ -5157,6 +5157,12 @@
      "busy": "Ha continuato con l'account <to/> perché l'account <from/> stava già rispondendo a tutte le conversazioni che può gestire insieme",
      "signed_out": "Ha continuato con l’account <to/> perché l’account <from/> è disconnesso"
    },
@@ -984,10 +978,10 @@ index 29785b52f3cf7d774a5341043dfc10f851dc06f4..c1fe03129eadd9a1c12fa18c34af06cb
      "list": "Canali",
      "label": "Canale #{{name}}",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1007,10 +1001,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index c6502edd8f9253947dc2fca726fc7e7f5b17708f..8c6a5235b888880df7ee1c07d75c20e0a0ea0073 100644
+index 151639941522b845d490ff0fd36bdd68226be40c..9dcb1096ee1ac8c93ceea937857326016ff3fb45 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -4737,6 +4737,12 @@
+@@ -4783,6 +4783,12 @@
      "busy": "<from/> アカウントが同時に応答できる会話数の上限に達していたため、<to/> アカウントで続けました",
      "signed_out": "<from/> アカウントのサインインが切れたため、<to/> アカウントで続けました"
    },
@@ -1024,10 +1018,10 @@ index c6502edd8f9253947dc2fca726fc7e7f5b17708f..8c6a5235b888880df7ee1c07d75c20e0
      "list": "チャンネル",
      "label": "チャンネル#{{name}}",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1047,10 +1041,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index a1e1b4e7f0a1426fd4496d4e4f097fd068762229..1fa274b4afd6c28f563616000e90758f258e4fd8 100644
+index 57430d57498acbd4da78a24f5c52f340e0efd9a2..6c328e52c8b134309aed2f38842785dd58da1f3d 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -4735,6 +4735,12 @@
+@@ -4781,6 +4781,12 @@
      "busy": "<from/> 계정이 동시에 답할 수 있는 대화 수만큼 이미 답하고 있어서 <to/> 계정으로 이어서 진행했습니다",
      "signed_out": "<from/> 계정의 로그인이 끝나서 <to/> 계정으로 이어서 했어요"
    },
@@ -1064,10 +1058,10 @@ index a1e1b4e7f0a1426fd4496d4e4f097fd068762229..1fa274b4afd6c28f563616000e90758f
      "list": "채널",
      "label": "채널 #{{name}}",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1087,10 +1081,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index f4cd744e6dbb349d7569efec28b5176f500a9c02..9d11bb7159b513389ec51d27cc0d2f916b0fc990 100644
+index 6cac600c62dd7c43f5e1cc63874564260facaf3a..94c630bea7bde457345026cfe4c71a08089d9c2c 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -4935,6 +4935,12 @@
+@@ -4983,6 +4983,12 @@
      "busy": "Ging verder met het account <to/> omdat het account <from/> al zoveel gesprekken tegelijk beantwoordde als het kan",
      "signed_out": "Ging verder met het account <to/> omdat het account <from/> is uitgelogd"
    },
@@ -1104,10 +1098,10 @@ index f4cd744e6dbb349d7569efec28b5176f500a9c02..9d11bb7159b513389ec51d27cc0d2f91
      "list": "Kanalen",
      "label": "Kanaal #{{name}}",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1127,10 +1121,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 823cbcf623cb565be4f6c8d528b307158a8c5ebb..33c8b2a7b81b0058bf840a5b63653d5b9a34aaee 100644
+index c6917aedff8317ea48a6eb10e93272228e13a33e..178f3ac4f37c7ecfb36e57e401a9d11cee594bab 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -5270,6 +5270,12 @@
+@@ -5322,6 +5322,12 @@
      "busy": "Kontynuowano na koncie <to/>, bo konto <from/> odpowiadało już na tyle rozmów naraz, ile może",
      "signed_out": "Kontynuował na koncie <to/>, bo konto <from/> jest wylogowane"
    },
@@ -1144,10 +1138,10 @@ index 823cbcf623cb565be4f6c8d528b307158a8c5ebb..33c8b2a7b81b0058bf840a5b63653d5b
      "list": "Kanały",
      "label": "Kanał #{{name}}",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1167,10 +1161,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index bcb167ea9c96c3a8846e54f966c2a116aa1384ed..bf673caa13ba35c2d9ee54709f6b6ab0a778b4c7 100644
+index fc6099c18754c3440700ccef09856b75af659d2f..3d27a8b7b8ce19e4f34578c7a5166ee53ea32193 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -5270,6 +5270,12 @@
+@@ -5322,6 +5322,12 @@
      "busy": "Продолжил с аккаунтом <to/>, потому что аккаунт <from/> уже отвечал на максимум разговоров одновременно",
      "signed_out": "Продолжил на аккаунте <to/>, потому что аккаунт <from/> вышел из системы"
    },
@@ -1184,10 +1178,10 @@ index bcb167ea9c96c3a8846e54f966c2a116aa1384ed..bf673caa13ba35c2d9ee54709f6b6ab0
      "list": "Каналы",
      "label": "Канал #{{name}}",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1207,10 +1201,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index eb30b84d81eb48013b0f75824d32e4a0dcb75dea..d887832742645fbe6816a9b12a0b6668634e72da 100644
+index 9eafd4afb05f8e4222aadce92320fbd3ff0bfe68..f9e01c12037fdbac2ac7000e234baff67cba4bdd 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -4907,6 +4907,12 @@
+@@ -4955,6 +4955,12 @@
      "busy": "<from/> hesabı aynı anda yanıtlayabileceği kadar sohbeti zaten yanıtladığı için <to/> hesabıyla devam etti",
      "signed_out": "<from/> hesabının oturumu kapandığı için <to/> hesabıyla devam etti"
    },
@@ -1224,10 +1218,10 @@ index eb30b84d81eb48013b0f75824d32e4a0dcb75dea..d887832742645fbe6816a9b12a0b6668
      "list": "Kanallar",
      "label": "#{{name}} kanalı",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1247,10 +1241,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 5495ec8cd1e1a30e962fba13e549c428ce2e116b..e52c94fae9f862db1a4f67f3168a698b6d0ad1fa 100644
+index d1608ac710ff0154738129d59c3788e6d46788b2..c6a821ce33b9d2e6d955fa540b5e1d8fb6483e7c 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -4737,6 +4737,12 @@
+@@ -4783,6 +4783,12 @@
      "busy": "<from/> 账号已在同时回复它能承担的最多对话，因此改用 <to/> 账号继续",
      "signed_out": "因 <from/> 账号已退出登录，改用 <to/> 账号继续"
    },
@@ -1264,10 +1258,10 @@ index 5495ec8cd1e1a30e962fba13e549c428ce2e116b..e52c94fae9f862db1a4f67f3168a698b
      "list": "频道",
      "label": "频道 #{{name}}",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5888c518f 100644
+index a5fd5761b1877564e55e58ff85cdd647cf5e581f..828bccfb81e13a53772575b661655e55a3910cf8 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -12096,6 +12096,18 @@
+@@ -12204,6 +12204,18 @@
    "accountSwitch.signed_out": {
      "value": "Went on with the <to/> account because the <from/> account is signed out"
    },
@@ -1287,10 +1281,10 @@ index a79f41a19a0ddbe602e2a55719d60248296710dc..5b4be6f1fb8b2673e02e516e5a1485f5
      "value": "Channels"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 8cf3d024671c6fef24f6f1b223cc06730aff323e..4696b5cab6aa31a594e96fab7c58c58ece20d1b9 100644
+index c9d0cdc7ad76f96a7b63cc02b27b3f1b8ee846a0..be709df5b5b4c2e037de61a1fed1884af14a0264 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -5340,6 +5340,12 @@ export const ptBR = {
+@@ -5401,6 +5401,12 @@ export const ptBR = {
      busy: "Seguiu na conta <to/> porque a conta <from/> já estava respondendo o máximo de conversas ao mesmo tempo",
      signed_out: "Seguiu na conta <to/> porque o login da conta <from/> acabou",
    },

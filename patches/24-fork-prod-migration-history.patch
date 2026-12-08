@@ -1,0 +1,444 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Agentes <noreply@agentes.chat>
+Date: Sat, 5 Dec 2026 16:40:01 +0000
+Subject: [PATCH] fix(db): keep production's migration history in its slots
+
+Source: fork, for the production database migrated by the patched build of 2026-12-01 (upstream 0dc3ba1bb). It
+applied upstream up to 0374, then the fork's first three migrations as 0375_slack_messages,
+0376_routine_event_channel and 0377_multi_bot_connections. The boot guard compares migrations by position, so a
+build with upstream's 0375_live_activity_channels in that slot refused to start ("Migration
+0375_live_activity_channels was changed after it was applied").
+
+Those three files come back unchanged (same text, same journal date) in slots 370-372, and every later migration
+follows them. Upstream's 0375_live_activity_channels was dated before them, so drizzle would have skipped it on
+production: its journal date moves to 1 ms after 0377_multi_bot_connections. Patches 05, 13 and 14's 0397-0399 are
+safe to run again over these, so production takes them too. Generated after upstream 0396_task_after.
+---
+ .../db/migrations/0375_slack_messages.sql     | 19 ++++
+ .../migrations/0376_routine_event_channel.sql |  1 +
+ .../migrations/0377_multi_bot_connections.sql |  4 +
+ packages/db/migrations/meta/_journal.json     | 93 ++++++++++++-------
+ packages/db/test/fork-history.test.ts         | 56 +++++++++++
+ 5 files changed, 137 insertions(+), 36 deletions(-)
+ create mode 100644 packages/db/migrations/0375_slack_messages.sql
+ create mode 100644 packages/db/migrations/0376_routine_event_channel.sql
+ create mode 100644 packages/db/migrations/0377_multi_bot_connections.sql
+ create mode 100644 packages/db/test/fork-history.test.ts
+
+diff --git a/packages/db/migrations/0375_slack_messages.sql b/packages/db/migrations/0375_slack_messages.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..7520fff5083340a2b3069c655fcea89a01b01e1a
+--- /dev/null
++++ b/packages/db/migrations/0375_slack_messages.sql
+@@ -0,0 +1,19 @@
++CREATE TABLE "slack_messages" (
++	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
++	"org_id" uuid NOT NULL,
++	"connection_id" uuid NOT NULL,
++	"channel_id" text NOT NULL,
++	"channel_type" text NOT NULL,
++	"ts" text NOT NULL,
++	"thread_ts" text,
++	"sender_id" text,
++	"text" text,
++	"kind" text NOT NULL,
++	"received_at" timestamp with time zone DEFAULT now() NOT NULL,
++	CONSTRAINT "slack_messages_connectionId_channelId_ts_unique" UNIQUE("connection_id","channel_id","ts")
++);
++--> statement-breakpoint
++ALTER TABLE "slack_messages" ADD CONSTRAINT "slack_messages_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
++ALTER TABLE "slack_messages" ADD CONSTRAINT "slack_messages_connection_id_connector_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connector_connections"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
++CREATE INDEX "slack_messages_connection_id_channel_id_received_at_index" ON "slack_messages" USING btree ("connection_id","channel_id","received_at");--> statement-breakpoint
++CREATE INDEX "slack_messages_received_at_index" ON "slack_messages" USING btree ("received_at");
+\ No newline at end of file
+diff --git a/packages/db/migrations/0376_routine_event_channel.sql b/packages/db/migrations/0376_routine_event_channel.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..1addc6bf1f55ab6dab94677d8424ae91451c3977
+--- /dev/null
++++ b/packages/db/migrations/0376_routine_event_channel.sql
+@@ -0,0 +1 @@
++ALTER TABLE "routines" ADD COLUMN "event_channel" text;
+\ No newline at end of file
+diff --git a/packages/db/migrations/0377_multi_bot_connections.sql b/packages/db/migrations/0377_multi_bot_connections.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c969bd70d
+--- /dev/null
++++ b/packages/db/migrations/0377_multi_bot_connections.sql
+@@ -0,0 +1,4 @@
++-- deploy-safe: the index is built again in this migration, narrower; the previous version keeps one Telegram or Slack connection per owner, which it still allows
++DROP INDEX "connector_connections_one_active";--> statement-breakpoint
++ALTER TABLE "routines" ADD COLUMN "event_connection_id" uuid;--> statement-breakpoint
++CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
+\ No newline at end of file
+diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
+index 5f4c16c10a9df1c06fc9ecb40e237cd07b5a49b6..49c84e13bab1f1160fbe1bd717f6cc7fcc534a2b 100644
+--- a/packages/db/migrations/meta/_journal.json
++++ b/packages/db/migrations/meta/_journal.json
+@@ -2595,247 +2595,268 @@
+     {
+       "idx": 372,
+       "version": "7",
+-      "when": 1795949733125,
+-      "tag": "0375_live_activity_channels",
++      "when": 1795987262823,
++      "tag": "0375_slack_messages",
+       "breakpoints": true
+     },
+     {
+       "idx": 373,
+       "version": "7",
++      "when": 1796067317814,
++      "tag": "0376_routine_event_channel",
++      "breakpoints": true
++    },
++    {
++      "idx": 374,
++      "version": "7",
++      "when": 1796072616680,
++      "tag": "0377_multi_bot_connections",
++      "breakpoints": true
++    },
++    {
++      "idx": 375,
++      "version": "7",
++      "when": 1796072616681,
++      "tag": "0375_live_activity_channels",
++      "breakpoints": true
++    },
++    {
++      "idx": 376,
++      "version": "7",
+       "when": 1796158082254,
+       "tag": "0376_agent_own_mcp",
+       "breakpoints": true
+     },
+     {
+-      "idx": 374,
++      "idx": 377,
+       "version": "7",
+       "when": 1796176535799,
+       "tag": "0377_voice_live_ref",
+       "breakpoints": true
+     },
+     {
+-      "idx": 375,
++      "idx": 378,
+       "version": "7",
+       "when": 1796180410428,
+       "tag": "0378_keep_computer_shell",
+       "breakpoints": true
+     },
+     {
+-      "idx": 376,
++      "idx": 379,
+       "version": "7",
+       "when": 1796180439271,
+       "tag": "0379_github_poll_cursors",
+       "breakpoints": true
+     },
+     {
+-      "idx": 377,
++      "idx": 380,
+       "version": "7",
+       "when": 1796180463324,
+       "tag": "0380_agent_own_mcp_servers",
+       "breakpoints": true
+     },
+     {
+-      "idx": 378,
++      "idx": 381,
+       "version": "7",
+       "when": 1796214499866,
+       "tag": "0381_agent_talk_asks",
+       "breakpoints": true
+     },
+     {
+-      "idx": 379,
++      "idx": 382,
+       "version": "7",
+       "when": 1796214500866,
+       "tag": "0382_agents_setup_used",
+       "breakpoints": true
+     },
+     {
+-      "idx": 380,
++      "idx": 383,
+       "version": "7",
+       "when": 1796230467112,
+       "tag": "0383_agent_notebook",
+       "breakpoints": true
+     },
+     {
+-      "idx": 381,
++      "idx": 384,
+       "version": "7",
+       "when": 1796247079778,
+       "tag": "0384_right_hand_seat_computer",
+       "breakpoints": true
+     },
+     {
+-      "idx": 382,
++      "idx": 385,
+       "version": "7",
+       "when": 1796252036608,
+       "tag": "0385_machine_moved_to",
+       "breakpoints": true
+     },
+     {
+-      "idx": 383,
++      "idx": 386,
+       "version": "7",
+       "when": 1796259018939,
+       "tag": "0386_dm_agents",
+       "breakpoints": true
+     },
+     {
+-      "idx": 384,
++      "idx": 387,
+       "version": "7",
+       "when": 1796259262518,
+       "tag": "0387_channels_reply_in_channel_by_default",
+       "breakpoints": true
+     },
+     {
+-      "idx": 385,
++      "idx": 388,
+       "version": "7",
+       "when": 1796259300000,
+       "tag": "0388_code_session_plan",
+       "breakpoints": true
+     },
+     {
+-      "idx": 386,
++      "idx": 389,
+       "version": "7",
+       "when": 1796269300000,
+       "tag": "0389_proposal_review_locale",
+       "breakpoints": true
+     },
+     {
+-      "idx": 387,
++      "idx": 390,
+       "version": "7",
+       "when": 1796325001288,
+       "tag": "0390_consultation_close_reason",
+       "breakpoints": true
+     },
+     {
+-      "idx": 388,
++      "idx": 391,
+       "version": "7",
+       "when": 1796326878405,
+       "tag": "0391_routine_event_filter",
+       "breakpoints": true
+     },
+     {
+-      "idx": 389,
++      "idx": 392,
+       "version": "7",
+       "when": 1796393619115,
+       "tag": "0392_right_hand_agent_folder",
+       "breakpoints": true
+     },
+     {
+-      "idx": 390,
++      "idx": 393,
+       "version": "7",
+       "when": 1796409343351,
+       "tag": "0393_account_signed_in_at",
+       "breakpoints": true
+     },
+     {
+-      "idx": 391,
++      "idx": 394,
+       "version": "7",
+       "when": 1796412410827,
+       "tag": "0394_account_signed_out_reason",
+       "breakpoints": true
+     },
+     {
+-      "idx": 392,
++      "idx": 395,
+       "version": "7",
+       "when": 1796412510827,
+       "tag": "0395_provisioning_reason_capacity",
+       "breakpoints": true
+     },
+     {
+-      "idx": 393,
++      "idx": 396,
+       "version": "7",
+       "when": 1796412610827,
+       "tag": "0396_task_after",
+       "breakpoints": true
+     },
+     {
+-      "idx": 394,
++      "idx": 397,
+       "version": "7",
+       "when": 1796458203205,
+       "tag": "0397_slack_messages",
+       "breakpoints": true
+     },
+     {
+-      "idx": 395,
++      "idx": 398,
+       "version": "7",
+       "when": 1796458313278,
+       "tag": "0398_routine_event_channel",
+       "breakpoints": true
+     },
+     {
+-      "idx": 396,
++      "idx": 399,
+       "version": "7",
+       "when": 1796458365733,
+       "tag": "0399_multi_bot_connections",
+       "breakpoints": true
+     },
+     {
+-      "idx": 397,
++      "idx": 400,
+       "version": "7",
+       "when": 1796473106837,
+       "tag": "0397_account_provider_hold",
+       "breakpoints": true
+     },
+     {
+-      "idx": 398,
++      "idx": 401,
+       "version": "7",
+       "when": 1796473166837,
+       "tag": "0398_stop_weekly_checks",
+       "breakpoints": true
+     },
+     {
+-      "idx": 399,
++      "idx": 402,
+       "version": "7",
+       "when": 1796498284794,
+       "tag": "0399_workspace_kpis",
+       "breakpoints": true
+     },
+     {
+-      "idx": 400,
++      "idx": 403,
+       "version": "7",
+       "when": 1796513522803,
+       "tag": "0400_agent_quality_weeks",
+       "breakpoints": true
+     },
+     {
+-      "idx": 401,
++      "idx": 404,
+       "version": "7",
+       "when": 1796523522803,
+       "tag": "0401_product_analytics",
+       "breakpoints": true
+     },
+     {
+-      "idx": 402,
++      "idx": 405,
+       "version": "7",
+       "when": 1796595338929,
+       "tag": "0402_outbox_open_dedupe",
+       "breakpoints": true
+     },
+     {
+-      "idx": 403,
++      "idx": 406,
+       "version": "7",
+       "when": 1796605338929,
+       "tag": "0403_ask_location",
+       "breakpoints": true
+     },
+     {
+-      "idx": 404,
++      "idx": 407,
+       "version": "7",
+       "when": 1796605339929,
+       "tag": "0404_run_and_lane_indexes",
+       "breakpoints": true
+     },
+     {
+-      "idx": 405,
++      "idx": 408,
+       "version": "7",
+       "when": 1796678194422,
+       "tag": "0405_lodi_brand_look",
+       "breakpoints": true
+     },
+     {
+-      "idx": 406,
++      "idx": 409,
+       "version": "7",
+       "when": 1796684027863,
+       "tag": "0406_product_analytics_choice",
+       "breakpoints": true
+     }
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/packages/db/test/fork-history.test.ts b/packages/db/test/fork-history.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b74a1edd8c050a9ddec6812324b50e9fb6421a1
+--- /dev/null
++++ b/packages/db/test/fork-history.test.ts
+@@ -0,0 +1,56 @@
++import { expect, test } from "bun:test";
++import { PGlite } from "@electric-sql/pglite";
++import { vector } from "@electric-sql/pglite-pgvector";
++import { drizzle } from "drizzle-orm/pglite";
++import type { Database } from "../src/client";
++import { migrateInSteps, migrationsFolder } from "../src/client";
++import { assertMigrationsMatch, knownMigrations } from "../src/migration-guard";
++
++/**
++ * What the production server applied with the patched build of 2026-12-01: upstream up to 0374, then the fork's
++ * first three migrations. The guard compares by position, so they stay in these slots with their own text and date,
++ * and every migration that came later (upstream's 0375 on) goes after them.
++ */
++const PRODUCTION = [
++  {
++    tag: "0375_slack_messages",
++    when: 1795987262823,
++    hash: "235b4a5c639a97c7f95bb55a6b13c757ff27325498e69cca558c840ccc05ec18",
++  },
++  {
++    tag: "0376_routine_event_channel",
++    when: 1796067317814,
++    hash: "10695d9c8b7729c19a2785166080efbd18210e093114afa136b9d57606342dc2",
++  },
++  {
++    tag: "0377_multi_bot_connections",
++    when: 1796072616680,
++    hash: "46c6ba2b0c1e308fa9d77eff7af761c934c5100fe8f3ecee52644deebdf2dbd4",
++  },
++];
++
++const known = knownMigrations(migrationsFolder);
++const first = known.findIndex((m) => m.tag === "0375_slack_messages");
++
++test("production's fork migrations keep their slots, text and dates, right after upstream 0374", () => {
++  expect(known[first - 1]?.tag).toBe("0374_oauth_loopback_return");
++  expect(known.slice(first, first + PRODUCTION.length)).toEqual(PRODUCTION);
++});
++
++test("a database migrated by the 2026-12-01 build passes the guard and takes every later migration", async () => {
++  const pg = new PGlite({ extensions: { vector } });
++  const db = drizzle(pg);
++  try {
++    await migrateInSteps(db, migrationsFolder, first + PRODUCTION.length);
++    await assertMigrationsMatch(db as unknown as Database, migrationsFolder);
++    await migrateInSteps(db, migrationsFolder);
++    const { rows } = await pg.query<{ n: number; live: string | null; slack: string | null }>(
++      `select (select count(*)::int from drizzle.__drizzle_migrations) as n,
++              to_regclass('public.live_activity_channels')::text as live,
++              to_regclass('public.slack_messages')::text as slack`,
++    );
++    expect(rows[0]).toEqual({ n: known.length, live: "live_activity_channels", slack: "slack_messages" });
++  } finally {
++    await pg.close();
++  }
++}, 180_000);

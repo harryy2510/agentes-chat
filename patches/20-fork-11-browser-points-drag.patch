@@ -3,16 +3,16 @@ From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Tue, 1 Dec 2026 11:24:52 +0000
 Subject: [PATCH] feat(browser): points, css: targets, double clicks and drags
 
-Source: harryy2510/agentes-chat#11 at becc73bf63 (its own commits on top of #8)
+Source: harryy2510/agentes-chat#11 at becc73bf63 (its own commits on top of #8); refreshed on upstream eb7250b942: main's scroll over an element takes a css: target too
 ---
  docs/adr/0054-fast-browser.md               |  31 ++++
- packages/engine/src/browser/surface.ts      | 178 +++++++++++++++++-
+ packages/engine/src/browser/surface.ts      | 188 +++++++++++++++++--
  packages/engine/src/browser/tools.ts        |  22 ++-
  packages/engine/src/desktop/surface.ts      |  12 +-
  packages/engine/src/screen/plan.ts          |  64 ++++++-
  packages/engine/test/browser-tools.test.ts  | 189 ++++++++++++++++++++
  packages/engine/test/screen-desktop.test.ts |  35 +++-
- 7 files changed, 506 insertions(+), 25 deletions(-)
+ 7 files changed, 512 insertions(+), 29 deletions(-)
 
 diff --git a/docs/adr/0054-fast-browser.md b/docs/adr/0054-fast-browser.md
 index 19237021f93b6a78c79e971efc7665f057faf053..cba25760f1381edf59108eed50643d27aa6bdfad 100644
@@ -54,7 +54,7 @@ index 19237021f93b6a78c79e971efc7665f057faf053..cba25760f1381edf59108eed50643d27
 +All of it uses commands the runner already allows (`dblclick`, `get box`, `scrollintoview`, `mouse`
 +with `--steps`). No runner or protocol change.
 diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
-index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1c8c23741 100644
+index ea1d3d2fccab3ce73b0c883416dba6a11aa8cf55..a9903227fbe462fad03c6a8fbd58590446073c9d 100644
 --- a/packages/engine/src/browser/surface.ts
 +++ b/packages/engine/src/browser/surface.ts
 @@ -86,7 +86,9 @@ export const LOOK: BrowserBatchCommand = { command: "snapshot", args: [], timeou
@@ -67,7 +67,7 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
  
  /** A point on the page, clicked like a person: move there, press, release. */
  const clickAt = (at: { x: number; y: number }): [BrowserBatchCommand, BrowserBatchCommand, BrowserBatchCommand] => [
-@@ -260,6 +262,26 @@ const deepScript = (body: string): BrowserBatchCommand =>
+@@ -268,6 +270,26 @@ const deepScript = (body: string): BrowserBatchCommand =>
  const assertFocus = (test: string) => `if (!(${test})) throw new Error(${JSON.stringify(FOCUS_ERROR)});`;
  const focusedText = takesText("document.activeElement");
  
@@ -94,7 +94,7 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
  function selectorFocus(selector: string): BrowserBatchCommand {
    if (selector.includes(IFRAME_SEP)) {
      // `iframe-selector >>> editor-selector`: the editor inside a same-origin iframe (one level).
-@@ -287,6 +309,7 @@ function selectorFocus(selector: string): BrowserBatchCommand {
+@@ -295,6 +317,7 @@ function selectorFocus(selector: string): BrowserBatchCommand {
  }
  
  function targetFocus(at: ActTarget): BrowserBatchCommand[] {
@@ -102,7 +102,7 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
    if (isPoint(at)) {
      const [move, down, up] = clickAt(at);
      const point = `document.elementFromPoint(${px(at.x)}, ${px(at.y)})`;
-@@ -357,6 +380,118 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
+@@ -365,6 +388,118 @@ function pasteCommands(text: string): BrowserBatchCommand[] {
    ];
  }
  
@@ -221,7 +221,21 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
  /**
   * The commands for one action (`secretSite`: where a `type_secret`'s secret may be typed). A Vault login isn't one
   * of them: it is sealed for its one use at its step (`BrowserSurfaceOptions.vaultLogin`).
-@@ -382,14 +517,28 @@ export function actionCommands(
+@@ -389,22 +524,38 @@ export function actionCommands(
+       if (!("at" in action)) return [c("scroll", action.direction, String(action.pixels))];
+       // `scroll` moves the window: a list that scrolls inside the page (a chat list) moves only under the wheel.
+       const [dy, dx] = WHEEL[action.direction];
+-      const over = isPoint(action.at)
+-        ? c("mouse", "move", px(action.at.x), px(action.at.y))
+-        : c("hover", ref(action.at));
+-      return [over, c("mouse", "wheel", String(dy * action.pixels), String(dx * action.pixels))];
++      if (isPoint(action.at)) {
++        const move = c("mouse", "move", px(action.at.x), px(action.at.y));
++        return [move, c("mouse", "wheel", String(dy * action.pixels), String(dx * action.pixels))];
++      }
++      const { check, arg } = element(action.at);
++      return [...check, c("hover", arg), c("mouse", "wheel", String(dy * action.pixels), String(dx * action.pixels))];
+     }
      case "pause":
        return [{ command: "wait", args: [String(action.ms)], timeoutSeconds: Math.ceil(action.ms / 1000) + 5 }];
      case "click":
@@ -254,7 +268,7 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
      case "fill":
        // A point, or a long text (a `file:` paste) too big for one command's argument: the target is focused and checked
        // like a paste's, then what the field holds is selected and replaced in one insert.
-@@ -399,7 +548,9 @@ export function actionCommands(
+@@ -414,7 +565,9 @@ export function actionCommands(
              deepScript(`${assertFocus(focusedText)} document.execCommand("selectAll");`),
              ...pasteCommands(action.text),
            ]
@@ -265,7 +279,7 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
      case "focus_selector":
        return [selectorFocus(action.selector), ...(action.text ? pasteCommands(action.text) : [])];
      case "focus":
-@@ -408,9 +559,11 @@ export function actionCommands(
+@@ -423,9 +576,11 @@ export function actionCommands(
        const into = "at" in action ? targetFocus(action.at) : [];
        return [...into, ...pasteCommands(action.text)];
      }
@@ -279,7 +293,7 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
      case "type_secret": {
        if ("login" in action) throw new Error("a Vault login is typed through the Vault, not as a named secret");
        const site = secretSite(action.secret);
-@@ -485,6 +638,17 @@ export function browserSurface(options: BrowserSurfaceOptions): ScreenSurface {
+@@ -500,6 +655,17 @@ export function browserSurface(options: BrowserSurfaceOptions): ScreenSurface {
          if (typeof ready === "string") return { ok: false, error: ready };
          vault = ready;
          commands = [ready.command];
@@ -298,10 +312,10 @@ index ceb3da7d22805db4a0ef01723920b7209c007ac6..27b1212c0be1eca01903acc54f0ba8b1
          try {
            commands = actionCommands(action, options.secretSite ?? (() => null));
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 3353524d049d27cdfb2cff1f329c7d28951cd69b..68f74d48df5c07ecfe7ef7cf31faa6103c68a104 100644
+index 5286d2c6a363e4853e772877296364de67495a93..3f44443f8de350a4b2c7f89d49e98bdad7597661 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -650,10 +650,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
+@@ -653,10 +653,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
    back: "browser_back",
    read: "browser_read",
    focus: "browser_focus",
@@ -314,7 +328,7 @@ index 3353524d049d27cdfb2cff1f329c7d28951cd69b..68f74d48df5c07ecfe7ef7cf31faa610
    type: "browser_type",
  };
  
-@@ -693,10 +693,14 @@ const targetProp = {
+@@ -696,10 +696,14 @@ const targetProp = {
    maxLength: 500,
  } as const;
  
@@ -330,7 +344,7 @@ index 3353524d049d27cdfb2cff1f329c7d28951cd69b..68f74d48df5c07ecfe7ef7cf31faa610
  } as const;
  
  const VERBS: readonly ScreenVerb[] = [
-@@ -715,6 +719,8 @@ const VERBS: readonly ScreenVerb[] = [
+@@ -718,6 +722,8 @@ const VERBS: readonly ScreenVerb[] = [
    "wait",
    "back",
    "read",
@@ -339,7 +353,7 @@ index 3353524d049d27cdfb2cff1f329c7d28951cd69b..68f74d48df5c07ecfe7ef7cf31faa610
  ];
  
  /** One step of `browser_do`. */
-@@ -724,7 +730,13 @@ const STEP_SCHEMA: JsonSchema = {
+@@ -727,7 +733,13 @@ const STEP_SCHEMA: JsonSchema = {
      do: { type: "string", enum: [...VERBS] },
      target: {
        ...targetProp,
@@ -354,7 +368,7 @@ index 3353524d049d27cdfb2cff1f329c7d28951cd69b..68f74d48df5c07ecfe7ef7cf31faa610
      },
      url: { type: "string", description: "`open`: the full address (https://…).", maxLength: 2048 },
      text: {
-@@ -1629,7 +1641,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
+@@ -1639,7 +1651,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
  
    const targetSchema = (more: Record<string, JsonSchema> = {}, required: string[] = []): JsonSchema => ({
      type: "object",
@@ -397,7 +411,7 @@ index dfea771c0d71c3af2eece231deae24cbb7147bb0..2c03a7d0a3f9dd8fe9ac33571b1066b5
    link: DesktopLink;
    /** The call's: a pause ends when it is aborted. */
 diff --git a/packages/engine/src/screen/plan.ts b/packages/engine/src/screen/plan.ts
-index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca19618a6c3fc 100644
+index 9ee459f4686530b07084eb6afc4453e9b9e3cd73..2c16667fff6a7ec1a8661d5dfbbcc7d147c65a72 100644
 --- a/packages/engine/src/screen/plan.ts
 +++ b/packages/engine/src/screen/plan.ts
 @@ -47,7 +47,10 @@ export type ScreenVerb =
@@ -459,7 +473,7 @@ index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca196
    /** Another element closed first (a banner in the way). */
    dismissed?: string;
    /** The step's `expect`, as checked. */
-@@ -420,8 +441,8 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+@@ -422,8 +443,8 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
        case "focus":
        case "type": {
          const target = step.target?.trim();
@@ -470,7 +484,7 @@ index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca196
            if (!selector) throw new Stop("give a CSS selector after css:");
            if (step.do === "type" && !step.text) throw new Stop("say what to type (`text`)");
            report.note = `CSS selector ${JSON.stringify(selector)}`;
-@@ -535,6 +556,19 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+@@ -537,6 +558,19 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
  
    /** Where `words` are on the screen (see the comments inside); `fresh`: never on the look kept from before. */
    async function find(words: string, use: TargetUse, fresh: boolean): Promise<Found> {
@@ -490,7 +504,7 @@ index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca196
      // A number from the page needs no look: the surface checks it (a stale one fails and says so).
      const given = screenRef(words);
      if (given)
-@@ -673,7 +707,15 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+@@ -675,7 +709,15 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
        return out;
      };
      const noteOf = (f: Found) =>
@@ -507,7 +521,7 @@ index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca196
      const describe = (found: Found[]) => {
        report.element = elementOf(found[0]?.element);
        const [first, last] = [found[0], found.at(-1)];
-@@ -712,7 +754,11 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+@@ -714,7 +756,11 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
        }
      }
      // The screen changed since the target was found (its number went stale): find it again once.
@@ -521,7 +535,7 @@ index 436674b6ab37aea1f4635c288a13e44bc4cd7138..6a2ba6dbe7d32091d28ad44b78eca196
        out = await perform(found);
      }
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index e8b82b9f604bf898b2b47c9557c2f93de6983cfa..042f365cb01d170d96bc3552370c6b3786c31d78 100644
+index 4a7f13d38cae7275be21736fb2d6ed76dd299aca..945872799c77df1670b83cd7196591532d99c672 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -49,9 +49,11 @@ import {
@@ -536,7 +550,7 @@ index e8b82b9f604bf898b2b47c9557c2f93de6983cfa..042f365cb01d170d96bc3552370c6b37
  import { addMember, type Fixture, setup } from "./fixtures";
  import { pairMachine, pushFromFolder } from "./machine-fixtures";
  import { runContext } from "./mail-fixtures";
-@@ -1748,3 +1750,190 @@ test("browser_evaluate answers at most 40,000 characters, masked, as untrusted p
+@@ -1773,3 +1775,190 @@ test("browser_evaluate answers at most 40,000 characters, masked, as untrusted p
    expect((results.at(-1)?.data as { content?: string } | undefined)?.content).toContain("token");
    expect(JSON.stringify(steps)).not.toContain(key);
  });

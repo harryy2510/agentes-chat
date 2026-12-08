@@ -4,7 +4,7 @@ Date: Tue, 1 Dec 2026 11:24:47 +0000
 Subject: [PATCH] feat(browser): browser_evaluate behind a flag, in its own
  browser session
 
-Source: harryy2510/agentes-chat#8 at 86babc74ce (its own commits on top of #6); refreshed on upstream 7a42ef040a (the server's engine import without main's removed locksTurn)
+Source: harryy2510/agentes-chat#8 at 86babc74ce (its own commits on top of #6); refreshed on upstream 7a42ef040a (the server's engine import without main's removed locksTurn); refreshed on upstream eb7250b942: the browser source returns main's `screens` beside `scripted`
 ---
  .env.example                                  |   4 +
  apps/server/src/engine.ts                     |   9 +-
@@ -13,7 +13,7 @@ Source: harryy2510/agentes-chat#8 at 86babc74ce (its own commits on top of #6); 
  packages/engine/src/access.ts                 |  20 +-
  packages/engine/src/browser/evaluate.ts       | 123 ++++++++++++
  packages/engine/src/browser/handoff.ts        |  10 +-
- packages/engine/src/browser/tools.ts          | 123 +++++++++++-
+ packages/engine/src/browser/tools.ts          | 126 +++++++++++-
  packages/engine/src/browser/types.ts          |  10 +
  packages/engine/test/access.test.ts           |  17 ++
  packages/engine/test/browser-profiles.test.ts |  21 +-
@@ -45,11 +45,11 @@ Source: harryy2510/agentes-chat#8 at 86babc74ce (its own commits on top of #6); 
  packages/i18n/src/locales/zh-Hans.json        |   4 +
  packages/i18n/src/locales/zh-Hans.source.json |   6 +
  packages/i18n/src/pt-BR.ts                    |   5 +
- 39 files changed, 673 insertions(+), 12 deletions(-)
+ 39 files changed, 674 insertions(+), 14 deletions(-)
  create mode 100644 packages/engine/src/browser/evaluate.ts
 
 diff --git a/.env.example b/.env.example
-index 01c1b5eee0f01b42ed7d709ccee864666a99dd0a..c39456bfcdb131baef3df619ff3849516d6b2dde 100644
+index 78c57f399e08d0df4729c2eebd5f3e96e03a607d..85276b74f9bcf47f5ef55fa4ea4fa323287dbcbf 100644
 --- a/.env.example
 +++ b/.env.example
 @@ -270,6 +270,10 @@ AGENTES_SECRET=
@@ -64,7 +64,7 @@ index 01c1b5eee0f01b42ed7d709ccee864666a99dd0a..c39456bfcdb131baef3df619ff384951
  # Default: 30
  # AGENT_CONTEXT_MESSAGES=30
 diff --git a/apps/server/src/engine.ts b/apps/server/src/engine.ts
-index 397043bb0f9b4fa0c3046a87fe5ee864259c06c3..ead5e0cf910aa4b5174cbf115f5ba7d4878dc033 100644
+index cbc4455ddf1add71ffb74ed8b2018458f4a86465..52b23769f890e4e1084dee4f7138b11e99b763d4 100644
 --- a/apps/server/src/engine.ts
 +++ b/apps/server/src/engine.ts
 @@ -125,6 +125,7 @@ import {
@@ -121,10 +121,10 @@ index 3fdbf4b68767e42dab046a690f879291e3856a37..ac376fe72cf7124221606a18d0c7dbfa
 +- **Bounds, checked through the runner** (agent-browser 0.42.0 and Google Chrome): the expression is at most 16,000 characters (about 22 KB of base64 args against the runner's 64 KB). The page gives up on a result that doesn't settle in 10 seconds. A synchronous busy loop is stopped by the runner's 15-second wait, and the tab stays busy until the loop ends or the agent closes the browser (the error says so). The page cuts its own answer at 80,000 characters, and the server cuts the masked text at 40,000 characters with a note, inside the untrusted page wrapper.
 +- **What it does not protect against.** A person who takes over the browser from the live view, without being asked, after a script ran: their input could be read until the browser restarts. Masking can't catch a credential it doesn't know the shape or value of. A script can still change the page, click or call the site itself with the agent's session there, as `browser_do` can.
 diff --git a/packages/config/src/schema.ts b/packages/config/src/schema.ts
-index 8496052adb7db8bbb227d96f2e7e06f87ec005fd..93e86dee25533318a2d97bbd1fd7090cb0fe0ce0 100644
+index 0cea8f72b94ca79799d77b553bc2c5c3846ae562..d93078f726d576bbd991e14f699ca95bd7c44040 100644
 --- a/packages/config/src/schema.ts
 +++ b/packages/config/src/schema.ts
-@@ -522,6 +522,12 @@ export const envVars = {
+@@ -523,6 +523,12 @@ export const envVars = {
        "How many background works (long tasks agents moved out of a conversation) may run at once in one workspace. Past it a new one waits in line and starts by itself when one ends. Each agent runs at most 3 at once.",
      section: "Agents",
    },
@@ -347,10 +347,10 @@ index 74cf941327ec8c846b6a0105c2eace98a6dda3ea..bcd61373a2a3d7e6b5b63f784bbc61d0
      if ("unavailable" in place) return { content: place.unavailable, isError: true };
      if (!place.online) {
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28951cd69b 100644
+index c4d61b7c0314d9e39354e2029cd9baeb8f24d3d7..5286d2c6a363e4853e772877296364de67495a93 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -93,6 +93,14 @@ import {
+@@ -96,6 +96,14 @@ import {
    vaultPlaceName,
  } from "../vault";
  import type { BrowserPageReader } from "../web-tools";
@@ -365,7 +365,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
  import {
    ASK_PERSON_TOOL,
    agentUsesScreen,
-@@ -130,7 +138,13 @@ import {
+@@ -133,7 +141,13 @@ import {
    observationOf,
    type VaultTyping,
  } from "./surface";
@@ -380,7 +380,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
  
  export {
    type AgentBrowserStatus,
-@@ -312,6 +326,8 @@ export interface BrowserToolDeps {
+@@ -315,6 +329,8 @@ export interface BrowserToolDeps {
    errors?: ErrorReporter;
    /** The Vault (ADR 0144): a `type_secret` with `login` types a saved login. Without it, logins are refused. */
    vault?: VaultDeps;
@@ -389,20 +389,23 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
  }
  
  /** One report per computer and kind of Chrome failure this often, at most: an agent may try again and again. */
-@@ -795,7 +811,11 @@ const NO_JUDGE: Judge = {
+@@ -793,9 +809,12 @@ const NO_JUDGE: Judge = {
   * are typed by the runner from what `request_secret` delivered: the value
   * never reaches the server.
   */
--export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { readPage: BrowserPageReader } {
+-export function createBrowserToolSource(
+-  deps: BrowserToolDeps,
+-): ToolSource & { readPage: BrowserPageReader; screens: ScreenRenderer } {
 +export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
 +  readPage: BrowserPageReader;
++  screens: ScreenRenderer;
 +  /** Whether a script ran in the agent's own browser since it last started: no person is asked in then. */
 +  scripted: (ctx: ToolContext) => Promise<boolean>;
 +} {
    const hub = deps.machines?.hub;
    const judge = deps.judge ?? NO_JUDGE;
    const targets = deps.targets ?? createTargetCache();
-@@ -803,6 +823,8 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -803,6 +822,8 @@ export function createBrowserToolSource(
    /** The page each agent last saw: what changes are counted from, and the first target found on. */
    const seen = createLookMemory(now);
    const seenKey = screenKey;
@@ -411,7 +414,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
  
    /** Bia's card says she waits for Ada's profile, and stops saying it once she has it (or gave up). */
    const announceWait = (
-@@ -1270,6 +1292,10 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1281,6 +1302,10 @@ export function createBrowserToolSource(
      }
      const linked = await linkFor(ctx);
      if (!linked.ok) return { content: linked.text, isError: true };
@@ -422,7 +425,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
      // A `file:<path>` text is read from the agent's folder now; the report keeps the path, never the text.
      const pasted = new Map<ScreenStep, { given: string; length: number }>();
      steps = steps.slice();
-@@ -1361,6 +1387,8 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1372,6 +1397,8 @@ export function createBrowserToolSource(
        r.typed = `${file.given} (${file.length} characters)`;
      }
      options.onReport?.(report);
@@ -431,7 +434,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
      // The agent has seen the page (the report shows it), or opened one of its own; not when a person
      // changed it meanwhile (the read-first guard stays for the next call).
      if (!handedBack && (report.after || report.steps.some((s) => s.status === "done" && s.step.do === "open"))) {
-@@ -1424,6 +1452,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1435,6 +1462,7 @@ export function createBrowserToolSource(
        }
        const linked = await linkFor(ctx);
        if (!linked.ok) return { content: linked.text, isError: true };
@@ -439,7 +442,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
        const at = await linked.link.act({ command: "get", args: ["url"], timeoutSeconds: COMMAND_SECONDS });
        const website = at.ok ? pageOrigin(urlOf(at.data)) : null;
        if (!website?.startsWith("https://")) {
-@@ -1521,7 +1550,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1532,7 +1560,7 @@ export function createBrowserToolSource(
    }
  
    const tool = (
@@ -448,7 +451,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
      description: string,
      inputSchema: JsonSchema,
      execute: (input: Record<string, unknown>, ctx: ToolContext) => Promise<ToolOutput>,
-@@ -1605,6 +1634,78 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -1616,6 +1644,78 @@ export function createBrowserToolSource(
      additionalProperties: false,
    });
  
@@ -527,7 +530,7 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
    const definitions: ToolDefinition[] = [
      tool(
        "browser_do",
-@@ -2102,15 +2203,20 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -2120,15 +2220,20 @@ export function createBrowserToolSource(
        `${BROWSER_TOOL_INFO.browser_close.description} To restart your browser, close it and open the page again with browser_open. While a person has your browser, close it only when the person using it asks you to restart it: that ends their turn. It also closes by itself after a while unused.`,
        { type: "object", properties: {}, additionalProperties: false },
        async (_input, ctx) => {
@@ -550,15 +553,15 @@ index 7144814308a12b127e91d7415951dba559c268d1..3353524d049d27cdfb2cff1f329c7d28
    ];
  
    /**
-@@ -2205,6 +2311,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
-   return {
+@@ -2296,6 +2401,7 @@ export function createBrowserToolSource(
      name: "browser",
      readPage,
+     screens,
 +    scripted: async (ctx) => scripts.scripted(await seenKey(ctx)),
      async tools(ctx) {
        if (!hub) return [];
        // Most agents have no browser: the cached grants decide before any machine lookup. Without them the
-@@ -2214,7 +2321,11 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & { r
+@@ -2305,7 +2411,11 @@ export function createBrowserToolSource(
        const profiles = await agentBrowserProfiles(ctx.db, ctx.orgId, ctx.agentId);
        const status = await machineOf(ctx);
        if (!status.available && profiles.length === 0) return [];
@@ -668,7 +671,7 @@ index f6a44109ca7783d16ac45f95f9187a5fec16966a..8ef81398a41bad5ba5e1443bb847a30c
 +  ).toBe(false);
 +});
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 5d91aee64ac60d497ff95e2073eebb7293b21bd1..e8b82b9f604bf898b2b47c9557c2f93de6983cfa 100644
+index 8f1188e92010434a0a3281b4216143d936dd0448..4a7f13d38cae7275be21736fb2d6ed76dd299aca 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -24,6 +24,7 @@ import {
@@ -716,7 +719,7 @@ index 5d91aee64ac60d497ff95e2073eebb7293b21bd1..e8b82b9f604bf898b2b47c9557c2f93d
  }
  
  /** What a runner answers a settle, a wait and a look with (and the action itself). */
-@@ -1563,3 +1576,175 @@ test("browser_open's viewport sizes the page before it loads, on a computer that
+@@ -1588,3 +1601,175 @@ test("browser_open's viewport sizes the page before it loads, on a computer that
    expect(old.content).toContain("The computer MacBook needs an update to change the page size.");
    expect(since()).toEqual([]);
  });
@@ -914,10 +917,10 @@ index f00f19a3c3d71faa88f52254073bcd83fc095d53..c28c697f455c419deb700859f71a125e
      for (const tool of [
        builtIn("react"),
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index a9390d04165f8e4b13f796120a22c232ed23ef44..59701e0e27fd2a6081a08ab0d48808642578514b 100644
+index 2db5fcf7ddd6bcf27a3d467d5e2d8c25d6332524..885f47f468793915d79a1bc250bdd7e64b161330 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -22203,6 +22203,10 @@ export const en = {
+@@ -22430,6 +22430,10 @@ export const en = {
        label: "Close the browser",
        description: "Closes the agent's browser. Logins stay saved.",
      },
@@ -929,10 +932,10 @@ index a9390d04165f8e4b13f796120a22c232ed23ef44..59701e0e27fd2a6081a08ab0d4880864
        label: "Switch browser profile",
        description: "Switches between the agent's own browser and the shared profiles it may use.",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 87cf593b78bbd2f279b3825546db795a43138df7..c9c687d75dc8e7623a4c243bc2056af7e51770d6 100644
+index c65d989cc1a47577def87140e628247aa71a0de6..a3e6efdad57b93ea2f682a326a112f00d8f83af7 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -21045,6 +21045,10 @@
+@@ -21172,6 +21172,10 @@
        "label": "Browser schließen",
        "description": "Schließt den Browser des Agenten. Anmeldungen bleiben gespeichert."
      },
@@ -944,10 +947,10 @@ index 87cf593b78bbd2f279b3825546db795a43138df7..c9c687d75dc8e7623a4c243bc2056af7
        "label": "Browserprofil wechseln",
        "description": "Wechselt zwischen dem eigenen Browser des Agenten und den geteilten Profilen, die er nutzen darf."
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -961,10 +964,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index e39b2bb94cd9ff1b2c0a49e42b70d6c5a6ef746d..8a6c3872ba61e16eeec2a88addc4fed09972e09f 100644
+index e5549865ef8895f1a1f30e921834f79ee6670412..199c14f6eabe5607429be02af4a99709f1f44fb0 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -21600,6 +21600,10 @@
+@@ -21728,6 +21728,10 @@
        "label": "Cerrar el navegador",
        "description": "Cierra el navegador del agente. Las sesiones quedan guardadas."
      },
@@ -976,10 +979,10 @@ index e39b2bb94cd9ff1b2c0a49e42b70d6c5a6ef746d..8a6c3872ba61e16eeec2a88addc4fed0
        "label": "Cambiar perfil del navegador",
        "description": "Cambia entre el navegador propio del agente y los perfiles compartidos que puede usar."
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -993,10 +996,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 593222b175a9cd63bc3baa55185916763c1614e4..bf8e1e6a6711d529fd865bf1acf45a7d52316ff7 100644
+index d98941daf4498a4d1a0db9decb6489cdb98919de..9aed378cd6991238ba10752d75fcd8b50011ebb5 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -21692,6 +21692,10 @@
+@@ -21820,6 +21820,10 @@
        "label": "Fermer le navigateur",
        "description": "Ferme le navigateur de l'agent. Les connexions restent enregistrées."
      },
@@ -1008,10 +1011,10 @@ index 593222b175a9cd63bc3baa55185916763c1614e4..bf8e1e6a6711d529fd865bf1acf45a7d
        "label": "Changer de profil de navigateur",
        "description": "Passe du navigateur propre à l'agent aux profils partagés qu'il peut utiliser, et inversement."
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1025,10 +1028,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 3fedd9976bbb6f5cc905dfe9ccb35f3d6bf81277..c90af039fa724873fa199119161901f0db33c3fc 100644
+index 8bdbc4d7dbc053cc456f6740611b1e529a3b4bb1..367d09ac189889f4e1548c166f81957ce9c7ceda 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -20408,6 +20408,10 @@
+@@ -20534,6 +20534,10 @@
        "label": "Tutup browser",
        "description": "Menutup browser agen. Login tetap tersimpan."
      },
@@ -1040,10 +1043,10 @@ index 3fedd9976bbb6f5cc905dfe9ccb35f3d6bf81277..c90af039fa724873fa199119161901f0
        "label": "Ganti profil browser",
        "description": "Beralih antara browser milik agen sendiri dan profil bersama yang boleh dipakainya."
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1057,10 +1060,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index c1fe03129eadd9a1c12fa18c34af06cba15899af..beb4a71ba3de56a11b02ba9a5296b4e2a4890738 100644
+index d3500160b2f72cb69b525f44340d99cd7078c667..1a95df52efdd67f272deea729c3ad702af2ef7a1 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -21707,6 +21707,10 @@
+@@ -21835,6 +21835,10 @@
        "label": "Chiudi il browser",
        "description": "Chiude il browser dell'agente. Gli accessi restano salvati."
      },
@@ -1072,10 +1075,10 @@ index c1fe03129eadd9a1c12fa18c34af06cba15899af..beb4a71ba3de56a11b02ba9a5296b4e2
        "label": "Cambia profilo del browser",
        "description": "Passa dal browser dell'agente ai profili condivisi che può usare, e viceversa."
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1089,10 +1092,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 8c6a5235b888880df7ee1c07d75c20e0a0ea0073..c1a427530af9fafe6aedba124f62c5993f832b78 100644
+index 9dcb1096ee1ac8c93ceea937857326016ff3fb45..8097f517893bd81f2410a5ae2ccd42cea75010bc 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -20348,6 +20348,10 @@
+@@ -20474,6 +20474,10 @@
        "label": "ブラウザを閉じる",
        "description": "エージェントのブラウザを閉じます。ログイン情報は保存されたままです。"
      },
@@ -1104,10 +1107,10 @@ index 8c6a5235b888880df7ee1c07d75c20e0a0ea0073..c1a427530af9fafe6aedba124f62c599
        "label": "ブラウザのプロファイルを切り替え",
        "description": "エージェント専用のブラウザと、使える共有プロファイルを切り替えます。"
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1121,10 +1124,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index 1fa274b4afd6c28f563616000e90758f258e4fd8..6795fbcbebc02626e1fe187769f0b1daa97dc71e 100644
+index 6c328e52c8b134309aed2f38842785dd58da1f3d..47b8391d0e36d9db087dad19720accd56c028bbf 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -20340,6 +20340,10 @@
+@@ -20466,6 +20466,10 @@
        "label": "브라우저 닫기",
        "description": "에이전트의 브라우저를 닫아요. 로그인은 유지돼요."
      },
@@ -1136,10 +1139,10 @@ index 1fa274b4afd6c28f563616000e90758f258e4fd8..6795fbcbebc02626e1fe187769f0b1da
        "label": "브라우저 프로필 전환",
        "description": "에이전트 자신의 브라우저와 사용할 수 있는 공유 프로필 사이를 전환해요."
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1153,10 +1156,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 9d11bb7159b513389ec51d27cc0d2f916b0fc990..dafb06dbd2c3fc5aae6e2eff1e8c4a03176e17c6 100644
+index 94c630bea7bde457345026cfe4c71a08089d9c2c..cf3530e23d9c71fef05762ce11807b4f1e7bfdad 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -21117,6 +21117,10 @@
+@@ -21244,6 +21244,10 @@
        "label": "Browser sluiten",
        "description": "Sluit de browser van de agent. Logins blijven bewaard."
      },
@@ -1168,10 +1171,10 @@ index 9d11bb7159b513389ec51d27cc0d2f916b0fc990..dafb06dbd2c3fc5aae6e2eff1e8c4a03
        "label": "Browserprofiel wisselen",
        "description": "Wisselt tussen de eigen browser van de agent en de gedeelde profielen die hij mag gebruiken."
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1185,10 +1188,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 33c8b2a7b81b0058bf840a5b63653d5b9a34aaee..130c35923450abbeb7b5c10daf5a9923d72e1e70 100644
+index 178f3ac4f37c7ecfb36e57e401a9d11cee594bab..3091a2e4dae2efc6a7707b16f2b1c46ab441af70 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -22345,6 +22345,10 @@
+@@ -22474,6 +22474,10 @@
        "label": "Zamknij przeglądarkę",
        "description": "Zamyka przeglądarkę agenta. Logowania zostają zapisane."
      },
@@ -1200,10 +1203,10 @@ index 33c8b2a7b81b0058bf840a5b63653d5b9a34aaee..130c35923450abbeb7b5c10daf5a9923
        "label": "Zmień profil przeglądarki",
        "description": "Przełącza między własną przeglądarką agenta a współdzielonymi profilami, których może używać."
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1217,10 +1220,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index bf673caa13ba35c2d9ee54709f6b6ab0a778b4c7..b1c16e030d4cb8ee8e1bcd6e0a17cb3ef555f89a 100644
+index 3d27a8b7b8ce19e4f34578c7a5166ee53ea32193..df2f117abc028bca2df969b6a815bc61cb80a3c8 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -22275,6 +22275,10 @@
+@@ -22404,6 +22404,10 @@
        "label": "Закрыть браузер",
        "description": "Закрывает браузер агента. Входы в аккаунты сохраняются."
      },
@@ -1232,10 +1235,10 @@ index bf673caa13ba35c2d9ee54709f6b6ab0a778b4c7..b1c16e030d4cb8ee8e1bcd6e0a17cb3e
        "label": "Сменить профиль браузера",
        "description": "Переключается между собственным браузером агента и общими профилями, которыми ему можно пользоваться."
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1249,10 +1252,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index d887832742645fbe6816a9b12a0b6668634e72da..1d391bc2903f3bdc07b9bdcbb48a17201820ac82 100644
+index f9e01c12037fdbac2ac7000e234baff67cba4bdd..0ff12e18d256189f78bd7a31a53d46327f7bdde6 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -20959,6 +20959,10 @@
+@@ -21086,6 +21086,10 @@
        "label": "Tarayıcıyı kapat",
        "description": "Ajanın tarayıcısını kapatır. Oturumlar kayıtlı kalır."
      },
@@ -1264,10 +1267,10 @@ index d887832742645fbe6816a9b12a0b6668634e72da..1d391bc2903f3bdc07b9bdcbb48a1720
        "label": "Tarayıcı profili değiştir",
        "description": "Ajanın kendi tarayıcısı ile kullanabileceği paylaşılan profiller arasında geçiş yapar."
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1281,10 +1284,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index e52c94fae9f862db1a4f67f3168a698b6d0ad1fa..e3ae9e72eadce95b3a09e747c9c8b19ed879e3df 100644
+index c6a821ce33b9d2e6d955fa540b5e1d8fb6483e7c..724624a00a12ac11beb4e5e3a9132eb43b5edfae 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -20424,6 +20424,10 @@
+@@ -20550,6 +20550,10 @@
        "label": "关闭浏览器",
        "description": "关闭智能体的浏览器，登录状态会保留。"
      },
@@ -1296,10 +1299,10 @@ index e52c94fae9f862db1a4f67f3168a698b6d0ad1fa..e3ae9e72eadce95b3a09e747c9c8b19e
        "label": "切换浏览器配置文件",
        "description": "在智能体自己的浏览器和它可以使用的共享配置文件之间切换。"
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceeda63b808a 100644
+index 828bccfb81e13a53772575b661655e55a3910cf8..ab3c3e2ee56f68b178e451d586e75fc033884349 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -51511,6 +51511,12 @@
+@@ -51798,6 +51798,12 @@
    "builtinTools.browser_close.description": {
      "value": "Closes the agent's browser. Logins stay saved."
    },
@@ -1313,10 +1316,10 @@ index 5b4be6f1fb8b2673e02e516e5a1485f5888c518f..76f3331d91ffd701cd03077bf2b1ceed
      "value": "Switch browser profile"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 4696b5cab6aa31a594e96fab7c58c58ece20d1b9..b502f9ebbf748e95552c847fe9d31f1f35b04122 100644
+index be709df5b5b4c2e037de61a1fed1884af14a0264..75f58d3ffa940fbc11716fccc252dc53934f8a4f 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -21914,6 +21914,11 @@ export const ptBR = {
+@@ -22084,6 +22084,11 @@ export const ptBR = {
        label: "Fechar o navegador",
        description: "Fecha o navegador do agente. Os logins continuam salvos.",
      },

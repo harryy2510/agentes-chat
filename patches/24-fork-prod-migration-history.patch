@@ -14,12 +14,12 @@ follows them. Upstream's 0375_live_activity_channels was dated before them, so d
 production: its journal date moves to 1 ms after 0377_multi_bot_connections. Patches 05, 13 and 14's 0397-0399 are
 safe to run again over these, so production takes them too. Generated after upstream 0396_task_after.
 ---
- .../db/migrations/0375_slack_messages.sql     | 19 ++++
- .../migrations/0376_routine_event_channel.sql |  1 +
- .../migrations/0377_multi_bot_connections.sql |  4 +
- packages/db/migrations/meta/_journal.json     | 93 ++++++++++++-------
- packages/db/test/fork-history.test.ts         | 56 +++++++++++
- 5 files changed, 137 insertions(+), 36 deletions(-)
+ .../db/migrations/0375_slack_messages.sql     |  19 ++++
+ .../migrations/0376_routine_event_channel.sql |   1 +
+ .../migrations/0377_multi_bot_connections.sql |   4 +
+ packages/db/migrations/meta/_journal.json     | 103 +++++++++++-------
+ packages/db/test/fork-history.test.ts         |  56 ++++++++++
+ 5 files changed, 142 insertions(+), 41 deletions(-)
  create mode 100644 packages/db/migrations/0375_slack_messages.sql
  create mode 100644 packages/db/migrations/0376_routine_event_channel.sql
  create mode 100644 packages/db/migrations/0377_multi_bot_connections.sql
@@ -71,10 +71,10 @@ index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index 5f4c16c10a9df1c06fc9ecb40e237cd07b5a49b6..49c84e13bab1f1160fbe1bd717f6cc7fcc534a2b 100644
+index b3eaa743e00e3eaf4fda311b0103e1d5c0e15663..fb591a79f0d340a4c11a167abe042254d7df2069 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2595,247 +2595,268 @@
+@@ -2595,282 +2595,303 @@
      {
        "idx": 372,
        "version": "7",
@@ -374,6 +374,46 @@ index 5f4c16c10a9df1c06fc9ecb40e237cd07b5a49b6..49c84e13bab1f1160fbe1bd717f6cc7f
        "version": "7",
        "when": 1796684027863,
        "tag": "0406_product_analytics_choice",
+       "breakpoints": true
+     },
+     {
+-      "idx": 407,
++      "idx": 410,
+       "version": "7",
+       "when": 1796697460353,
+       "tag": "0407_site_icons",
+       "breakpoints": true
+     },
+     {
+-      "idx": 408,
++      "idx": 411,
+       "version": "7",
+       "when": 1796707460353,
+       "tag": "0408_code_session_work",
+       "breakpoints": true
+     },
+     {
+-      "idx": 409,
++      "idx": 412,
+       "version": "7",
+       "when": 1796707461353,
+       "tag": "0409_surface_accounts",
+       "breakpoints": true
+     },
+     {
+-      "idx": 410,
++      "idx": 413,
+       "version": "7",
+       "when": 1796715897198,
+       "tag": "0410_surface_reactions",
+       "breakpoints": true
+     },
+     {
+-      "idx": 411,
++      "idx": 414,
+       "version": "7",
+       "when": 1796717460353,
+       "tag": "0411_agent_plugins",
        "breakpoints": true
      }
    ]

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Tue, 1 Dec 2026 11:24:42 +0000
-Subject: [PATCH 15/23] feat(browser): list editors in browser_read, and paste
- from a file
+Subject: [PATCH] feat(browser): list editors in browser_read, and paste from a
+ file
 
 Source: harryy2510/agentes-chat#6 at bbf1f372a5 (its own commits on top of #3)
 ---
@@ -290,10 +290,10 @@ index 9cded9328e2838ef084f173df0486ae6cb8a8460..ea1d3d2fccab3ce73b0c883416dba6a1
            ]
          : [c("fill", ref(action.at), action.text)];
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb8f24d3d7 100644
+index 7839a105f1f26e00489e6d23572c9f98d179a3ec..c46b9a85ee720a2bbb872f92c02cc884a71ac98a 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -126,6 +126,8 @@ import {
+@@ -127,6 +127,8 @@ import {
    type BrowserReply,
    browserSurface,
    COMMAND_SECONDS,
@@ -302,7 +302,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
    LOOK,
    OPEN_SECONDS,
    observationOf,
-@@ -415,6 +417,9 @@ export function normalizeRef(ref: string) {
+@@ -416,6 +418,9 @@ export function normalizeRef(ref: string) {
    return r ? `@${r}` : ref.trim();
  }
  
@@ -312,7 +312,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
  /** A path inside the agent's own folder (relative, no `..`), or null. */
  export function agentFolderPath(path: string) {
    const p = path.trim().replace(/^\.\//, "");
-@@ -678,7 +683,7 @@ const targetProp = {
+@@ -683,7 +688,7 @@ const targetProp = {
  const TYPE_TARGET = {
    ...targetProp,
    description:
@@ -321,7 +321,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
  } as const;
  
  const VERBS: readonly ScreenVerb[] = [
-@@ -712,7 +717,7 @@ const STEP_SCHEMA: JsonSchema = {
+@@ -717,7 +722,7 @@ const STEP_SCHEMA: JsonSchema = {
      text: {
        type: "string",
        description:
@@ -330,7 +330,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
        maxLength: BROWSER_PASTE_CHARS,
      },
      value: { type: "string", description: "`select`: the option's value or visible text.", maxLength: 1000 },
-@@ -1213,6 +1218,43 @@ export function createBrowserToolSource(
+@@ -1218,6 +1223,43 @@ export function createBrowserToolSource(
      };
    }
  
@@ -374,7 +374,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
    /**
     * Runs steps on the agent's browser (`runPlan`) and answers with the report:
     * what was done, where it stopped, and the page at the end. `trail`: the
-@@ -1239,6 +1281,18 @@ export function createBrowserToolSource(
+@@ -1244,6 +1286,18 @@ export function createBrowserToolSource(
      }
      const linked = await linkFor(ctx);
      if (!linked.ok) return { content: linked.text, isError: true };
@@ -393,7 +393,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
      // A secret is typed only on the site the person gave it for: found before anything runs.
      const sites = new Map<string, string>();
      const logins = new Set<string>();
-@@ -1311,6 +1365,12 @@ export function createBrowserToolSource(
+@@ -1316,6 +1370,12 @@ export function createBrowserToolSource(
        },
        steps,
      );
@@ -406,7 +406,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
      options.onReport?.(report);
      // The agent has seen the page (the report shows it), or opened one of its own; not when a person
      // changed it meanwhile (the read-first guard stays for the next call).
-@@ -1685,7 +1745,7 @@ export function createBrowserToolSource(
+@@ -1690,7 +1750,7 @@ export function createBrowserToolSource(
      ),
      tool(
        "browser_read",
@@ -415,7 +415,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
        {
          type: "object",
          properties: {
-@@ -1711,8 +1771,13 @@ export function createBrowserToolSource(
+@@ -1716,8 +1776,13 @@ export function createBrowserToolSource(
          if (str(input.selector)) args.push("-s", str(input.selector));
          const linked = await linkFor(ctx);
          if (!linked.ok) return { content: linked.text, isError: true };
@@ -430,7 +430,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
          const url = urlOf(r.data);
          const page = whole ? observationOf(r.data) : null;
          if (page) seen.remember(await seenKey(ctx), page);
-@@ -1748,7 +1813,7 @@ export function createBrowserToolSource(
+@@ -1753,7 +1818,7 @@ export function createBrowserToolSource(
          }
          const text = dataText(r.data).trim();
          return {
@@ -439,7 +439,7 @@ index 24d6a858f6f812db92ee0632f63d765bc776bd69..c4d61b7c0314d9e39354e2029cd9baeb
            data: { ...(url ? { url } : {}), ...profileData(linked.profile) },
          };
        },
-@@ -1762,13 +1827,13 @@ export function createBrowserToolSource(
+@@ -1767,13 +1832,13 @@ export function createBrowserToolSource(
      ),
      step(
        "browser_fill",
@@ -469,7 +469,7 @@ index 13a32fa5b550c1b74cc9875bc9a78e07d03755bd..d9a543464b8f3ac959f183a135d117e5
      r.via === "image" ? "found on the screen image" : null,
      r.expected?.met === true ? `✓ ${JSON.stringify(r.step.expect?.trim() ?? "")}` : null,
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 8d76267e4b565db771637e990f3bd2833964e883..8f1188e92010434a0a3281b4216143d936dd0448 100644
+index c2971beaec86aff6fef2c330bb8317cb838ff169..e5251e7116c6f428891238ac7fa32750af6530ee 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -13,6 +13,7 @@ import {

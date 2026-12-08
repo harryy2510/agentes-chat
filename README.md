@@ -56,3 +56,5 @@ Say in its `Source:` line what you changed to make it fit.
   with no words now never gets the "Done." stand-in, so the patch has nothing left to do.
 - agentes-chat/agentes-chat#645 (browser downloads in the agent's folder): upstream did it in `2c01fe816e` (#1966),
   where `prepareProfile` sets Chrome's download folder to the agent's `downloads`.
+- agentes-chat/agentes-chat#1605 (a session Chrome dropped without a detach left the password guard unready): upstream
+  took it in `b6dcfc5380` (#2150), which carries its commit and also remakes a dropped DevTools connection.

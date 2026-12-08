@@ -5,7 +5,7 @@
 05-upstream-1717-slack-connector.patch
 06-upstream-1668-workspace-creation-owner.patch
 07-upstream-750-routine-failure-reason.patch
-08-upstream-1605-password-guard-chrome.patch
+# 08-upstream-1605-password-guard-chrome.patch (in upstream since b6dcfc5380, see README)
 # 09-upstream-645-browser-downloads.patch (in upstream since 2c01fe816e, see README)
 10-fork-2-slack-triggers.patch
 11-fork-3-browser-editors-pastes.patch

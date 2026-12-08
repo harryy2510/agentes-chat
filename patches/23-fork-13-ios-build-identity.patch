@@ -16,7 +16,7 @@ Source: harryy2510/agentes-chat#13 (agentes-chat/agentes-chat#1960) at b823f2e10
  create mode 100644 apps/mobile/test/ios-identity.test.ts
 
 diff --git a/.github/workflows/ios.yml b/.github/workflows/ios.yml
-index 4e3e56ce6f33381becd4cb60c79314c9d954a13f..3eb89d6a7451d0edf65b6f61d13943aa56d25d6f 100644
+index 94e50f9a2b6f41583a8ad0169d5faa1795bed83e..6bfc779cc5243f93e4ebc625c262c328ab6a51df 100644
 --- a/.github/workflows/ios.yml
 +++ b/.github/workflows/ios.yml
 @@ -17,6 +17,8 @@ name: iOS build
@@ -28,7 +28,7 @@ index 4e3e56ce6f33381becd4cb60c79314c9d954a13f..3eb89d6a7451d0edf65b6f61d13943aa
  # Variable (optional): IOS_BUILD_NUMBER_BASE, added to the run number (above the last build in App Store Connect).
  # A secret still set to PLACEHOLDER (made so the names exist) counts as not set.
  on:
-@@ -140,11 +142,14 @@ jobs:
+@@ -144,11 +146,14 @@ jobs:
          env:
            BASE: ${{ vars.IOS_BUILD_NUMBER_BASE }}
          run: echo "IOS_BUILD_NUMBER=$(( ${BASE:-0} + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
@@ -45,7 +45,7 @@ index 4e3e56ce6f33381becd4cb60c79314c9d954a13f..3eb89d6a7451d0edf65b6f61d13943aa
            bunx expo prebuild --platform ios --clean --no-install
            cd ios
 diff --git a/apps/mobile/README.md b/apps/mobile/README.md
-index 59de41cfb16f1ce60774b4553dbf0e7221553c4a..b0da361cf709296966886e2cbceb87922c995bae 100644
+index 150eb742a0ccdaf213a38982ed3aff39cede1870..f8f609126cdb9f440b6518b8861f358256fe86ba 100644
 --- a/apps/mobile/README.md
 +++ b/apps/mobile/README.md
 @@ -73,7 +73,10 @@ One time:
@@ -58,9 +58,9 @@ index 59de41cfb16f1ce60774b4553dbf0e7221553c4a..b0da361cf709296966886e2cbceb8792
 +`APP_DISPLAY_NAME` (the name under the icon) reach only the step that makes the native project; unset, the build is
 +`chat.agentes.app`, named agentes.
  
- ## Get a build on a phone with EAS
- 
-@@ -97,6 +100,7 @@ on expo.dev (EAS environment variables) for EAS:
+ The iPhone app carries the Apple Watch app (ADR 0279: `watch/`, added by `plugins/with-watch-app.js`), whose two
+ identifiers (`….watchkitapp` and `….watchkitapp.widgets`) automatic signing registers on the first build. The archive
+@@ -103,6 +106,7 @@ on expo.dev (EAS environment variables) for EAS:
  | Variable | What | Default |
  | --- | --- | --- |
  | `EXPO_PUBLIC_API_URL` | The default server. **Must be the server's `PUBLIC_URL` host** (see below). | `https://app.agentes.chat` |
@@ -69,7 +69,7 @@ index 59de41cfb16f1ce60774b4553dbf0e7221553c4a..b0da361cf709296966886e2cbceb8792
  | `GOOGLE_SERVICES_JSON` | Path to Firebase's `google-services.json` (the Android workflow writes it from a secret): push on Android (FCM). | none |
  | `ANDROID_VERSION_CODE` | The build's version code (the Android workflow's run). | from the config |
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index 4ec287690a7af48988e6462629f5914d3ff90baa..12f821c18684776d08d55819ca32b07a755339e5 100644
+index 0e8bdd045b1dceaa563140934fe2bc1083339592..6e65dc3cacb855f6732e02b06286db4f05759bfd 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -5,6 +5,7 @@ import versions from "./versions.json";

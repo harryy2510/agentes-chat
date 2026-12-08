@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Mon, 30 Nov 2026 18:55:47 +0000
-Subject: [PATCH 09/23] feat(slack): more triggers (DM, mention, channel
- message, reaction) and templates
+Subject: [PATCH] feat(slack): more triggers (DM, mention, channel message,
+ reaction) and templates
 
 Source: harryy2510/agentes-chat#2 at f3e1fb4019 (its own commits on top of the Slack connector)
 ---
@@ -44,10 +44,10 @@ Source: harryy2510/agentes-chat#2 at f3e1fb4019 (its own commits on top of the S
  35 files changed, 1166 insertions(+), 67 deletions(-)
 
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
-index 969013b0ba3d4eee45cab53a14ffc9e9035b4f1b..89835cf07f2a3703ef626f1ea066a5bdde726cfe 100644
+index 87f9783ef8099e657614eafe9a4ae7c07a3d7671..128fa6f1524d086a2644883d152347ac95bd967f 100644
 --- a/apps/mobile/src/features/routines/logic.ts
 +++ b/apps/mobile/src/features/routines/logic.ts
-@@ -35,6 +35,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -36,6 +36,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "deploy.succeeded",
    "telegram.message",
    "slack.message",
@@ -59,10 +59,10 @@ index 969013b0ba3d4eee45cab53a14ffc9e9035b4f1b..89835cf07f2a3703ef626f1ea066a5bd
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index 29bbeea8fbb60107b3e536d187e877124ca84feb..0dddfd6668101c89c2b58df6e1a3d6eee607d217 100644
+index 578bc782756ff5bf70f2be5277ec03426b8e7ec2..b7b037e3665a2db839bc177ce6b51ecf3d33ee31 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -193,6 +193,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -195,6 +195,10 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "deploy.succeeded",
    "telegram.message",
    "slack.message",
@@ -74,10 +74,10 @@ index 29bbeea8fbb60107b3e536d187e877124ca84feb..0dddfd6668101c89c2b58df6e1a3d6ee
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index 887ad72d5241544dcb4ef12866ccb4da828011f5..c5a1a3fb9f58cd8834a8aadff221914b19bf7105 100644
+index fcabf5697a41a6811857869c1ebd503867dfe50a..1d8794835720c37d298920d0894e73de874370e0 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -5012,7 +5012,11 @@ export type RoutineEvent =
+@@ -5046,7 +5046,11 @@ export type RoutineEvent =
    | "issue.created"
    | "deploy.succeeded"
    | "telegram.message"
@@ -506,10 +506,10 @@ index 9d8f027f0918f152cb075b1a570bc71ca56803bc..a5fbb45d284ec94f8da83b663e5f75fb
    expect(m.features.agent_view.suggested_prompts.length).toBeLessThanOrEqual(4);
  });
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index b636cc52eff52aa69f45aa0688eacccc193069ae..2ff4d77b5ab204d73e6df5678a80b5fecae1c16c 100644
+index 06108bf99aff458d0922cab970e5d7b5ea41e0b5..aaef3d5d955ae5a4c41a74438cfc550d3872f2f2 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -10569,6 +10569,30 @@ export const en = {
+@@ -10631,6 +10631,30 @@ export const en = {
          prompt:
            "Open this page: (paste the address here). If something important changed since last time, say what changed.",
        },
@@ -540,7 +540,7 @@ index b636cc52eff52aa69f45aa0688eacccc193069ae..2ff4d77b5ab204d73e6df5678a80b5fe
        newTask: {
          name: "Sort new tasks",
          text: "When a task is created, the agent reviews it.",
-@@ -10624,7 +10648,11 @@ export const en = {
+@@ -10686,7 +10710,11 @@ export const en = {
        "issue.created": "Task created in agentes",
        "deploy.succeeded": "Deploy finished",
        "telegram.message": "Message to the Telegram bot",
@@ -554,10 +554,10 @@ index b636cc52eff52aa69f45aa0688eacccc193069ae..2ff4d77b5ab204d73e6df5678a80b5fe
      when: { event: "When: {{event}}" },
      /** A GitHub pull request routine's filters, under its event in the form. */
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 9f8ed1bc1202af99bcd077d0a4a86df8eeba4656..22547727b5a13b08ad3eec61d80e5962e0c7972f 100644
+index 17b9a378cb0a8498f1ee50785e560fcf22aa8658..6549847a191d76e905b2e4b2bd00e9e04d547d2a 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -9787,6 +9787,26 @@
+@@ -9814,6 +9814,26 @@
          "name": "Wochenrückblick",
          "text": "Freitag um 17 Uhr: Entscheidungen und offene Punkte.",
          "prompt": "Fasse die Woche zusammen: Entscheidungen, abgeschlossene Aufgaben und was noch offen ist."
@@ -584,7 +584,7 @@ index 9f8ed1bc1202af99bcd077d0a4a86df8eeba4656..22547727b5a13b08ad3eec61d80e5962
        }
      },
      "close": "Schließen",
-@@ -9810,7 +9830,11 @@
+@@ -9837,7 +9857,11 @@
          "message": "Nachricht an den Telegram-Bot"
        },
        "slack": {
@@ -598,10 +598,10 @@ index 9f8ed1bc1202af99bcd077d0a4a86df8eeba4656..22547727b5a13b08ad3eec61d80e5962
      },
      "when": {
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -644,7 +644,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -666,10 +666,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 1de0d67ca4f50a5942b54ac1670473eb50c0dc09..3db4b18ed7867e4fa120cc428e7b6499d11110c4 100644
+index 4df9fc3e92d61517eaf5a42eb7807d40a5170361..0badc310926cc94ae65ccb4df55aed17290ecbd9 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -10072,6 +10072,26 @@
+@@ -10101,6 +10101,26 @@
          "name": "Cierre de la semana",
          "text": "Viernes a las 17: decisiones y pendientes.",
          "prompt": "Resume la semana: decisiones, tareas cerradas y lo que sigue abierto."
@@ -696,7 +696,7 @@ index 1de0d67ca4f50a5942b54ac1670473eb50c0dc09..3db4b18ed7867e4fa120cc428e7b6499
        }
      },
      "close": "Cerrar",
-@@ -10095,7 +10115,11 @@
+@@ -10124,7 +10144,11 @@
          "message": "Mensaje al bot de Telegram"
        },
        "slack": {
@@ -710,10 +710,10 @@ index 1de0d67ca4f50a5942b54ac1670473eb50c0dc09..3db4b18ed7867e4fa120cc428e7b6499
      },
      "when": {
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -756,7 +756,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -778,10 +778,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index f5f2a69ad0f4341fda271e9a670946a05bfa4024..9db1258e53e56a23ec7bba22f0f6b26e7c6f2073 100644
+index ddcb07848835afdd03b241f213af4040c79bc65d..c545c0ce66da90b51a0de284c5c34b8a740e606c 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -10125,6 +10125,26 @@
+@@ -10154,6 +10154,26 @@
          "name": "Bilan de la semaine",
          "text": "Le vendredi à 17 h : décisions et points ouverts.",
          "prompt": "Résume la semaine : décisions, tâches terminées et ce qui reste ouvert."
@@ -808,7 +808,7 @@ index f5f2a69ad0f4341fda271e9a670946a05bfa4024..9db1258e53e56a23ec7bba22f0f6b26e
        }
      },
      "close": "Fermer",
-@@ -10148,7 +10168,11 @@
+@@ -10177,7 +10197,11 @@
          "message": "Message au bot Telegram"
        },
        "slack": {
@@ -822,10 +822,10 @@ index f5f2a69ad0f4341fda271e9a670946a05bfa4024..9db1258e53e56a23ec7bba22f0f6b26e
      },
      "when": {
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -868,7 +868,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -890,10 +890,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 5f582fdf829b9418c4238700e9cb2889af0d856a..ff6a3df2d36752606764bf0b187a2d7b4456f532 100644
+index 6c904ec49d90da36b7d87129f83ac690a3ed5482..c31f0e63f9005749f9f5e58a9a0f5b71ad11a17d 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -9462,6 +9462,26 @@
+@@ -9487,6 +9487,26 @@
          "name": "Rangkuman minggu ini",
          "text": "Jumat pukul 5 sore: keputusan dan hal yang masih terbuka.",
          "prompt": "Ringkas minggu ini: keputusan, tugas yang selesai, dan apa yang masih terbuka."
@@ -920,7 +920,7 @@ index 5f582fdf829b9418c4238700e9cb2889af0d856a..ff6a3df2d36752606764bf0b187a2d7b
        }
      },
      "close": "Tutup",
-@@ -9485,7 +9505,11 @@
+@@ -9510,7 +9530,11 @@
          "message": "Pesan ke bot Telegram"
        },
        "slack": {
@@ -934,10 +934,10 @@ index 5f582fdf829b9418c4238700e9cb2889af0d856a..ff6a3df2d36752606764bf0b187a2d7b
      },
      "when": {
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -980,7 +980,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1002,10 +1002,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 85a9ffaa9d4f4f007b8b4788706ca49a77fb2cd2..0ca09e0ce76e738e08cc098e8ebb2e0c22228fe7 100644
+index 5cda26f3f01bb110534fc88cbd67329157ad946b..efc31482b96cead6d1b73bb69fcef5880d411e9f 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -10138,6 +10138,26 @@
+@@ -10167,6 +10167,26 @@
          "name": "Bilancio della settimana",
          "text": "Venerdì alle 17: decisioni e punti aperti.",
          "prompt": "Riassumi la settimana: decisioni, attività chiuse e cosa è ancora aperto."
@@ -1032,7 +1032,7 @@ index 85a9ffaa9d4f4f007b8b4788706ca49a77fb2cd2..0ca09e0ce76e738e08cc098e8ebb2e0c
        }
      },
      "close": "Chiudi",
-@@ -10161,7 +10181,11 @@
+@@ -10190,7 +10210,11 @@
          "message": "Messaggio al bot di Telegram"
        },
        "slack": {
@@ -1046,10 +1046,10 @@ index 85a9ffaa9d4f4f007b8b4788706ca49a77fb2cd2..0ca09e0ce76e738e08cc098e8ebb2e0c
      },
      "when": {
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1092,7 +1092,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1114,10 +1114,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 27e6247ded80769d37a1b8eab7e2873c4aa7b0f6..9eb2e7b1b514c668d14e2df6adc30da051ac1f1d 100644
+index 3ebca6e0afd6fa0b86603631d58454e7622b0fde..348b34c72e813c4b3c88feae9c257966e0172cb7 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -9418,6 +9418,26 @@
+@@ -9443,6 +9443,26 @@
          "name": "週のまとめ",
          "text": "金曜の17時に、決定事項と未完了の項目をまとめます。",
          "prompt": "今週をまとめてください。決定事項、完了したタスク、まだ未完了のものを挙げてください。"
@@ -1144,7 +1144,7 @@ index 27e6247ded80769d37a1b8eab7e2873c4aa7b0f6..9eb2e7b1b514c668d14e2df6adc30da0
        }
      },
      "close": "閉じる",
-@@ -9441,7 +9461,11 @@
+@@ -9466,7 +9486,11 @@
          "message": "Telegramボットへのメッセージ"
        },
        "slack": {
@@ -1158,10 +1158,10 @@ index 27e6247ded80769d37a1b8eab7e2873c4aa7b0f6..9eb2e7b1b514c668d14e2df6adc30da0
      },
      "when": {
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1204,7 +1204,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1226,10 +1226,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index 2344da717ebb53d091ac00418a81dd70c6a482cc..e9073342c0b0bf882feb311163df162a5057c49d 100644
+index 90ddbfc66b306606b90ce2196978b72c4ea2ab81..2f8858b7ab4286bfd3056ebdbd83daf1200b194c 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -9415,6 +9415,26 @@
+@@ -9440,6 +9440,26 @@
          "name": "주간 정리",
          "text": "금요일 오후 5시: 결정 사항과 남은 일.",
          "prompt": "이번 주를 요약하세요. 결정 사항, 완료된 작업, 아직 남은 일을 정리하세요."
@@ -1256,7 +1256,7 @@ index 2344da717ebb53d091ac00418a81dd70c6a482cc..e9073342c0b0bf882feb311163df162a
        }
      },
      "close": "닫기",
-@@ -9438,7 +9458,11 @@
+@@ -9463,7 +9483,11 @@
          "message": "텔레그램 봇에게 온 메시지"
        },
        "slack": {
@@ -1270,10 +1270,10 @@ index 2344da717ebb53d091ac00418a81dd70c6a482cc..e9073342c0b0bf882feb311163df162a
      },
      "when": {
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1316,7 +1316,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1338,10 +1338,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 323f108210880cb174522cc8fc2f34b15ae7f3e8..29af2873c0dc95b20fa0f0d82fd5e7c143d7ac32 100644
+index 8f0f04087dac82d2f6d35e29c6ff03fc4fe03418..9cd486ee86b677901ab02cc1bb38365f02b9d10c 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -9828,6 +9828,26 @@
+@@ -9855,6 +9855,26 @@
          "name": "Weekafsluiting",
          "text": "Vrijdag om 17:00: besluiten en open punten.",
          "prompt": "Vat de week samen: besluiten, afgeronde taken en wat nog open staat."
@@ -1368,7 +1368,7 @@ index 323f108210880cb174522cc8fc2f34b15ae7f3e8..29af2873c0dc95b20fa0f0d82fd5e7c1
        }
      },
      "close": "Sluiten",
-@@ -9851,7 +9871,11 @@
+@@ -9878,7 +9898,11 @@
          "message": "Bericht aan de Telegram-bot"
        },
        "slack": {
@@ -1382,10 +1382,10 @@ index 323f108210880cb174522cc8fc2f34b15ae7f3e8..29af2873c0dc95b20fa0f0d82fd5e7c1
      },
      "when": {
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1428,7 +1428,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1450,10 +1450,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 4552a1e383ead05418194e2808c552947b23bb1d..55999b13a2d684e9772db5ef8ba812eee5ce4a2a 100644
+index fd0da9e1ff260d882605b615700d2e1c33f10c41..373ad52a64592d83a608de86b463438543e23ab8 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -10444,6 +10444,26 @@
+@@ -10475,6 +10475,26 @@
          "name": "Podsumowanie tygodnia",
          "text": "Piątek o 17:00: decyzje i otwarte sprawy.",
          "prompt": "Podsumuj tydzień: decyzje, zamknięte zadania i to, co wciąż otwarte."
@@ -1480,7 +1480,7 @@ index 4552a1e383ead05418194e2808c552947b23bb1d..55999b13a2d684e9772db5ef8ba812ee
        }
      },
      "close": "Zamknij",
-@@ -10467,7 +10487,11 @@
+@@ -10498,7 +10518,11 @@
          "message": "Wiadomość do bota w Telegramie"
        },
        "slack": {
@@ -1494,10 +1494,10 @@ index 4552a1e383ead05418194e2808c552947b23bb1d..55999b13a2d684e9772db5ef8ba812ee
      },
      "when": {
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1540,7 +1540,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1562,10 +1562,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index c6a09203d9c7a805e9adc468bfbe638f7de8fc8c..4eb064709fb38d7b4af083efaca896df1a10a676 100644
+index bc2040460eb183450dbed677e50db8ed5c52b442..a6fd592cd55eda6f0a50e9347226e8c678243513 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -10413,6 +10413,26 @@
+@@ -10444,6 +10444,26 @@
          "name": "Итоги недели",
          "text": "В пятницу в 17:00: решения и открытые вопросы.",
          "prompt": "Подведи итоги недели: решения, закрытые задачи и что ещё открыто."
@@ -1592,7 +1592,7 @@ index c6a09203d9c7a805e9adc468bfbe638f7de8fc8c..4eb064709fb38d7b4af083efaca896df
        }
      },
      "close": "Закрыть",
-@@ -10436,7 +10456,11 @@
+@@ -10467,7 +10487,11 @@
          "message": "Сообщение боту в Telegram"
        },
        "slack": {
@@ -1606,10 +1606,10 @@ index c6a09203d9c7a805e9adc468bfbe638f7de8fc8c..4eb064709fb38d7b4af083efaca896df
      },
      "when": {
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1652,7 +1652,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1674,10 +1674,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 38f0d9c49ee97839ff2ad64882d129b2c537001c..a35d72806c961766e1bf7e6f15f5599568a8b356 100644
+index 570b92c517e4a196f95759fa9503ae8943c52e33..a2667634be8ca40050f83cc6acec2f719c507ed1 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -9728,6 +9728,26 @@
+@@ -9755,6 +9755,26 @@
          "name": "Hafta kapanışı",
          "text": "Cuma saat 17'de: kararlar ve açık işler.",
          "prompt": "Haftayı özetle: kararlar, kapanan görevler ve hâlâ açık olanlar."
@@ -1704,7 +1704,7 @@ index 38f0d9c49ee97839ff2ad64882d129b2c537001c..a35d72806c961766e1bf7e6f15f55995
        }
      },
      "close": "Kapat",
-@@ -9751,7 +9771,11 @@
+@@ -9778,7 +9798,11 @@
          "message": "Telegram botuna mesaj"
        },
        "slack": {
@@ -1718,10 +1718,10 @@ index 38f0d9c49ee97839ff2ad64882d129b2c537001c..a35d72806c961766e1bf7e6f15f55995
      },
      "when": {
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1764,7 +1764,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1786,10 +1786,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index cbd5cf92442b6fc1ad7fee6d73728b4ba37e45e8..5ee9b4acd9286b4f219e1c75eed98fa66bee3822 100644
+index f9cb05f54450fa991a3f18ce9157cdbe98a69c0b..8d4bb4c0f61a34f3042661aefa58a71019b7f368 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -9461,6 +9461,26 @@
+@@ -9486,6 +9486,26 @@
          "name": "每周总结",
          "text": "周五下午 5 点：决定和待办事项。",
          "prompt": "总结这一周：做出的决定、已完成的任务，以及仍未完成的事项。"
@@ -1816,7 +1816,7 @@ index cbd5cf92442b6fc1ad7fee6d73728b4ba37e45e8..5ee9b4acd9286b4f219e1c75eed98fa6
        }
      },
      "close": "关闭",
-@@ -9484,7 +9504,11 @@
+@@ -9509,7 +9529,11 @@
          "message": "发给 Telegram 机器人的消息"
        },
        "slack": {
@@ -1830,10 +1830,10 @@ index cbd5cf92442b6fc1ad7fee6d73728b4ba37e45e8..5ee9b4acd9286b4f219e1c75eed98fa6
      },
      "when": {
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdeccc7d93fc 100644
+index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -23610,6 +23610,42 @@
+@@ -23649,6 +23649,42 @@
    "routines.presets.page.prompt": {
      "value": "Open this page: (paste the address here). If something important changed since last time, say what changed."
    },
@@ -1876,7 +1876,7 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23710,7 +23746,19 @@
+@@ -23749,7 +23785,19 @@
      "value": "Message to the Telegram bot"
    },
    "routines.event.slack.message": {
@@ -1898,10 +1898,10 @@ index 2fbf2f0df34300472c025c945fd123695fc049c3..0db38ed4b88f7f4c292ad0e9e548cdec
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 6205360662348ba667288ed424cc3f7058b80f08..c6b6c8f12f4fa4d1bb35e231ee09d748026fe9b6 100644
+index c7b0090d6a6adde9a5ec167dfdc149b8e3e2d1ab..14e7598a64065313144e722450ad9b0dc3f0ca80 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -10441,6 +10441,30 @@ export const ptBR = {
+@@ -10474,6 +10474,30 @@ export const ptBR = {
          prompt:
            "Abra esta página: (cole o endereço aqui). Se algo importante mudou desde a última vez, diga o que mudou.",
        },
@@ -1932,7 +1932,7 @@ index 6205360662348ba667288ed424cc3f7058b80f08..c6b6c8f12f4fa4d1bb35e231ee09d748
        newTask: {
          name: "Organizar tarefas novas",
          text: "Quando criarem uma tarefa, o agente confere.",
-@@ -10496,7 +10520,11 @@ export const ptBR = {
+@@ -10529,7 +10553,11 @@ export const ptBR = {
        "issue.created": "Tarefa criada no agentes",
        "deploy.succeeded": "Deploy concluído",
        "telegram.message": "Mensagem para o bot do Telegram",

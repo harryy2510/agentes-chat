@@ -74,7 +74,7 @@ index 578bc782756ff5bf70f2be5277ec03426b8e7ec2..b7b037e3665a2db839bc177ce6b51ecf
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index fcabf5697a41a6811857869c1ebd503867dfe50a..1d8794835720c37d298920d0894e73de874370e0 100644
+index 6977d4d1e6989eb994027a6ecbc221a0e9698cc1..0194fb4b39c182454c99dcf175d4592b5edd8dac 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
 @@ -5046,7 +5046,11 @@ export type RoutineEvent =
@@ -506,7 +506,7 @@ index 9d8f027f0918f152cb075b1a570bc71ca56803bc..a5fbb45d284ec94f8da83b663e5f75fb
    expect(m.features.agent_view.suggested_prompts.length).toBeLessThanOrEqual(4);
  });
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 06108bf99aff458d0922cab970e5d7b5ea41e0b5..aaef3d5d955ae5a4c41a74438cfc550d3872f2f2 100644
+index 0a1f0c876d5292a438fe9424aa8b1f126e8f99a8..449fb74fee021932f66ba502dc4de505cadfc831 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
 @@ -10631,6 +10631,30 @@ export const en = {
@@ -554,7 +554,7 @@ index 06108bf99aff458d0922cab970e5d7b5ea41e0b5..aaef3d5d955ae5a4c41a74438cfc550d
      when: { event: "When: {{event}}" },
      /** A GitHub pull request routine's filters, under its event in the form. */
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 17b9a378cb0a8498f1ee50785e560fcf22aa8658..6549847a191d76e905b2e4b2bd00e9e04d547d2a 100644
+index 699911fd6df483516d205fd831687197b4f9b8ce..bf63c7122d85e167d0c26c1ba9f6928ca8dd373f 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
 @@ -9814,6 +9814,26 @@
@@ -598,7 +598,7 @@ index 17b9a378cb0a8498f1ee50785e560fcf22aa8658..6549847a191d76e905b2e4b2bd00e9e0
      },
      "when": {
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
 @@ -23649,6 +23649,42 @@
@@ -666,7 +666,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 4df9fc3e92d61517eaf5a42eb7807d40a5170361..0badc310926cc94ae65ccb4df55aed17290ecbd9 100644
+index edcb7a5de32557222724630159960a20804f558d..adb1b4a56e1049da7a50b25673615340502ac91b 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
 @@ -10101,6 +10101,26 @@
@@ -710,7 +710,7 @@ index 4df9fc3e92d61517eaf5a42eb7807d40a5170361..0badc310926cc94ae65ccb4df55aed17
      },
      "when": {
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
 @@ -23649,6 +23649,42 @@
@@ -778,7 +778,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index ddcb07848835afdd03b241f213af4040c79bc65d..c545c0ce66da90b51a0de284c5c34b8a740e606c 100644
+index 4cad365d92f814308bedc1ee6687bf8d841f0846..75e7f4c83a4a52a7aacb2ccbe54cab2aff65eb91 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
 @@ -10154,6 +10154,26 @@
@@ -822,7 +822,7 @@ index ddcb07848835afdd03b241f213af4040c79bc65d..c545c0ce66da90b51a0de284c5c34b8a
      },
      "when": {
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
 @@ -23649,6 +23649,42 @@
@@ -890,7 +890,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 6c904ec49d90da36b7d87129f83ac690a3ed5482..c31f0e63f9005749f9f5e58a9a0f5b71ad11a17d 100644
+index a83fc7c29afe69dbe094a3f49f8c2a2e15973637..1b75db4ed09cf967d7c2332165c18acc4112d87a 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
 @@ -9487,6 +9487,26 @@
@@ -934,7 +934,7 @@ index 6c904ec49d90da36b7d87129f83ac690a3ed5482..c31f0e63f9005749f9f5e58a9a0f5b71
      },
      "when": {
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
 @@ -23649,6 +23649,42 @@
@@ -1002,7 +1002,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 5cda26f3f01bb110534fc88cbd67329157ad946b..efc31482b96cead6d1b73bb69fcef5880d411e9f 100644
+index 452f262f1a1d33952623dc4e3928940e1cad6b20..6a81ce5b065f922564bdee395fb7f983a5f9b734 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
 @@ -10167,6 +10167,26 @@
@@ -1046,7 +1046,7 @@ index 5cda26f3f01bb110534fc88cbd67329157ad946b..efc31482b96cead6d1b73bb69fcef588
      },
      "when": {
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
 @@ -23649,6 +23649,42 @@
@@ -1114,7 +1114,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 3ebca6e0afd6fa0b86603631d58454e7622b0fde..348b34c72e813c4b3c88feae9c257966e0172cb7 100644
+index 06a6496273337b1192601fd1b8d7fce9e1197b17..8e3108cdd785393120473e69fc15c3bb5acfa192 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
 @@ -9443,6 +9443,26 @@
@@ -1158,7 +1158,7 @@ index 3ebca6e0afd6fa0b86603631d58454e7622b0fde..348b34c72e813c4b3c88feae9c257966
      },
      "when": {
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
 @@ -23649,6 +23649,42 @@
@@ -1226,7 +1226,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index 90ddbfc66b306606b90ce2196978b72c4ea2ab81..2f8858b7ab4286bfd3056ebdbd83daf1200b194c 100644
+index 71c3421bdde9b8594888dfccc5810cde99ab2523..aeb8f6391830bf220be9c8510f091053f8529bc9 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
 @@ -9440,6 +9440,26 @@
@@ -1270,7 +1270,7 @@ index 90ddbfc66b306606b90ce2196978b72c4ea2ab81..2f8858b7ab4286bfd3056ebdbd83daf1
      },
      "when": {
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
 @@ -23649,6 +23649,42 @@
@@ -1338,7 +1338,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 8f0f04087dac82d2f6d35e29c6ff03fc4fe03418..9cd486ee86b677901ab02cc1bb38365f02b9d10c 100644
+index 19b9fd39e6c473380248711a094cb11aea72dc10..7695dd6a5eab6b4ec394805d6b954d897171f6e7 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
 @@ -9855,6 +9855,26 @@
@@ -1382,7 +1382,7 @@ index 8f0f04087dac82d2f6d35e29c6ff03fc4fe03418..9cd486ee86b677901ab02cc1bb38365f
      },
      "when": {
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
 @@ -23649,6 +23649,42 @@
@@ -1450,7 +1450,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index fd0da9e1ff260d882605b615700d2e1c33f10c41..373ad52a64592d83a608de86b463438543e23ab8 100644
+index 36247a6e777a8abe22474955aac7a22bcf6ac89c..464a2c86027cc1fd460c4fb9e8ac4cdd7112bf02 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
 @@ -10475,6 +10475,26 @@
@@ -1494,7 +1494,7 @@ index fd0da9e1ff260d882605b615700d2e1c33f10c41..373ad52a64592d83a608de86b4634385
      },
      "when": {
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
 @@ -23649,6 +23649,42 @@
@@ -1562,7 +1562,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index bc2040460eb183450dbed677e50db8ed5c52b442..a6fd592cd55eda6f0a50e9347226e8c678243513 100644
+index f3c437b67d967bd1611ef72a7f9e1aeda9b7a792..6a53f6b0f64733889823c1994fecbb7a898054d7 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
 @@ -10444,6 +10444,26 @@
@@ -1606,7 +1606,7 @@ index bc2040460eb183450dbed677e50db8ed5c52b442..a6fd592cd55eda6f0a50e9347226e8c6
      },
      "when": {
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
 @@ -23649,6 +23649,42 @@
@@ -1674,7 +1674,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 570b92c517e4a196f95759fa9503ae8943c52e33..a2667634be8ca40050f83cc6acec2f719c507ed1 100644
+index 06c1c19c33da3bc6d576a24eae76ca02510df2f5..9d631e2f71a3940c41d258baaf5fc610219a5601 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
 @@ -9755,6 +9755,26 @@
@@ -1718,7 +1718,7 @@ index 570b92c517e4a196f95759fa9503ae8943c52e33..a2667634be8ca40050f83cc6acec2f71
      },
      "when": {
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
 @@ -23649,6 +23649,42 @@
@@ -1786,7 +1786,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index f9cb05f54450fa991a3f18ce9157cdbe98a69c0b..8d4bb4c0f61a34f3042661aefa58a71019b7f368 100644
+index c974f6f9b08454d416f0a948ad75c7e56152140f..c972697231bc1427f40a24504e040a93068da090 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
 @@ -9486,6 +9486,26 @@
@@ -1830,7 +1830,7 @@ index f9cb05f54450fa991a3f18ce9157cdbe98a69c0b..8d4bb4c0f61a34f3042661aefa58a710
      },
      "when": {
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b477817a997 100644
+index 54090e49521f04acbc28c74369026aa456cac34b..4b44311b87a8277e92d521c50a9e93a720682396 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
 @@ -23649,6 +23649,42 @@
@@ -1898,7 +1898,7 @@ index 6a24d03ed42505566fe088a3d8a250df12fbcbd3..3b40c903b7c624e1c64289227db68b47
    "routines.when.event": {
      "value": "When: {{event}}"
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index c7b0090d6a6adde9a5ec167dfdc149b8e3e2d1ab..14e7598a64065313144e722450ad9b0dc3f0ca80 100644
+index 6793697a9f8793cf47fa3ede5e307c5bfd54667f..ba3e326e68f4fcadadcc53409139681100c213f0 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
 @@ -10474,6 +10474,30 @@ export const ptBR = {

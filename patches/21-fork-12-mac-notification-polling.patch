@@ -10,10 +10,10 @@ Source: harryy2510/agentes-chat#12 at 572a304ce2
  1 file changed, 88 insertions(+)
 
 diff --git a/apps/desktop/src-tauri/src/main_window.rs b/apps/desktop/src-tauri/src/main_window.rs
-index 2ddd993a9b496c8aa48e28ded0897ee8937de0fc..d10a5470f799e721df4ae5ed7968356b22221848 100644
+index 95beac341d1f9e86c605489a7a508e2f2a42845d..1b7ba611f42d653144f2d42a8e3b6e1c1a56f907 100644
 --- a/apps/desktop/src-tauri/src/main_window.rs
 +++ b/apps/desktop/src-tauri/src/main_window.rs
-@@ -1292,6 +1292,78 @@ pub fn notice(app: &AppHandle, title: &str, body: &str, url: Url) {
+@@ -1300,6 +1300,78 @@ pub fn notice(app: &AppHandle, title: &str, body: &str, url: Url) {
  /// The notifications' Stop button (`stop_from_notices`).
  const STOP_ACTIONS: &str = "device-stop";
  
@@ -92,7 +92,7 @@ index 2ddd993a9b496c8aa48e28ded0897ee8937de0fc..d10a5470f799e721df4ae5ed7968356b
  /// `stop`: the server, workspace and phone a Stop button takes back, labelled in the app's language (none before
  /// the labels arrived).
  fn show_notice(app: &AppHandle, title: &str, body: &str, url: Url, stop: Option<Value>) {
-@@ -1303,6 +1375,8 @@ fn show_notice(app: &AppHandle, title: &str, body: &str, url: Url, stop: Option<
+@@ -1311,6 +1383,8 @@ fn show_notice(app: &AppHandle, title: &str, body: &str, url: Url, stop: Option<
              return;
          }
      }
@@ -101,7 +101,7 @@ index 2ddd993a9b496c8aa48e28ded0897ee8937de0fc..d10a5470f799e721df4ae5ed7968356b
      let mut builder = app.notification().builder().title(title).body(body).extra("url", url.as_str());
      if let (Some(stop), Some(label)) = (stop, crate::menus::labels(app).get("notifyStop").cloned()) {
          let stop_type = ActionType::builder(STOP_ACTIONS).actions(vec![Action::builder("stop", label).build()]).build();
-@@ -1357,6 +1431,9 @@ fn tapped_page(url: Option<&Value>) -> Option<Url> {
+@@ -1365,6 +1439,9 @@ fn tapped_page(url: Option<&Value>) -> Option<Url> {
  /// The main window came to the front: the other servers' workspaces are read again. Its page stays as it was, even
  /// when a notification came meanwhile: only that notification's click opens its page.
  pub fn focused(app: &AppHandle) {
@@ -111,7 +111,7 @@ index 2ddd993a9b496c8aa48e28ded0897ee8937de0fc..d10a5470f799e721df4ae5ed7968356b
      keep_lights(app);
      crate::workspaces::on_focus(app);
      // Brought forward by a notification of the server here: the popover says what happened and how to fix it.
-@@ -1981,4 +2058,15 @@ mod tests {
+@@ -1989,4 +2066,15 @@ mod tests {
          assert!(!notice_fits(&mut sent, at + Duration::from_secs(10)), "60 an hour");
          assert!(notice_fits(&mut sent, start + Duration::from_secs(3601)), "an hour later the oldest is gone");
      }

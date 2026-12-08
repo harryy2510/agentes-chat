@@ -73,10 +73,10 @@ index ca61cca6951115b697dfb0aa970dd29bdd6890b3..20a78f919d72c7059ec84ac600fc87eb
      expect(say(run({ status: "reported", code: "auto_report" })).key).toBe("routines.outcome.reported");
      expect(say(run({ status: "silent" })).key).toBe("routines.outcome.silent");
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index 8f2bcc0cc6237bfa0d8984366eca2c4faa0bc8e7..9c35690d656f8f0e850ff2dd81fc974b20cad0a3 100644
+index bdebf1ba46bac29a843b9e80112f25991856a1a7..5c22ed49c09b3aedacaafaf3305fe0de473b06f7 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -358,7 +358,13 @@ import {
+@@ -364,7 +364,13 @@ import {
  import { seatState } from "./right-hand-seats";
  import { routineBriefOf } from "./routine-brief";
  import { missStaleRoutineRun, routineRunWaitingForComputer, routineRunWaitingForPlan } from "./routine-firing";
@@ -91,7 +91,7 @@ index 8f2bcc0cc6237bfa0d8984366eca2c4faa0bc8e7..9c35690d656f8f0e850ff2dd81fc974b
  import {
    ACTIVE_RUN_STATUSES,
    personAmong,
-@@ -1972,7 +1978,9 @@ async function executeRunInner(
+@@ -1977,7 +1983,9 @@ async function executeRunInner(
        error: reason,
        ...(brainFailure ? { failure: brainFailure } : {}),
      });
@@ -103,10 +103,10 @@ index 8f2bcc0cc6237bfa0d8984366eca2c4faa0bc8e7..9c35690d656f8f0e850ff2dd81fc974b
      await finished("failed", reason);
      // An archived agent answers nobody, nor does a paused workspace or agent; any other failure leaves the
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 10169667de24d18f942f62d2c3dc916b3e51ce66..1f06de6ecf1714e35a2feb3b3d5a30b1fde3a038 100644
+index eec02ed052a807300b367b22e6e98ddca98cd7fa..bf34e7d35abdd4aeecc205961db5bb1bb5587e8a 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -121,7 +121,7 @@ import {
+@@ -122,7 +122,7 @@ import {
    type ScheduleRule,
  } from "./rrule";
  import { runState } from "./run-state";
@@ -115,7 +115,7 @@ index 10169667de24d18f942f62d2c3dc916b3e51ce66..1f06de6ecf1714e35a2feb3b3d5a30b1
  import { describeWhen, parseSchedule, readSchedule, type ScheduleParse } from "./schedule";
  import { assertCanWork, closedRefusal, deletionPending, orgStanding, standingRefusal } from "./standing";
  import { alwaysAsks } from "./tools/gateway";
-@@ -298,7 +298,10 @@ export interface RoutineRunView {
+@@ -299,7 +299,10 @@ export interface RoutineRunView {
    id: string;
    at: string;
    status: RoutineRunStatus;
@@ -127,7 +127,7 @@ index 10169667de24d18f942f62d2c3dc916b3e51ce66..1f06de6ecf1714e35a2feb3b3d5a30b1
    code: string | null;
    codeParams?: Record<string, string>;
    /** Its record or report, cut in `recentRuns`; '' when the viewer may not see what routines read. */
-@@ -760,6 +763,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+@@ -761,6 +764,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
        link: null,
        finishedAt: null,
      };
@@ -138,7 +138,7 @@ index 10169667de24d18f942f62d2c3dc916b3e51ce66..1f06de6ecf1714e35a2feb3b3d5a30b1
    return {
      id: run.id,
      at: run.at.toISOString(),
-@@ -768,15 +775,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+@@ -769,15 +776,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
      code: cause
        ? cause.errorCode.replace(/^run\./, "")
        : status !== "waiting"
@@ -158,7 +158,7 @@ index 10169667de24d18f942f62d2c3dc916b3e51ce66..1f06de6ecf1714e35a2feb3b3d5a30b1
      brain: run.brain,
      link: link && run.messageId ? { ...link, messageId: run.messageId } : null,
 diff --git a/packages/engine/src/runs.ts b/packages/engine/src/runs.ts
-index 270d1688ee13a84efc2a093d5a86b3cc3afb7f7b..1221c027b52afe9c43b9d2f35b12a22375dc6f85 100644
+index b3b299646dd52941d5f1e86868fe717124399f19..6bb39c17b527845d08dbe4004fdb7a09118bc944 100644
 --- a/packages/engine/src/runs.ts
 +++ b/packages/engine/src/runs.ts
 @@ -479,6 +479,27 @@ export function runErrorDetail(error: string | null | undefined): {
@@ -190,10 +190,10 @@ index 270d1688ee13a84efc2a093d5a86b3cc3afb7f7b..1221c027b52afe9c43b9d2f35b12a223
  export function providerFailure(error: string | null | undefined) {
    const detail = runErrorDetail(error);
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index 6ba2a29c725a5d84e9729ebf0eb8b89955f0dcc8..96d6f34c0b51b453236385c049562599a9fb4e78 100644
+index 795336d16af4e7cb4f13f7c9fd30ef3c01a708fc..a1519b8944c3038eaf0e019ca61486adfee95708 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
-@@ -49,6 +49,7 @@ import { RUN_APPROVED_ACTION } from "./tools/gateway";
+@@ -52,6 +52,7 @@ import { RUN_APPROVED_ACTION } from "./tools/gateway";
  import { approvalsLevelOf, WHY_MAX_CHARS, WHY_MIN_CHARS } from "./tools/run-policy";
  import { hasScope } from "./tools/scopes";
  import type { AheadRequest, ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
@@ -201,7 +201,7 @@ index 6ba2a29c725a5d84e9729ebf0eb8b89955f0dcc8..96d6f34c0b51b453236385c049562599
  
  export const SCHEDULE_SCOPE = "schedule:write";
  
-@@ -289,11 +290,21 @@ function needsText(r: RoutineView) {
+@@ -341,11 +342,21 @@ function needsText(r: RoutineView) {
    return ` It can't run yet: no ${name} webhook sends this workspace its events, so nothing starts it. Tell the person what it needs: someone who manages connectors opens this routine in Rotinas and follows the ${name} webhook steps shown there. Until then it never runs; if they'd rather not wait, offer a schedule that checks instead.`;
  }
  

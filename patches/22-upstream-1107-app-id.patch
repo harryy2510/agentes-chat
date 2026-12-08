@@ -16,10 +16,10 @@ Source: agentes-chat/agentes-chat#1107 at 03e650562c, as is
  2 files changed, 8 insertions(+), 2 deletions(-)
 
 diff --git a/apps/mobile/README.md b/apps/mobile/README.md
-index 27bf098e49523e4f9920c7e8c70e01880af6e800..59de41cfb16f1ce60774b4553dbf0e7221553c4a 100644
+index f69f53a8508473378e8818f2f2702681507c5f94..150eb742a0ccdaf213a38982ed3aff39cede1870 100644
 --- a/apps/mobile/README.md
 +++ b/apps/mobile/README.md
-@@ -103,6 +103,7 @@ on expo.dev (EAS environment variables) for EAS:
+@@ -109,6 +109,7 @@ on expo.dev (EAS environment variables) for EAS:
  | `APPLE_TEAM_ID` | The Apple team that signs the iOS app and its share extension (the iOS workflow's secret). | none |
  | `IOS_BUILD_NUMBER` | The build's number on iOS (the iOS workflow's run). | from the config |
  | `APP_VARIANT` | `development` / `preview` / `production`: name and bundle id suffix, so all three install side by side. | `production` |
@@ -28,7 +28,7 @@ index 27bf098e49523e4f9920c7e8c70e01880af6e800..59de41cfb16f1ce60774b4553dbf0e72
  Why the API URL must equal the public URL: React Native's WebSocket adds an `Origin` derived from the URL
  (`wss://host` → `https://host`). The server accepts a request without `Origin` that carries
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index bdc86b1c354303799c3a1a085d06ea302852e6e3..4ec287690a7af48988e6462629f5914d3ff90baa 100644
+index e2c127be57badf08c82ad09f80b8d3eb3d4289ea..0e8bdd045b1dceaa563140934fe2bc1083339592 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -12,6 +12,10 @@ import versions from "./versions.json";

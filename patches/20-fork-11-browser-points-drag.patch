@@ -312,10 +312,10 @@ index ea1d3d2fccab3ce73b0c883416dba6a11aa8cf55..a9903227fbe462fad03c6a8fbd585904
          try {
            commands = actionCommands(action, options.secretSite ?? (() => null));
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 5286d2c6a363e4853e772877296364de67495a93..3f44443f8de350a4b2c7f89d49e98bdad7597661 100644
+index 4c1aebc8000fce0c33fa35ed2fdaace29ca6db9c..4d178c4f8c209caba2c21a5713e67c1bc209f3aa 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -653,10 +653,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
+@@ -657,10 +657,10 @@ const TRAIL_TOOL: Record<ScreenVerb, BrowserToolName | "browser_focus"> = {
    back: "browser_back",
    read: "browser_read",
    focus: "browser_focus",
@@ -328,7 +328,7 @@ index 5286d2c6a363e4853e772877296364de67495a93..3f44443f8de350a4b2c7f89d49e98bda
    type: "browser_type",
  };
  
-@@ -696,10 +696,14 @@ const targetProp = {
+@@ -701,10 +701,14 @@ const targetProp = {
    maxLength: 500,
  } as const;
  
@@ -344,7 +344,7 @@ index 5286d2c6a363e4853e772877296364de67495a93..3f44443f8de350a4b2c7f89d49e98bda
  } as const;
  
  const VERBS: readonly ScreenVerb[] = [
-@@ -718,6 +722,8 @@ const VERBS: readonly ScreenVerb[] = [
+@@ -723,6 +727,8 @@ const VERBS: readonly ScreenVerb[] = [
    "wait",
    "back",
    "read",
@@ -353,7 +353,7 @@ index 5286d2c6a363e4853e772877296364de67495a93..3f44443f8de350a4b2c7f89d49e98bda
  ];
  
  /** One step of `browser_do`. */
-@@ -727,7 +733,13 @@ const STEP_SCHEMA: JsonSchema = {
+@@ -732,7 +738,13 @@ const STEP_SCHEMA: JsonSchema = {
      do: { type: "string", enum: [...VERBS] },
      target: {
        ...targetProp,
@@ -368,7 +368,7 @@ index 5286d2c6a363e4853e772877296364de67495a93..3f44443f8de350a4b2c7f89d49e98bda
      },
      url: { type: "string", description: "`open`: the full address (https://…).", maxLength: 2048 },
      text: {
-@@ -1639,7 +1651,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
+@@ -1644,7 +1656,7 @@ export function createBrowserToolSource(deps: BrowserToolDeps): ToolSource & {
  
    const targetSchema = (more: Record<string, JsonSchema> = {}, required: string[] = []): JsonSchema => ({
      type: "object",
@@ -535,7 +535,7 @@ index 9ee459f4686530b07084eb6afc4453e9b9e3cd73..2c16667fff6a7ec1a8661d5dfbbcc7d1
        out = await perform(found);
      }
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 4a7f13d38cae7275be21736fb2d6ed76dd299aca..945872799c77df1670b83cd7196591532d99c672 100644
+index 8cc2b69314e0f1681ae8d30e28bd9fae7ba9ef15..b4fcdbe45ba46e8063d5be69143a0ad3b437e354 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -49,9 +49,11 @@ import {

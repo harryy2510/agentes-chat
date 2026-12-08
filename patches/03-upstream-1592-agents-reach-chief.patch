@@ -16,10 +16,10 @@ Source: agentes-chat/agentes-chat#1592 at 7849fa2e3c, as is
  7 files changed, 107 insertions(+), 8 deletions(-)
 
 diff --git a/packages/engine/src/ai-status.ts b/packages/engine/src/ai-status.ts
-index 9841ecfd31f589a0a63b4ce0c8de3031412a7f57..e690e1a01543f337990798bd6c94b8e3a7e0bd63 100644
+index 81ff43e5967972dd58f86008c1af118bdfdd8674..72e9c4f87614f38d11d21258ccc79780df0ae52d 100644
 --- a/packages/engine/src/ai-status.ts
 +++ b/packages/engine/src/ai-status.ts
-@@ -345,8 +345,11 @@ export async function orgAiStatus(deps: AiStatusDeps, orgId: string, viewer?: st
+@@ -369,8 +369,11 @@ export async function orgAiStatus(deps: AiStatusDeps, orgId: string, viewer?: st
    return { any: states.some((s) => s.state !== "no_ai"), agents: states };
  }
  
@@ -33,7 +33,7 @@ index 9841ecfd31f589a0a63b4ce0c8de3031412a7f57..e690e1a01543f337990798bd6c94b8e3
    const rows =
      agentIds.length === 0
        ? []
-@@ -356,7 +359,11 @@ export async function agentAiStates(deps: AiStatusDeps, orgId: string, agentIds:
+@@ -380,7 +383,11 @@ export async function agentAiStates(deps: AiStatusDeps, orgId: string, agentIds:
            .where(
              and(eq(schema.agents.orgId, orgId), inArray(schema.agents.id, agentIds), isNull(schema.agents.archivedAt)),
            );
@@ -62,10 +62,10 @@ index 2ae436de04d4b83b2eb1237ae4a8c662d7a7eb5a..f8789f7c900b07caa2a2213fb4adb0bb
        refused: refuse(`@${handle} has no AI connected yet, so it can't answer. An owner can connect one on its page.`),
      };
 diff --git a/packages/engine/src/context.ts b/packages/engine/src/context.ts
-index 048bc9937fa292b763de152b048b811942d674c2..635f1303d9a5ae31610447d725db205efad901d3 100644
+index f138080b937003d970b59a4a56e1d2a096a5a1bf..be6c4ac8d5ce537beaa5c1eac77fbc62f70f95ee 100644
 --- a/packages/engine/src/context.ts
 +++ b/packages/engine/src/context.ts
-@@ -731,10 +731,11 @@ export async function teammatesNowAgain(
+@@ -752,10 +752,11 @@ export async function teammatesNowAgain(
    deps: Omit<AiStatusDeps, "db"> & { db: Database },
    orgId: string,
    system: ContextBlock[],
@@ -78,7 +78,7 @@ index 048bc9937fa292b763de152b048b811942d674c2..635f1303d9a5ae31610447d725db205e
    return text ? system.map((b) => (b === block ? { ...b, text } : b)) : system.filter((b) => b !== block);
  }
  
-@@ -1217,9 +1218,11 @@ export async function buildRunContext(
+@@ -1319,9 +1320,11 @@ export async function buildRunContext(
      ...others.map((m) => ({ id: m.agentId as string, handle: m.agentHandle as string })),
      ...(named.length > TEAM_IN_PROMPT ? [] : named.map((a) => ({ id: a.id, handle: a.handle }))),
    ];
@@ -92,10 +92,10 @@ index 048bc9937fa292b763de152b048b811942d674c2..635f1303d9a5ae31610447d725db205e
    const otherAgents = others
      .map((m) => {
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index c5bbf573c564fd96378c3026037e1cc738c57ec0..8f2bcc0cc6237bfa0d8984366eca2c4faa0bc8e7 100644
+index 57e67341ff5c95213886f969a6c62a6c825aaa7f..bdebf1ba46bac29a843b9e80112f25991856a1a7 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -2897,7 +2897,8 @@ async function executeRunInner(
+@@ -2879,7 +2879,8 @@ async function executeRunInner(
    // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
    if (transcript) {
      const ai = { db, gateway: deps.gateway, machines: deps.machines };
@@ -106,10 +106,10 @@ index c5bbf573c564fd96378c3026037e1cc738c57ec0..8f2bcc0cc6237bfa0d8984366eca2c4f
    if (!transcript) {
      const contextDeps = deps.context;
 diff --git a/packages/engine/src/team.ts b/packages/engine/src/team.ts
-index d3c2f0ee5647dd2d6c7a6388a1b58e9d42273072..4572e3f6ad347e7c9ab0dbf94408f52ae31a9ed3 100644
+index 85fb162d784df6d0fa4e75cd8f79ce1421801166..b082350126f29349479f76dafceb1ae53044e861 100644
 --- a/packages/engine/src/team.ts
 +++ b/packages/engine/src/team.ts
-@@ -541,11 +541,12 @@ export async function teammatesNowPrompt(
+@@ -555,11 +555,12 @@ export async function teammatesNowPrompt(
    deps: Omit<AiStatusDeps, "db"> & { db: Database },
    orgId: string,
    listed: { id: string; handle: string }[],

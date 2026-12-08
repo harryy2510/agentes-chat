@@ -53,7 +53,7 @@ index 902ce425a28ce8b3f8b5e55bcbdc5d460ba22e1d..ebc0e413186085cac97e61ec645d14eb
    expect(unit).toContain("Description=agentes.chat runner (connected computer)");
    // The server's own computer as a user unit: the setup's simple mode (ADR 0153 §5).
 diff --git a/apps/server/test/runner/system-mode.test.ts b/apps/server/test/runner/system-mode.test.ts
-index cf45cdab09390c3f1bf025807333ad48ce62f0cb..b56e4bc459cd6297b09bf6e4748f21058dbf0364 100644
+index fa498e071687a242a8a3e5197006c17354742ca5..96ba14e1cb62cfb93cdce1c9d5727bb50df0b122 100644
 --- a/apps/server/test/runner/system-mode.test.ts
 +++ b/apps/server/test/runner/system-mode.test.ts
 @@ -75,6 +75,8 @@ test("the system unit: root, from boot, a PATH root owns, and tasks outlive a re
@@ -66,7 +66,7 @@ index cf45cdab09390c3f1bf025807333ad48ce62f0cb..b56e4bc459cd6297b09bf6e4748f2105
    // No User=: systemd runs a system unit as root.
    expect(unit).not.toContain("User=");
 diff --git a/docs/adr/0025-connected-computers.md b/docs/adr/0025-connected-computers.md
-index 306f1b1b01ff4fa7fe8c916f0376a0e46c0d265a..9d778fc9cf27e41fc6efba441feefdb051a18e80 100644
+index 20c3b51bf54cd803842b641e08cfffa14fe7a732..d94cb99c2941b70715fc566b674c38a9dcc9052e 100644
 --- a/docs/adr/0025-connected-computers.md
 +++ b/docs/adr/0025-connected-computers.md
 @@ -108,7 +108,7 @@ Runner protocol 4 (`TASKS_PROTOCOL`, runner 0.4.0) adds work that outlives a req

@@ -50,10 +50,10 @@ Source: harryy2510/agentes-chat#4 at 241adafece (its own commits on top of #2); 
  create mode 100644 packages/db/migrations/0398_routine_event_channel.sql
 
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
-index 89835cf07f2a3703ef626f1ea066a5bdde726cfe..f56bc702a447e95cd0eec69b70cd53e3fa24190e 100644
+index 128fa6f1524d086a2644883d152347ac95bd967f..88b2861ec95e44e7a7a0b56494cec5e69975588c 100644
 --- a/apps/mobile/src/features/routines/logic.ts
 +++ b/apps/mobile/src/features/routines/logic.ts
-@@ -39,6 +39,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -40,6 +40,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "slack.mention",
    "slack.channel_message",
    "slack.reaction",
@@ -89,10 +89,10 @@ index e376ee07903f51e7f03c49a80aafcf00b1199ddf..e6fc40bd2d89f7b8e603ef6d91e8cd01
      type: z.literal("once"),
      at: z.iso.datetime({ offset: true }),
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b8d25bf85 100644
+index b7b037e3665a2db839bc177ce6b51ecf3d33ee31..8de0902a930b2e16a8da21d1612d4fe8ee3c3ac6 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -183,6 +183,14 @@ import { useToast } from "@/lib/toast";
+@@ -185,6 +185,14 @@ import { useToast } from "@/lib/toast";
  import "./issues.css";
  import "./routines.css";
  
@@ -107,7 +107,7 @@ index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b
  export const ROUTINE_EVENTS: RoutineEvent[] = [
    "sentry.issue_created",
    "github.pr_opened",
-@@ -197,6 +205,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -199,6 +207,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "slack.mention",
    "slack.channel_message",
    "slack.reaction",
@@ -115,7 +115,7 @@ index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b
  ];
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
-@@ -2690,6 +2699,9 @@ function RoutineDialog({
+@@ -2694,6 +2703,9 @@ function RoutineDialog({
    );
    const [capOk, setCapOk] = useState(true);
    const githubEvent = kind === "event" && isGitHubPrEvent(event);
@@ -125,7 +125,7 @@ index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b
    // When it posts.
    const [report, setReport] = useState<RoutineReport>(routine?.report ?? "when_new");
    const say = useSay();
-@@ -2781,7 +2793,12 @@ function RoutineDialog({
+@@ -2785,7 +2797,12 @@ function RoutineDialog({
          : kind === "email"
            ? emailTrigger()
            : kind === "event"
@@ -139,7 +139,7 @@ index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b
              : once
                ? {
                    type: "once",
-@@ -2821,7 +2838,8 @@ function RoutineDialog({
+@@ -2825,7 +2842,8 @@ function RoutineDialog({
              : kind === "event"
                ? r.trigger.type !== "event" ||
                  r.trigger.event !== event ||
@@ -149,7 +149,7 @@ index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b
                : once
                  ? r.trigger.type !== "once" ||
                    JSON.stringify(trigger()) !== JSON.stringify({ type: "once", at: r.trigger.at, timezone: savedZone })
-@@ -3126,6 +3144,25 @@ function RoutineDialog({
+@@ -3133,6 +3151,25 @@ function RoutineDialog({
                  {githubEvent && (
                    <GitHubRoutineFilters event={event} value={github} onChange={setGithub} onCapValid={setCapOk} />
                  )}
@@ -176,10 +176,10 @@ index 0dddfd6668101c89c2b58df6e1a3d6eee607d217..1a808931007c5a20fab1aa3196bc870b
                  {kind === "event" && eventWebhook(event) && !githubEvent && (
                    <EventWebhookSetup provider={eventWebhook(event) ?? "github"} />
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index 1fc1d8526ccd7e50422e2ea498aa9f600e5e4d8b..4cbcaaafa5be67ac66dfc09ce01939d25bf3fd87 100644
+index 0194fb4b39c182454c99dcf175d4592b5edd8dac..90682de84e14e03c20ce8f377025c83fc772fb4d 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -4992,7 +4992,8 @@ export type RoutineEvent =
+@@ -5050,7 +5050,8 @@ export type RoutineEvent =
    | "slack.dm"
    | "slack.mention"
    | "slack.channel_message"
@@ -189,7 +189,7 @@ index 1fc1d8526ccd7e50422e2ea498aa9f600e5e4d8b..4cbcaaafa5be67ac66dfc09ce01939d2
  
  /** Which pull requests and comments fire a GitHub pull request routine (the engine's `GitHubRoutineFilter`). */
  export interface GitHubRoutineFilter {
-@@ -5048,8 +5049,8 @@ export type RoutineTrigger =
+@@ -5106,8 +5107,8 @@ export type RoutineTrigger =
        timezone: string;
        description: string;
      }
@@ -200,7 +200,7 @@ index 1fc1d8526ccd7e50422e2ea498aa9f600e5e4d8b..4cbcaaafa5be67ac66dfc09ce01939d2
    /** A one-off (reminders, "amanhã às 9h"): fires once at `at`, then the routine is inactive. */
    | { type: "once"; at: string; timezone: string; description: string }
    | RoutineEmailTrigger
-@@ -5343,7 +5344,7 @@ export interface RoutineInput {
+@@ -5401,7 +5402,7 @@ export interface RoutineInput {
    trigger:
      | { type: "schedule"; phrase: string; timezone?: string }
      | { type: "schedule"; rule: ApiRule }
@@ -210,10 +210,10 @@ index 1fc1d8526ccd7e50422e2ea498aa9f600e5e4d8b..4cbcaaafa5be67ac66dfc09ce01939d2
      | Omit<RoutineEmailTrigger, "status">
      | { type: "webhook"; methods?: RoutineHookMethod[]; groupBy?: string | null }
 diff --git a/packages/client/src/lib/errors.ts b/packages/client/src/lib/errors.ts
-index af5ccfbab38bcddbb9eac8b4be5bdb717e65ef13..ff5761d46fa58d03b0e8f256b6a4a7befde1d69c 100644
+index 63ad7dbe8cffeae5ab4425e42b5cadf789010308..87c3fdacf232b49acb47f0c5ccb227b2dcd080d0 100644
 --- a/packages/client/src/lib/errors.ts
 +++ b/packages/client/src/lib/errors.ts
-@@ -270,6 +270,7 @@ const KNOWN = {
+@@ -273,6 +273,7 @@ const KNOWN = {
    "routine.agent_not_in_channel": "errors.routine.agentNotInChannel",
    "routine.github_repo_invalid": "errors.routine.githubRepoInvalid",
    "routine.github_author_invalid": "errors.routine.githubAuthorInvalid",
@@ -249,7 +249,7 @@ index 0000000000000000000000000000000000000000..d0bb829282bc51a60b616fec1461e10b
 +ALTER TABLE "routines" ADD COLUMN IF NOT EXISTS "event_channel" text;
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index f6c6dba1b0c5810ee958e21fed6bbe136cf13f40..53e123b192a56da0b6c34dc76972247e3d33e064 100644
+index fe85200c6d088ba19178917389308695f7c614a2..074737017588e4ca0f85022e166f0a33e0805f7c 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
 @@ -2756,33 +2756,40 @@
@@ -311,10 +311,10 @@ index 4310e7117ddb21c1a11b4e5f76bb02d7e010847d..0562fbb39a289e18076ccfc8d09f47f6
      rule: jsonb().$type<Record<string, unknown>>(),
      active: boolean().notNull().default(true),
 diff --git a/packages/engine/src/connectors/native/index.ts b/packages/engine/src/connectors/native/index.ts
-index 925d506ab7206ea04da4c19a812b7550eae858e8..d64e97a903b6f7e6fc8e631dc8af6008afa3574d 100644
+index e0e145c6f263ab8483e5988d3346f33afe78b901..4eb137705dc03f546a408fc89a39fbff48c66ad6 100644
 --- a/packages/engine/src/connectors/native/index.ts
 +++ b/packages/engine/src/connectors/native/index.ts
-@@ -326,9 +326,17 @@ export async function handleSlackWebhook(
+@@ -332,9 +332,17 @@ export async function handleSlackWebhook(
          ? ["slack.mention", "slack.message"]
          : heard.kind === "reaction"
            ? ["slack.reaction"]
@@ -604,10 +604,10 @@ index a5fbb45d284ec94f8da83b663e5f75fb64590496..5148a6abc1342a47b6fd542b98a56a9e
    expect(m.features.agent_view.suggested_prompts.length).toBeLessThanOrEqual(4);
  });
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 522bbbd1b46b15d5c94f611fcaa90594143f4359..c297ea1407808c1b809490bd00b7b7f1a9524a21 100644
+index 3cd7651de4b349e39a857a00af705856310ca1df..106b720d3196e55073fac03d2f12737b8f21338b 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -10552,6 +10552,12 @@ export const en = {
+@@ -10655,6 +10655,12 @@ export const en = {
          prompt:
            "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing.",
        },
@@ -620,7 +620,7 @@ index 522bbbd1b46b15d5c94f611fcaa90594143f4359..c297ea1407808c1b809490bd00b7b7f1
        newTask: {
          name: "Sort new tasks",
          text: "When a task is created, the agent reviews it.",
-@@ -10612,6 +10618,7 @@ export const en = {
+@@ -10715,6 +10721,7 @@ export const en = {
        "slack.mention": "Mentioned in Slack",
        "slack.channel_message": "Message in a Slack channel",
        "slack.reaction": "Reaction in Slack",
@@ -628,7 +628,7 @@ index 522bbbd1b46b15d5c94f611fcaa90594143f4359..c297ea1407808c1b809490bd00b7b7f1
      },
      when: { event: "When: {{event}}" },
      /** A GitHub pull request routine's filters, under its event in the form. */
-@@ -10663,6 +10670,9 @@ export const en = {
+@@ -10766,6 +10773,9 @@ export const en = {
        timezone: "Time zone",
        event: "Event",
        eventHelp: "Comes through {{org}}'s connectors. The agent gets the event as context.",
@@ -638,7 +638,7 @@ index 522bbbd1b46b15d5c94f611fcaa90594143f4359..c297ea1407808c1b809490bd00b7b7f1
        cancel: "Cancel",
        create: "Create routine",
        created: "Routine created.",
-@@ -18111,6 +18121,7 @@ export const en = {
+@@ -18424,6 +18434,7 @@ export const en = {
        agentNotInChannel: "Add the agent to the conversation first.",
        githubRepoInvalid: "Write each repository as owner/name ({{repo}} isn't one).",
        githubAuthorInvalid: "{{login}} isn't a GitHub username. Check how it's written.",
@@ -647,10 +647,10 @@ index 522bbbd1b46b15d5c94f611fcaa90594143f4359..c297ea1407808c1b809490bd00b7b7f1
        webhookPaused: "Turn the routine on to test it.",
        groupByInvalid: "Write a path such as conversation.id, with a field name between each dot.",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 057c24d7f9ef0bdff1d4fe398941071b11f3b5c7..e127bb8c8f8b8abe14a01457afad515de23b3878 100644
+index 4aad84e0ec35ece0e826d41574aa66df0e77014d..f9287555836a8b0e7a46acdaa2de9f6063826f7e 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -9714,6 +9714,31 @@
+@@ -9775,6 +9775,31 @@
          "text": "Täglich um 9 Uhr, nur wenn sie sich ändert.",
          "prompt": "Öffne diese Seite: (Adresse hier einfügen). Wenn sich seit dem letzten Mal etwas Wichtiges geändert hat, sag, was."
        },
@@ -682,7 +682,7 @@ index 057c24d7f9ef0bdff1d4fe398941071b11f3b5c7..e127bb8c8f8b8abe14a01457afad515d
        "newTask": {
          "name": "Neue Aufgaben sortieren",
          "text": "Wenn eine Aufgabe entsteht, prüft der Agent sie.",
-@@ -9753,26 +9778,6 @@
+@@ -9814,26 +9839,6 @@
          "name": "Wochenrückblick",
          "text": "Freitag um 17 Uhr: Entscheidungen und offene Punkte.",
          "prompt": "Fasse die Woche zusammen: Entscheidungen, abgeschlossene Aufgaben und was noch offen ist."
@@ -709,7 +709,7 @@ index 057c24d7f9ef0bdff1d4fe398941071b11f3b5c7..e127bb8c8f8b8abe14a01457afad515d
        }
      },
      "close": "Schließen",
-@@ -9800,7 +9805,8 @@
+@@ -9861,7 +9866,8 @@
          "dm": "Direktnachricht an Slack",
          "mention": "In Slack erwähnt",
          "channel_message": "Nachricht in einem Slack-Kanal",
@@ -719,7 +719,7 @@ index 057c24d7f9ef0bdff1d4fe398941071b11f3b5c7..e127bb8c8f8b8abe14a01457afad515d
        }
      },
      "when": {
-@@ -9859,6 +9865,8 @@
+@@ -9920,6 +9926,8 @@
        "timezone": "Zeitzone",
        "event": "Ereignis",
        "eventHelp": "Kommt über die Konnektoren von {{org}}. Der Agent bekommt das Ereignis als Kontext.",
@@ -728,7 +728,7 @@ index 057c24d7f9ef0bdff1d4fe398941071b11f3b5c7..e127bb8c8f8b8abe14a01457afad515d
        "cancel": "Abbrechen",
        "create": "Routine erstellen",
        "created": "Routine erstellt.",
-@@ -17303,6 +17311,7 @@
+@@ -17486,6 +17494,7 @@
        "agentNotInChannel": "Füg den Agent zuerst zur Unterhaltung hinzu.",
        "githubRepoInvalid": "Schreib jedes Repository als inhaber/name ({{repo}} ist keins).",
        "githubAuthorInvalid": "{{login}} ist kein GitHub-Benutzername. Prüf die Schreibweise.",
@@ -737,10 +737,10 @@ index 057c24d7f9ef0bdff1d4fe398941071b11f3b5c7..e127bb8c8f8b8abe14a01457afad515d
        "webhookPaused": "Schalte die Routine ein, um sie zu testen.",
        "groupByInvalid": "Gib einen Pfad wie conversation.id ein, mit einem Feldnamen zwischen jedem Punkt.",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -756,7 +756,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -766,7 +766,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -779,7 +779,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -790,10 +790,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index a95e7db4b84a0df8b65917f2aade8cc26c89f66d..dca67d4f1db61c7010e3c94435989eb13487cc39 100644
+index 6cff59b01ed9af1ec4204a5f06f88ee3f62e8aa3..0f45f83397a39196bcb298355828b5ad9a55d7c0 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -9999,6 +9999,31 @@
+@@ -10062,6 +10062,31 @@
          "text": "Todos los días a las 9, solo cuando cambie.",
          "prompt": "Abre esta página: (pega la dirección aquí). Si algo importante cambió desde la última vez, di qué cambió."
        },
@@ -825,7 +825,7 @@ index a95e7db4b84a0df8b65917f2aade8cc26c89f66d..dca67d4f1db61c7010e3c94435989eb1
        "newTask": {
          "name": "Ordenar tareas nuevas",
          "text": "Cuando se cree una tarea, el agente la revisa.",
-@@ -10038,26 +10063,6 @@
+@@ -10101,26 +10126,6 @@
          "name": "Cierre de la semana",
          "text": "Viernes a las 17: decisiones y pendientes.",
          "prompt": "Resume la semana: decisiones, tareas cerradas y lo que sigue abierto."
@@ -852,7 +852,7 @@ index a95e7db4b84a0df8b65917f2aade8cc26c89f66d..dca67d4f1db61c7010e3c94435989eb1
        }
      },
      "close": "Cerrar",
-@@ -10085,7 +10090,8 @@
+@@ -10148,7 +10153,8 @@
          "dm": "Mensaje directo en Slack",
          "mention": "Mencionado en Slack",
          "channel_message": "Mensaje en un canal de Slack",
@@ -862,7 +862,7 @@ index a95e7db4b84a0df8b65917f2aade8cc26c89f66d..dca67d4f1db61c7010e3c94435989eb1
        }
      },
      "when": {
-@@ -10144,6 +10150,8 @@
+@@ -10207,6 +10213,8 @@
        "timezone": "Zona horaria",
        "event": "Evento",
        "eventHelp": "Llega por los conectores de {{org}}. El agente recibe el evento como contexto.",
@@ -871,7 +871,7 @@ index a95e7db4b84a0df8b65917f2aade8cc26c89f66d..dca67d4f1db61c7010e3c94435989eb1
        "cancel": "Cancelar",
        "create": "Crear rutina",
        "created": "Rutina creada.",
-@@ -17804,6 +17812,7 @@
+@@ -17995,6 +18003,7 @@
        "agentNotInChannel": "Primero agrega el agente a la conversación.",
        "githubRepoInvalid": "Escribe cada repositorio como propietario/nombre ({{repo}} no lo es).",
        "githubAuthorInvalid": "{{login}} no es un usuario de GitHub. Revisa cómo está escrito.",
@@ -880,10 +880,10 @@ index a95e7db4b84a0df8b65917f2aade8cc26c89f66d..dca67d4f1db61c7010e3c94435989eb1
        "webhookPaused": "Activa la rutina para probarla.",
        "groupByInvalid": "Escribe una ruta como conversation.id, con un nombre de campo entre cada punto.",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -899,7 +899,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -909,7 +909,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -922,7 +922,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -933,10 +933,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 203f75c14e04d4f439fe9fd023fc8ad2fd5dd6ed..ccbe343aee035a8317eddf14f8885efa425995b6 100644
+index 119176ba86fad3d17614115356e7f2051bfb9cd3..8a099856af55816624a724381bf5cce372d4a35a 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -10052,6 +10052,31 @@
+@@ -10115,6 +10115,31 @@
          "text": "Tous les jours à 9 h, seulement si elle change.",
          "prompt": "Ouvrez cette page : (collez l'adresse ici). Si quelque chose d'important a changé depuis la dernière fois, dites quoi."
        },
@@ -968,7 +968,7 @@ index 203f75c14e04d4f439fe9fd023fc8ad2fd5dd6ed..ccbe343aee035a8317eddf14f8885efa
        "newTask": {
          "name": "Trier les nouvelles tâches",
          "text": "À la création d'une tâche, l'agent la vérifie.",
-@@ -10091,26 +10116,6 @@
+@@ -10154,26 +10179,6 @@
          "name": "Bilan de la semaine",
          "text": "Le vendredi à 17 h : décisions et points ouverts.",
          "prompt": "Résume la semaine : décisions, tâches terminées et ce qui reste ouvert."
@@ -995,7 +995,7 @@ index 203f75c14e04d4f439fe9fd023fc8ad2fd5dd6ed..ccbe343aee035a8317eddf14f8885efa
        }
      },
      "close": "Fermer",
-@@ -10138,7 +10143,8 @@
+@@ -10201,7 +10206,8 @@
          "dm": "Message privé sur Slack",
          "mention": "Mentionné dans Slack",
          "channel_message": "Message dans un canal Slack",
@@ -1005,7 +1005,7 @@ index 203f75c14e04d4f439fe9fd023fc8ad2fd5dd6ed..ccbe343aee035a8317eddf14f8885efa
        }
      },
      "when": {
-@@ -10197,6 +10203,8 @@
+@@ -10260,6 +10266,8 @@
        "timezone": "Fuseau horaire",
        "event": "Événement",
        "eventHelp": "Arrive par les connecteurs de {{org}}. L'agent reçoit l'événement comme contexte.",
@@ -1014,7 +1014,7 @@ index 203f75c14e04d4f439fe9fd023fc8ad2fd5dd6ed..ccbe343aee035a8317eddf14f8885efa
        "cancel": "Annuler",
        "create": "Créer la routine",
        "created": "Routine créée.",
-@@ -17883,6 +17891,7 @@
+@@ -18074,6 +18082,7 @@
        "agentNotInChannel": "Ajoutez d'abord l'agent à la conversation.",
        "githubRepoInvalid": "Écrivez chaque dépôt sous la forme propriétaire/nom ({{repo}} n'en est pas un).",
        "githubAuthorInvalid": "{{login}} n'est pas un nom d'utilisateur GitHub. Vérifiez l'orthographe.",
@@ -1023,10 +1023,10 @@ index 203f75c14e04d4f439fe9fd023fc8ad2fd5dd6ed..ccbe343aee035a8317eddf14f8885efa
        "webhookPaused": "Activez la routine pour la tester.",
        "groupByInvalid": "Saisissez un chemin comme conversation.id, avec un nom de champ entre chaque point.",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1042,7 +1042,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1052,7 +1052,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1065,7 +1065,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1076,10 +1076,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index b3dc1fa6311be6d89de7b08e7e86ec154397ba36..cb04128bbc8fa019c25b1b12cfbcdeeb368e780f 100644
+index 7faedbb9c682812ed704e9e9b8d25b7699021a76..8fd2cccb458554fedc46d4b629cb580eb1ef2b12 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -9389,6 +9389,31 @@
+@@ -9448,6 +9448,31 @@
          "text": "Setiap hari pukul 9, hanya saat berubah.",
          "prompt": "Buka halaman ini: (tempel alamatnya di sini). Jika ada hal penting yang berubah sejak terakhir kali, katakan apa."
        },
@@ -1111,7 +1111,7 @@ index b3dc1fa6311be6d89de7b08e7e86ec154397ba36..cb04128bbc8fa019c25b1b12cfbcdeeb
        "newTask": {
          "name": "Rapikan tugas baru",
          "text": "Saat tugas dibuat, agen memeriksanya.",
-@@ -9428,26 +9453,6 @@
+@@ -9487,26 +9512,6 @@
          "name": "Rangkuman minggu ini",
          "text": "Jumat pukul 5 sore: keputusan dan hal yang masih terbuka.",
          "prompt": "Ringkas minggu ini: keputusan, tugas yang selesai, dan apa yang masih terbuka."
@@ -1138,7 +1138,7 @@ index b3dc1fa6311be6d89de7b08e7e86ec154397ba36..cb04128bbc8fa019c25b1b12cfbcdeeb
        }
      },
      "close": "Tutup",
-@@ -9475,7 +9480,8 @@
+@@ -9534,7 +9539,8 @@
          "dm": "Pesan langsung ke Slack",
          "mention": "Disebut di Slack",
          "channel_message": "Pesan di kanal Slack",
@@ -1148,7 +1148,7 @@ index b3dc1fa6311be6d89de7b08e7e86ec154397ba36..cb04128bbc8fa019c25b1b12cfbcdeeb
        }
      },
      "when": {
-@@ -9534,6 +9540,8 @@
+@@ -9593,6 +9599,8 @@
        "timezone": "Zona waktu",
        "event": "Peristiwa",
        "eventHelp": "Datang lewat konektor {{org}}. Agen menerima peristiwa itu sebagai konteks.",
@@ -1157,7 +1157,7 @@ index b3dc1fa6311be6d89de7b08e7e86ec154397ba36..cb04128bbc8fa019c25b1b12cfbcdeeb
        "cancel": "Batal",
        "create": "Buat rutinitas",
        "created": "Rutinitas dibuat.",
-@@ -16722,6 +16730,7 @@
+@@ -16897,6 +16905,7 @@
        "agentNotInChannel": "Tambahkan agen ke percakapan dulu.",
        "githubRepoInvalid": "Tulis setiap repositori sebagai pemilik/nama ({{repo}} bukan).",
        "githubAuthorInvalid": "{{login}} bukan nama pengguna GitHub. Periksa penulisannya.",
@@ -1166,10 +1166,10 @@ index b3dc1fa6311be6d89de7b08e7e86ec154397ba36..cb04128bbc8fa019c25b1b12cfbcdeeb
        "webhookPaused": "Aktifkan rutinitas untuk mengujinya.",
        "groupByInvalid": "Tulis jalur seperti conversation.id, dengan nama kolom di antara setiap titik.",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1185,7 +1185,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1195,7 +1195,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1208,7 +1208,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1219,10 +1219,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index f157d273fb7a8e897f1b2d5332cd1fe5f64d8afa..d52e3d49bca2f9468eb4dd2074e977fb6300f36b 100644
+index 7946aec17d0dee4912ceb4b54c8d3df86adf869f..b7d0f86f82ade2787a992edd535a22b8495aea9f 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -10065,6 +10065,31 @@
+@@ -10128,6 +10128,31 @@
          "text": "Ogni giorno alle 9, solo quando cambia.",
          "prompt": "Apri questa pagina: (incolla qui l'indirizzo). Se qualcosa di importante è cambiato dall'ultima volta, di' cosa."
        },
@@ -1254,7 +1254,7 @@ index f157d273fb7a8e897f1b2d5332cd1fe5f64d8afa..d52e3d49bca2f9468eb4dd2074e977fb
        "newTask": {
          "name": "Sistemare le nuove attività",
          "text": "Quando viene creata un'attività, l'agente la controlla.",
-@@ -10104,26 +10129,6 @@
+@@ -10167,26 +10192,6 @@
          "name": "Bilancio della settimana",
          "text": "Venerdì alle 17: decisioni e punti aperti.",
          "prompt": "Riassumi la settimana: decisioni, attività chiuse e cosa è ancora aperto."
@@ -1281,7 +1281,7 @@ index f157d273fb7a8e897f1b2d5332cd1fe5f64d8afa..d52e3d49bca2f9468eb4dd2074e977fb
        }
      },
      "close": "Chiudi",
-@@ -10151,7 +10156,8 @@
+@@ -10214,7 +10219,8 @@
          "dm": "Messaggio diretto su Slack",
          "mention": "Menzionato su Slack",
          "channel_message": "Messaggio in un canale Slack",
@@ -1291,7 +1291,7 @@ index f157d273fb7a8e897f1b2d5332cd1fe5f64d8afa..d52e3d49bca2f9468eb4dd2074e977fb
        }
      },
      "when": {
-@@ -10210,6 +10216,8 @@
+@@ -10273,6 +10279,8 @@
        "timezone": "Fuso orario",
        "event": "Evento",
        "eventHelp": "Arriva tramite i connettori di {{org}}. L'agente riceve l'evento come contesto.",
@@ -1300,7 +1300,7 @@ index f157d273fb7a8e897f1b2d5332cd1fe5f64d8afa..d52e3d49bca2f9468eb4dd2074e977fb
        "cancel": "Annulla",
        "create": "Crea routine",
        "created": "Routine creata.",
-@@ -17904,6 +17912,7 @@
+@@ -18095,6 +18103,7 @@
        "agentNotInChannel": "Prima aggiungi l'agente alla conversazione.",
        "githubRepoInvalid": "Scrivi ogni repository come proprietario/nome ({{repo}} non lo è).",
        "githubAuthorInvalid": "{{login}} non è un nome utente GitHub. Controlla come è scritto.",
@@ -1309,10 +1309,10 @@ index f157d273fb7a8e897f1b2d5332cd1fe5f64d8afa..d52e3d49bca2f9468eb4dd2074e977fb
        "webhookPaused": "Attiva la routine per testarla.",
        "groupByInvalid": "Scrivi un percorso come conversation.id, con un nome di campo tra ogni punto.",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1328,7 +1328,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1338,7 +1338,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1351,7 +1351,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1362,10 +1362,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 61a92fcac0180b5d5666d00996184b760ab272b0..dafde6eeb4c0c1985b61fa0c568e1eb4ddc50c6e 100644
+index b28cac4fcbbeff5b01111dd0098d2e1cba808cf2..016aee7b811955f9c086574e441c7592de39befb 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -9345,6 +9345,31 @@
+@@ -9404,6 +9404,31 @@
          "text": "毎日9時に、変わったときだけ知らせます。",
          "prompt": "このページを開いてください：（ここにアドレスを貼り付け）。前回から重要な変更があれば、何が変わったかを教えてください。"
        },
@@ -1397,7 +1397,7 @@ index 61a92fcac0180b5d5666d00996184b760ab272b0..dafde6eeb4c0c1985b61fa0c568e1eb4
        "newTask": {
          "name": "新しいタスクの整理",
          "text": "タスクが作られると、エージェントが確認します。",
-@@ -9384,26 +9409,6 @@
+@@ -9443,26 +9468,6 @@
          "name": "週のまとめ",
          "text": "金曜の17時に、決定事項と未完了の項目をまとめます。",
          "prompt": "今週をまとめてください。決定事項、完了したタスク、まだ未完了のものを挙げてください。"
@@ -1424,7 +1424,7 @@ index 61a92fcac0180b5d5666d00996184b760ab272b0..dafde6eeb4c0c1985b61fa0c568e1eb4
        }
      },
      "close": "閉じる",
-@@ -9431,7 +9436,8 @@
+@@ -9490,7 +9495,8 @@
          "dm": "Slackのダイレクトメッセージ",
          "mention": "Slackでメンションされた",
          "channel_message": "Slackチャンネルのメッセージ",
@@ -1434,7 +1434,7 @@ index 61a92fcac0180b5d5666d00996184b760ab272b0..dafde6eeb4c0c1985b61fa0c568e1eb4
        }
      },
      "when": {
-@@ -9490,6 +9496,8 @@
+@@ -9549,6 +9555,8 @@
        "timezone": "タイムゾーン",
        "event": "イベント",
        "eventHelp": "{{org}}のコネクタ経由で届きます。エージェントはイベントをコンテキストとして受け取ります。",
@@ -1443,7 +1443,7 @@ index 61a92fcac0180b5d5666d00996184b760ab272b0..dafde6eeb4c0c1985b61fa0c568e1eb4
        "cancel": "キャンセル",
        "create": "ルーティンを作成",
        "created": "ルーティンを作成しました。",
-@@ -16662,6 +16670,7 @@
+@@ -16837,6 +16845,7 @@
        "agentNotInChannel": "先にエージェントを会話に追加してください。",
        "githubRepoInvalid": "各リポジトリを owner/name の形で書いてください ({{repo}} は違います)。",
        "githubAuthorInvalid": "{{login}} はGitHubのユーザー名ではありません。表記を確認してください。",
@@ -1452,10 +1452,10 @@ index 61a92fcac0180b5d5666d00996184b760ab272b0..dafde6eeb4c0c1985b61fa0c568e1eb4
        "webhookPaused": "テストするにはルーティンをオンにしてください。",
        "groupByInvalid": "conversation.id のように、各ドットの間にフィールド名があるパスを入力してください。",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1471,7 +1471,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1481,7 +1481,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1494,7 +1494,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1505,10 +1505,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index 6a7e4df790aae738fa2667f6ae7d05d0b68ed11b..77b9bb4f9aa14d9707fb92b7671057734b41b2af 100644
+index 30a5a896b05da96a53516d4156578f192d3dfaef..432a1caa99b88013208d38ba20f5b44e6177a913 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -9342,6 +9342,31 @@
+@@ -9401,6 +9401,31 @@
          "text": "매일 오전 9시, 바뀌었을 때만.",
          "prompt": "이 페이지를 여세요: (여기에 주소 붙여넣기). 지난번 이후 중요한 변화가 있으면 무엇이 바뀌었는지 말해 주세요."
        },
@@ -1540,7 +1540,7 @@ index 6a7e4df790aae738fa2667f6ae7d05d0b68ed11b..77b9bb4f9aa14d9707fb92b767105773
        "newTask": {
          "name": "새 작업 정리",
          "text": "작업이 만들어지면 에이전트가 살펴봐요.",
-@@ -9381,26 +9406,6 @@
+@@ -9440,26 +9465,6 @@
          "name": "주간 정리",
          "text": "금요일 오후 5시: 결정 사항과 남은 일.",
          "prompt": "이번 주를 요약하세요. 결정 사항, 완료된 작업, 아직 남은 일을 정리하세요."
@@ -1567,7 +1567,7 @@ index 6a7e4df790aae738fa2667f6ae7d05d0b68ed11b..77b9bb4f9aa14d9707fb92b767105773
        }
      },
      "close": "닫기",
-@@ -9428,7 +9433,8 @@
+@@ -9487,7 +9492,8 @@
          "dm": "Slack 다이렉트 메시지",
          "mention": "Slack에서 멘션됨",
          "channel_message": "Slack 채널의 메시지",
@@ -1577,7 +1577,7 @@ index 6a7e4df790aae738fa2667f6ae7d05d0b68ed11b..77b9bb4f9aa14d9707fb92b767105773
        }
      },
      "when": {
-@@ -9487,6 +9493,8 @@
+@@ -9546,6 +9552,8 @@
        "timezone": "시간대",
        "event": "이벤트",
        "eventHelp": "{{org}}의 커넥터를 통해 들어와요. 에이전트는 이벤트를 컨텍스트로 받아요.",
@@ -1586,7 +1586,7 @@ index 6a7e4df790aae738fa2667f6ae7d05d0b68ed11b..77b9bb4f9aa14d9707fb92b767105773
        "cancel": "취소",
        "create": "루틴 만들기",
        "created": "루틴을 만들었어요.",
-@@ -16656,6 +16664,7 @@
+@@ -16831,6 +16839,7 @@
        "agentNotInChannel": "먼저 에이전트를 대화에 추가하세요.",
        "githubRepoInvalid": "각 저장소를 owner/name 형식으로 쓰세요({{repo}}는 아니에요).",
        "githubAuthorInvalid": "{{login}}은 GitHub 사용자 이름이 아니에요. 철자를 확인하세요.",
@@ -1595,10 +1595,10 @@ index 6a7e4df790aae738fa2667f6ae7d05d0b68ed11b..77b9bb4f9aa14d9707fb92b767105773
        "webhookPaused": "테스트하려면 루틴을 켜세요.",
        "groupByInvalid": "conversation.id처럼 점 사이마다 필드 이름이 있는 경로를 입력하세요.",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1614,7 +1614,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1624,7 +1624,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1637,7 +1637,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1648,10 +1648,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index c7663da4444821b1d6a1feabcd2e32a4fa93e95f..b96f1731536df2d555d5e38e29fdbf734985e724 100644
+index cca83e1d69aed447593a44a21e668bdc28c36d6f..21b38ec0e4d162131d5ffbc8a10f60ab14d3388e 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -9755,6 +9755,31 @@
+@@ -9816,6 +9816,31 @@
          "text": "Elke dag om 9:00, alleen als die verandert.",
          "prompt": "Open deze pagina: (plak het adres hier). Als er sinds de vorige keer iets belangrijks veranderde, zeg dan wat."
        },
@@ -1683,7 +1683,7 @@ index c7663da4444821b1d6a1feabcd2e32a4fa93e95f..b96f1731536df2d555d5e38e29fdbf73
        "newTask": {
          "name": "Nieuwe taken ordenen",
          "text": "Als er een taak wordt gemaakt, bekijkt de agent die.",
-@@ -9794,26 +9819,6 @@
+@@ -9855,26 +9880,6 @@
          "name": "Weekafsluiting",
          "text": "Vrijdag om 17:00: besluiten en open punten.",
          "prompt": "Vat de week samen: besluiten, afgeronde taken en wat nog open staat."
@@ -1710,7 +1710,7 @@ index c7663da4444821b1d6a1feabcd2e32a4fa93e95f..b96f1731536df2d555d5e38e29fdbf73
        }
      },
      "close": "Sluiten",
-@@ -9841,7 +9846,8 @@
+@@ -9902,7 +9907,8 @@
          "dm": "Privébericht in Slack",
          "mention": "Genoemd in Slack",
          "channel_message": "Bericht in een Slack-kanaal",
@@ -1720,7 +1720,7 @@ index c7663da4444821b1d6a1feabcd2e32a4fa93e95f..b96f1731536df2d555d5e38e29fdbf73
        }
      },
      "when": {
-@@ -9900,6 +9906,8 @@
+@@ -9961,6 +9967,8 @@
        "timezone": "Tijdzone",
        "event": "Gebeurtenis",
        "eventHelp": "Komt binnen via de connectors van {{org}}. De agent krijgt de gebeurtenis als context.",
@@ -1729,7 +1729,7 @@ index c7663da4444821b1d6a1feabcd2e32a4fa93e95f..b96f1731536df2d555d5e38e29fdbf73
        "cancel": "Annuleren",
        "create": "Routine maken",
        "created": "Routine gemaakt.",
-@@ -17368,6 +17376,7 @@
+@@ -17551,6 +17559,7 @@
        "agentNotInChannel": "Voeg de agent eerst toe aan het gesprek.",
        "githubRepoInvalid": "Schrijf elke repository als eigenaar/naam ({{repo}} is er geen).",
        "githubAuthorInvalid": "{{login}} is geen GitHub-gebruikersnaam. Controleer hoe het geschreven is.",
@@ -1738,10 +1738,10 @@ index c7663da4444821b1d6a1feabcd2e32a4fa93e95f..b96f1731536df2d555d5e38e29fdbf73
        "webhookPaused": "Zet de routine aan om hem te testen.",
        "groupByInvalid": "Typ een pad zoals conversation.id, met een veldnaam tussen elke punt.",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1757,7 +1757,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1767,7 +1767,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1780,7 +1780,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1791,10 +1791,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 90dab3af5997987697a88a368d7ddeb1f3a7a0a0..d1d8c2b91a0ad6d6de6fd653348670658adf3015 100644
+index d39cc24b87b2d3ca2535c23cae727b4a17b5be2c..93b3a4b56fadcd9e670183a7ff9cf4ec1ee08350 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -10371,6 +10371,31 @@
+@@ -10436,6 +10436,31 @@
          "text": "Codziennie o 9:00, tylko gdy się zmieni.",
          "prompt": "Otwórz tę stronę: (wklej tu adres). Jeśli od ostatniego razu zmieniło się coś ważnego, powiedz co."
        },
@@ -1826,7 +1826,7 @@ index 90dab3af5997987697a88a368d7ddeb1f3a7a0a0..d1d8c2b91a0ad6d6de6fd65334867065
        "newTask": {
          "name": "Porządkowanie nowych zadań",
          "text": "Gdy powstanie zadanie, agent je sprawdza.",
-@@ -10410,26 +10435,6 @@
+@@ -10475,26 +10500,6 @@
          "name": "Podsumowanie tygodnia",
          "text": "Piątek o 17:00: decyzje i otwarte sprawy.",
          "prompt": "Podsumuj tydzień: decyzje, zamknięte zadania i to, co wciąż otwarte."
@@ -1853,7 +1853,7 @@ index 90dab3af5997987697a88a368d7ddeb1f3a7a0a0..d1d8c2b91a0ad6d6de6fd65334867065
        }
      },
      "close": "Zamknij",
-@@ -10457,7 +10462,8 @@
+@@ -10522,7 +10527,8 @@
          "dm": "Wiadomość prywatna w Slacku",
          "mention": "Wspomniano w Slacku",
          "channel_message": "Wiadomość na kanale Slack",
@@ -1863,7 +1863,7 @@ index 90dab3af5997987697a88a368d7ddeb1f3a7a0a0..d1d8c2b91a0ad6d6de6fd65334867065
        }
      },
      "when": {
-@@ -10516,6 +10522,8 @@
+@@ -10581,6 +10587,8 @@
        "timezone": "Strefa czasowa",
        "event": "Zdarzenie",
        "eventHelp": "Przychodzi przez konektory {{org}}. Agent dostaje zdarzenie jako kontekst.",
@@ -1872,7 +1872,7 @@ index 90dab3af5997987697a88a368d7ddeb1f3a7a0a0..d1d8c2b91a0ad6d6de6fd65334867065
        "cancel": "Anuluj",
        "create": "Utwórz rutynę",
        "created": "Rutyna utworzona.",
-@@ -18482,6 +18490,7 @@
+@@ -18681,6 +18689,7 @@
        "agentNotInChannel": "Najpierw dodaj agenta do rozmowy.",
        "githubRepoInvalid": "Wpisz każde repozytorium jako właściciel/nazwa ({{repo}} nim nie jest).",
        "githubAuthorInvalid": "{{login}} to nie nazwa użytkownika GitHub. Sprawdź pisownię.",
@@ -1881,10 +1881,10 @@ index 90dab3af5997987697a88a368d7ddeb1f3a7a0a0..d1d8c2b91a0ad6d6de6fd65334867065
        "webhookPaused": "Włącz rutynę, żeby ją przetestować.",
        "groupByInvalid": "Wpisz ścieżkę taką jak conversation.id, z nazwą pola między każdą kropką.",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -1900,7 +1900,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -1910,7 +1910,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -1923,7 +1923,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -1934,10 +1934,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 488e70fe9929c2c31d2be983a457a2ff49ff7d1c..83b068f70047e08f4a29f26a904bc0968d293925 100644
+index 8128968978c870ba99c235c4c7969f7b46d7bd0c..cdd50188eecda8c06a0a15ba64d4083ebbdf36ae 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -10340,6 +10340,31 @@
+@@ -10405,6 +10405,31 @@
          "text": "Каждый день в 9:00, только когда она меняется.",
          "prompt": "Откройте эту страницу: (вставьте сюда адрес). Если с прошлого раза изменилось что-то важное, скажите что."
        },
@@ -1969,7 +1969,7 @@ index 488e70fe9929c2c31d2be983a457a2ff49ff7d1c..83b068f70047e08f4a29f26a904bc096
        "newTask": {
          "name": "Разбор новых задач",
          "text": "Когда создаётся задача, агент её проверяет.",
-@@ -10379,26 +10404,6 @@
+@@ -10444,26 +10469,6 @@
          "name": "Итоги недели",
          "text": "В пятницу в 17:00: решения и открытые вопросы.",
          "prompt": "Подведи итоги недели: решения, закрытые задачи и что ещё открыто."
@@ -1996,7 +1996,7 @@ index 488e70fe9929c2c31d2be983a457a2ff49ff7d1c..83b068f70047e08f4a29f26a904bc096
        }
      },
      "close": "Закрыть",
-@@ -10426,7 +10431,8 @@
+@@ -10491,7 +10496,8 @@
          "dm": "Личное сообщение в Slack",
          "mention": "Упоминание в Slack",
          "channel_message": "Сообщение в канале Slack",
@@ -2006,7 +2006,7 @@ index 488e70fe9929c2c31d2be983a457a2ff49ff7d1c..83b068f70047e08f4a29f26a904bc096
        }
      },
      "when": {
-@@ -10485,6 +10491,8 @@
+@@ -10550,6 +10556,8 @@
        "timezone": "Часовой пояс",
        "event": "Событие",
        "eventHelp": "Приходит через коннекторы {{org}}. Агент получает событие как контекст.",
@@ -2015,7 +2015,7 @@ index 488e70fe9929c2c31d2be983a457a2ff49ff7d1c..83b068f70047e08f4a29f26a904bc096
        "cancel": "Отмена",
        "create": "Создать регулярную задачу",
        "created": "Регулярная задача создана.",
-@@ -18427,6 +18435,7 @@
+@@ -18626,6 +18634,7 @@
        "agentNotInChannel": "Сначала добавьте агента в переписку.",
        "githubRepoInvalid": "Укажите каждый репозиторий как владелец/имя ({{repo}} не подходит).",
        "githubAuthorInvalid": "{{login}} не похоже на имя пользователя GitHub. Проверьте написание.",
@@ -2024,10 +2024,10 @@ index 488e70fe9929c2c31d2be983a457a2ff49ff7d1c..83b068f70047e08f4a29f26a904bc096
        "webhookPaused": "Включите регулярную задачу, чтобы проверить её.",
        "groupByInvalid": "Введите путь вида conversation.id, с именем поля между каждой точкой.",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -2043,7 +2043,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -2053,7 +2053,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -2066,7 +2066,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -2077,10 +2077,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index bc0d77041b93419936d2178b34cb563a23e9160e..9f8ad61c59c57ca7ad45db31a86649f6078de73c 100644
+index 71dcd635291c0040f187ef5e1e5811d823895046..00091a9ee6e60c54a0b2fbab3efc08595f8a8ede 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -9655,6 +9655,31 @@
+@@ -9716,6 +9716,31 @@
          "text": "Her gün saat 9'da, yalnızca değişince.",
          "prompt": "Şu sayfayı açın: (adresi buraya yapıştırın). Son seferden beri önemli bir şey değiştiyse neyin değiştiğini söyleyin."
        },
@@ -2112,7 +2112,7 @@ index bc0d77041b93419936d2178b34cb563a23e9160e..9f8ad61c59c57ca7ad45db31a86649f6
        "newTask": {
          "name": "Yeni görevleri düzenleyin",
          "text": "Bir görev oluşturulunca ajan kontrol eder.",
-@@ -9694,26 +9719,6 @@
+@@ -9755,26 +9780,6 @@
          "name": "Hafta kapanışı",
          "text": "Cuma saat 17'de: kararlar ve açık işler.",
          "prompt": "Haftayı özetle: kararlar, kapanan görevler ve hâlâ açık olanlar."
@@ -2139,7 +2139,7 @@ index bc0d77041b93419936d2178b34cb563a23e9160e..9f8ad61c59c57ca7ad45db31a86649f6
        }
      },
      "close": "Kapat",
-@@ -9741,7 +9746,8 @@
+@@ -9802,7 +9807,8 @@
          "dm": "Slack'te doğrudan mesaj",
          "mention": "Slack'te anıldı",
          "channel_message": "Slack kanalında mesaj",
@@ -2149,7 +2149,7 @@ index bc0d77041b93419936d2178b34cb563a23e9160e..9f8ad61c59c57ca7ad45db31a86649f6
        }
      },
      "when": {
-@@ -9800,6 +9806,8 @@
+@@ -9861,6 +9867,8 @@
        "timezone": "Saat dilimi",
        "event": "Olay",
        "eventHelp": "{{org}} bağlayıcıları üzerinden gelir. Ajan olayı bağlam olarak alır.",
@@ -2158,7 +2158,7 @@ index bc0d77041b93419936d2178b34cb563a23e9160e..9f8ad61c59c57ca7ad45db31a86649f6
        "cancel": "İptal",
        "create": "Rutin oluştur",
        "created": "Rutin oluşturuldu.",
-@@ -17223,6 +17231,7 @@
+@@ -17406,6 +17414,7 @@
        "agentNotInChannel": "Önce ajanı konuşmaya ekleyin.",
        "githubRepoInvalid": "Her depoyu sahip/ad biçiminde yazın ({{repo}} öyle değil).",
        "githubAuthorInvalid": "{{login}} bir GitHub kullanıcı adı değil. Yazılışını kontrol edin.",
@@ -2167,10 +2167,10 @@ index bc0d77041b93419936d2178b34cb563a23e9160e..9f8ad61c59c57ca7ad45db31a86649f6
        "webhookPaused": "Test etmek için rutini açın.",
        "groupByInvalid": "conversation.id gibi, her noktanın arasında bir alan adı olan bir yol yazın.",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -2186,7 +2186,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -2196,7 +2196,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -2209,7 +2209,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -2220,10 +2220,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 5cd48a2969bb68b9dbd9529cbe5ba665f93b4825..41f8ba1143813138ed0f2b1b77867be685ad8d12 100644
+index a9405fcaa70e1f40f131a43225f0e88680c8ee85..462024695877138a52c20c3c299c75c26d8da6e8 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -9388,6 +9388,31 @@
+@@ -9447,6 +9447,31 @@
          "text": "每天 9 点，只在变化时提醒。",
          "prompt": "打开这个页面：（在此粘贴地址）。如果与上次相比有重要变化，请说明变了什么。"
        },
@@ -2255,7 +2255,7 @@ index 5cd48a2969bb68b9dbd9529cbe5ba665f93b4825..41f8ba1143813138ed0f2b1b77867be6
        "newTask": {
          "name": "整理新任务",
          "text": "创建任务时，智能体进行检查。",
-@@ -9427,26 +9452,6 @@
+@@ -9486,26 +9511,6 @@
          "name": "每周总结",
          "text": "周五下午 5 点：决定和待办事项。",
          "prompt": "总结这一周：做出的决定、已完成的任务，以及仍未完成的事项。"
@@ -2282,7 +2282,7 @@ index 5cd48a2969bb68b9dbd9529cbe5ba665f93b4825..41f8ba1143813138ed0f2b1b77867be6
        }
      },
      "close": "关闭",
-@@ -9474,7 +9479,8 @@
+@@ -9533,7 +9538,8 @@
          "dm": "Slack 私信",
          "mention": "在 Slack 中被提及",
          "channel_message": "Slack 频道中的消息",
@@ -2292,7 +2292,7 @@ index 5cd48a2969bb68b9dbd9529cbe5ba665f93b4825..41f8ba1143813138ed0f2b1b77867be6
        }
      },
      "when": {
-@@ -9533,6 +9539,8 @@
+@@ -9592,6 +9598,8 @@
        "timezone": "时区",
        "event": "事件",
        "eventHelp": "通过 {{org}} 的连接器传入。智能体会把事件作为上下文。",
@@ -2301,7 +2301,7 @@ index 5cd48a2969bb68b9dbd9529cbe5ba665f93b4825..41f8ba1143813138ed0f2b1b77867be6
        "cancel": "取消",
        "create": "创建例行工作",
        "created": "例行工作已创建。",
-@@ -16731,6 +16739,7 @@
+@@ -16906,6 +16914,7 @@
        "agentNotInChannel": "请先把智能体添加到对话中。",
        "githubRepoInvalid": "请按 owner/name 的格式填写每个仓库（{{repo}} 不是）。",
        "githubAuthorInvalid": "{{login}} 不是 GitHub 用户名。请检查拼写。",
@@ -2310,10 +2310,10 @@ index 5cd48a2969bb68b9dbd9529cbe5ba665f93b4825..41f8ba1143813138ed0f2b1b77867be6
        "webhookPaused": "请开启例行工作后再测试。",
        "groupByInvalid": "请输入类似 conversation.id 的路径，每个点之间都要有字段名。",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69e819f8e3 100644
+index 6390be2aa52d65875e0ebdfee459b8f8d3f381f6..d00376e6515ab93349ee513b655f241461034249 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -23562,6 +23562,15 @@
+@@ -23685,6 +23685,15 @@
    "routines.presets.slackReaction.prompt": {
      "value": "Someone reacted to a Slack message (the event has the reaction's name, the message's text, and its channel and ts). If the reaction is white_check_mark, create a task here from that message. For any other reaction, do nothing."
    },
@@ -2329,7 +2329,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.presets.newTask.name": {
      "value": "Sort new tasks"
    },
-@@ -23676,6 +23685,9 @@
+@@ -23799,6 +23808,9 @@
    "routines.event.slack.reaction": {
      "value": "Reaction in Slack"
    },
@@ -2339,7 +2339,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -23823,6 +23835,12 @@
+@@ -23946,6 +23958,12 @@
    "routines.form.eventHelp": {
      "value": "Comes through {{org}}'s connectors. The agent gets the event as context."
    },
@@ -2352,7 +2352,7 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -42380,6 +42398,9 @@
+@@ -42803,6 +42821,9 @@
    "errors.routine.githubAuthorInvalid": {
      "value": "{{login}} isn't a GitHub username. Check how it's written."
    },
@@ -2363,10 +2363,10 @@ index b6cfba0ac5e87b563489468a72cfaf77c1c76a1e..c2aaad63386f2233d9f8e50f38a6eb69
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 2a258dcf1da36966315ca7b2819af05e8cc86928..18634dd1cc6f8f081176172af2d9dc29b658a5fb 100644
+index cb851cdd7b62a32fd76e51c67682eaf7deed21a9..bb780b9d3dafbc27f0d2c7815664b46654e23bec 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -10424,6 +10424,12 @@ export const ptBR = {
+@@ -10498,6 +10498,12 @@ export const ptBR = {
          prompt:
            "Alguém reagiu a uma mensagem do Slack (o evento traz o nome da reação, o texto da mensagem e seu channel e ts). Se a reação for white_check_mark, crie uma tarefa aqui a partir dessa mensagem. Para qualquer outra reação, não faça nada.",
        },
@@ -2379,7 +2379,7 @@ index 2a258dcf1da36966315ca7b2819af05e8cc86928..18634dd1cc6f8f081176172af2d9dc29
        newTask: {
          name: "Organizar tarefas novas",
          text: "Quando criarem uma tarefa, o agente confere.",
-@@ -10484,6 +10490,7 @@ export const ptBR = {
+@@ -10558,6 +10564,7 @@ export const ptBR = {
        "slack.mention": "Mencionado no Slack",
        "slack.channel_message": "Mensagem em um canal do Slack",
        "slack.reaction": "Reação no Slack",
@@ -2387,7 +2387,7 @@ index 2a258dcf1da36966315ca7b2819af05e8cc86928..18634dd1cc6f8f081176172af2d9dc29
      },
      when: { event: "Quando: {{event}}" },
      /** A GitHub pull request routine's filters, under its event in the form. */
-@@ -10541,6 +10548,9 @@ export const ptBR = {
+@@ -10615,6 +10622,9 @@ export const ptBR = {
        timezone: "Fuso horário",
        event: "Evento",
        eventHelp: "Vem pelos conectores da {{org}}. O agente recebe o evento como contexto.",
@@ -2397,7 +2397,7 @@ index 2a258dcf1da36966315ca7b2819af05e8cc86928..18634dd1cc6f8f081176172af2d9dc29
        cancel: "Cancelar",
        create: "Criar rotina",
        created: "Rotina criada.",
-@@ -17948,6 +17958,7 @@ export const ptBR = {
+@@ -18230,6 +18240,7 @@ export const ptBR = {
        agentNotInChannel: "Adicione o agente à conversa antes.",
        githubRepoInvalid: "Escreva cada repositório como dono/nome ({{repo}} não é um).",
        githubAuthorInvalid: "{{login}} não é um usuário do GitHub. Confira como está escrito.",

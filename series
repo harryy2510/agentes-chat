@@ -22,3 +22,4 @@
 22-upstream-1107-app-id.patch
 23-fork-13-ios-build-identity.patch
 24-fork-prod-migration-history.patch
+25-upstream-2200-watch-eas-signing.patch

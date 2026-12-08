@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Tue, 8 Dec 2026 23:12:17 +0100
+Subject: [PATCH] fix(mobile): EAS signs the Apple Watch app and its
+ complications
+
+An EAS build signs only the targets listed in
+extra.eas.build.experimental.ios.appExtensions, each with a profile made
+for its bundle id. The watch plugin added two targets but never listed
+them, so the archive failed at ValidateEmbeddedBinary: "Embedded binary
+is not signed with the same certificate as the parent app".
+
+The plugin now lists AgentesWatch (under the iPhone app) and
+AgentesWatchWidgets (under the watch app) there, next to expo-widgets'
+and the share extension's entries.
+
+Source: agentes-chat/agentes-chat#2200 at 7d321a60f7, as is
+---
+ apps/mobile/plugins/with-watch-app.js | 37 +++++++++++++++++--
+ apps/mobile/test/watch-eas.test.ts    | 52 +++++++++++++++++++++++++++
+ 2 files changed, 87 insertions(+), 2 deletions(-)
+ create mode 100644 apps/mobile/test/watch-eas.test.ts
+
+diff --git a/apps/mobile/plugins/with-watch-app.js b/apps/mobile/plugins/with-watch-app.js
+index 63233a48f74a833c73e89b2fc46e21dea956351a..3aad787391839cec587fa82758c04984cb0820f9 100644
+--- a/apps/mobile/plugins/with-watch-app.js
++++ b/apps/mobile/plugins/with-watch-app.js
+@@ -14,7 +14,8 @@ const { withDangerousMod, withXcodeProject } = require("expo/config-plugins");
+  * Their Info.plist and entitlements are written here, from the app's version, build number and bundle id, so a store
+  * build and a preview build each carry their own. The two share a keychain group (`<bundle id>.watch`): the session the
+  * iPhone hands over (WatchConnectivity, modules/watch-link) and the last snapshot, which the complications draw.
+- * Signing is the iPhone app's: automatic, with the team from APPLE_TEAM_ID.
++ * Signing is the iPhone app's: automatic, with the team from APPLE_TEAM_ID. EAS signs with its own profiles instead,
++ * one per target it is told about, so the two are listed for it too (`withWatchEas`).
+  */
+ const APP = "AgentesWatch";
+ const WIDGETS = "AgentesWatchWidgets";
+@@ -407,4 +408,36 @@ const withWatchTargets = (config) =>
+     return cfg;
+   });
+ 
+-module.exports = (config) => withWatchTargets(withWatchFiles(config));
++/**
++ * The two targets in EAS's list of app extensions (`extra.eas.build.experimental.ios.appExtensions`), where expo-widgets
++ * and the share extension list theirs. An EAS build signs only the targets on that list, each with a profile it makes
++ * for that bundle id; one left off keeps a signature of its own and the archive fails with "Embedded binary is not
++ * signed with the same certificate as the parent app". The complications sit inside the watch app, so that is their
++ * parent. Their shared keychain group needs no capability on the App ID, so they ask for no entitlements here.
++ */
++function withWatchEas(config) {
++  const bundle = config.ios?.bundleIdentifier ?? "chat.agentes.app";
++  config.extra ??= {};
++  config.extra.eas ??= {};
++  config.extra.eas.build ??= {};
++  config.extra.eas.build.experimental ??= {};
++  config.extra.eas.build.experimental.ios ??= {};
++  config.extra.eas.build.experimental.ios.appExtensions ??= [];
++  const list = config.extra.eas.build.experimental.ios.appExtensions;
++  const targets = [
++    { targetName: APP, bundleIdentifier: `${bundle}.watchkitapp`, parentBundleIdentifier: bundle, entitlements: {} },
++    {
++      targetName: WIDGETS,
++      bundleIdentifier: `${bundle}.watchkitapp.widgets`,
++      parentBundleIdentifier: `${bundle}.watchkitapp`,
++      entitlements: {},
++    },
++  ];
++  for (const target of targets) {
++    if (!list.some((e) => e.targetName === target.targetName)) list.push(target);
++  }
++  return config;
++}
++
++module.exports = (config) => withWatchTargets(withWatchFiles(withWatchEas(config)));
++module.exports.withWatchEas = withWatchEas;
+diff --git a/apps/mobile/test/watch-eas.test.ts b/apps/mobile/test/watch-eas.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..bfacbefb39f579e6e95132b74d4ce52652c896a0
+--- /dev/null
++++ b/apps/mobile/test/watch-eas.test.ts
+@@ -0,0 +1,52 @@
++import { describe, expect, test } from "bun:test";
++
++interface AppExtension {
++  targetName: string;
++  bundleIdentifier: string;
++  parentBundleIdentifier?: string;
++  entitlements?: Record<string, unknown>;
++}
++interface Config {
++  ios?: { bundleIdentifier?: string };
++  extra?: { eas?: { build?: { experimental?: { ios?: { appExtensions?: AppExtension[] } } } } };
++}
++
++// The config plugin is plain CommonJS (expo prebuild loads it); its pure parts are tested here.
++const { withWatchEas } = require("../plugins/with-watch-app") as { withWatchEas: (config: Config) => Config };
++
++const extensionsOf = (config: Config) => config.extra?.eas?.build?.experimental?.ios?.appExtensions ?? [];
++
++describe("the watch targets in EAS's app extensions", () => {
++  test("lists the watch app under the iPhone app and its complications under the watch app", () => {
++    const config = withWatchEas({ ios: { bundleIdentifier: "co.example.app.preview" } });
++    expect(extensionsOf(config)).toEqual([
++      {
++        targetName: "AgentesWatch",
++        bundleIdentifier: "co.example.app.preview.watchkitapp",
++        parentBundleIdentifier: "co.example.app.preview",
++        entitlements: {},
++      },
++      {
++        targetName: "AgentesWatchWidgets",
++        bundleIdentifier: "co.example.app.preview.watchkitapp.widgets",
++        parentBundleIdentifier: "co.example.app.preview.watchkitapp",
++        entitlements: {},
++      },
++    ]);
++  });
++
++  test("keeps the extensions other plugins listed and adds each watch target once", () => {
++    const share = { targetName: "ShareExtension", bundleIdentifier: "chat.agentes.app.share-extension" };
++    const config = withWatchEas(
++      withWatchEas({
++        ios: { bundleIdentifier: "chat.agentes.app" },
++        extra: { eas: { build: { experimental: { ios: { appExtensions: [share] } } } } },
++      }),
++    );
++    expect(extensionsOf(config).map((e) => e.targetName)).toEqual([
++      "ShareExtension",
++      "AgentesWatch",
++      "AgentesWatchWidgets",
++    ]);
++  });
++});

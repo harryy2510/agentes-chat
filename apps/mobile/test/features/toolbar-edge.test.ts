@@ -67,7 +67,7 @@ describe("a light fade under the iPhone's bottom toolbar (iOS 26)", () => {
   test("no native change for it: iOS drew no soft edge under this toolbar, even with the list named to it", () => {
     // Told the list as the bottom edge's scroll view (a react-native-screens patch), iOS 26 still left the rows sharp
     // in the Simulator's pictures; the patch went back to what it was.
-    const patch = root("patches/react-native-screens@4.30.0.patch");
+    const patch = root("patches/react-native-screens@4.31.0.patch");
     expect(patch).not.toContain("setContentScrollView");
     expect(patch).not.toContain("setToolbarItems");
   });

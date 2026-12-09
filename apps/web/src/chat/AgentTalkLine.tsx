@@ -49,7 +49,7 @@ export function AgentTalkLine({
   const from = namesText(t, askers.map(nameOf), 2);
   const to = namesText(t, asked.map(nameOf), 2);
   const talking = t("agentTalk.talking", { from, to });
-  const words = state ? t(state.key as "chat.consultPair.asking", state.values) : null;
+  const words = state ? t(state.key as "chat.consultPair.asking", state.values ?? {}) : null;
   const label = [talking, words].filter(Boolean).join(", ");
   const side = (ids: readonly string[]) =>
     talkSideParts(i18n.language, ids, (count) => t("notifications.namesMore", { count })).map((p, k) =>

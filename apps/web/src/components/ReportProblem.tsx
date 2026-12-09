@@ -196,7 +196,7 @@ export function ReportProblemDialog({
         note={
           failure ? (
             <span className="report-problem__error" role="alert">
-              {t(failure.key as "problemReport.errorUnreachable", failure.params)}
+              {t(failure.key as "problemReport.errorUnreachable", failure.params ?? {})}
             </span>
           ) : undefined
         }

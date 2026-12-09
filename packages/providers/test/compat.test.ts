@@ -63,6 +63,8 @@ describe("Anthropic-compatible providers (scripted transport)", () => {
     const sent = requests[0];
     expect(sent?.url.startsWith("https://api.deepseek.com/anthropic/v1/messages")).toBe(true);
     expect(sent?.headers.get("x-api-key")).toBe("sk-ds");
+    expect(sent?.headers.has("authorization")).toBe(false);
+    expect(sent?.headers.get("anthropic-version")).toBe("2023-06-01");
     expect(sent?.headers.get("anthropic-beta")).toBeNull();
     expect(sent?.body.system).toEqual([
       { type: "text", text: "org", cache_control: { type: "ephemeral" } },

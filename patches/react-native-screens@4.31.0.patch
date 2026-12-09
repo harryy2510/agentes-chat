@@ -1,11 +1,11 @@
 diff --git a/android/src/fabric/java/com/swmansion/rnscreens/NativeProxy.kt b/android/src/fabric/java/com/swmansion/rnscreens/NativeProxy.kt
-index 2f29874..4f55f5b 100644
+index 4681669..3509c88 100644
 --- a/android/src/fabric/java/com/swmansion/rnscreens/NativeProxy.kt
 +++ b/android/src/fabric/java/com/swmansion/rnscreens/NativeProxy.kt
-@@ -79,4 +79,14 @@ class NativeProxy {
-             Log.w("[RNScreens]", "Reference stored in NativeProxy for tag $screenTag no longer points to valid object.")
-         }
-     }
+@@ -102,4 +102,14 @@ class NativeProxy : UIManagerListener {
+     override fun didScheduleMountItems(uiManager: UIManager) = Unit
+ 
+     override fun willDispatchViewUpdates(uiManager: UIManager) = Unit
 +
 +    // agentes: called from native, on the thread that pulls the transaction, for each view it moves: see PendingMoves.
 +    @DoNotStrip
@@ -112,10 +112,10 @@ index 0000000..033d0fe
 +    }
 +}
 diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
-index 2f2133b..01b1051 100644
+index a80aabb..d2db2bc 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
-@@ -499,8 +499,10 @@ class Screen(
+@@ -490,8 +490,10 @@ class Screen(
                      // index `onMeasure` caches for it, which then outlives the child it points at.
                      // TODO: find a better way to handle this scenario
                      it.addView(View(context))
@@ -129,18 +129,18 @@ index 2f2133b..01b1051 100644
  
                  if (child is ScreenStackHeaderConfig) {
 diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
-index 68b8d85..e587ad3 100644
+index a64725b..f0cf581 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
-@@ -22,6 +22,7 @@ import com.facebook.react.views.text.ReactTypefaceUtils
- import com.swmansion.rnscreens.events.HeaderAttachedEvent
+@@ -23,6 +23,7 @@ import com.swmansion.rnscreens.events.HeaderAttachedEvent
  import com.swmansion.rnscreens.events.HeaderDetachedEvent
+ import com.swmansion.rnscreens.utils.spToPx
  import kotlin.math.max
 +import kotlin.math.roundToInt
  import kotlin.properties.Delegates
  
  class ScreenStackHeaderConfig(
-@@ -112,7 +113,9 @@ class ScreenStackHeaderConfig(
+@@ -117,7 +118,9 @@ class ScreenStackHeaderConfig(
          get() = defaultStartInset
  
      val preferredContentInsetEnd
@@ -166,7 +166,7 @@ index 885c2b0..edbf92f 100644
  
      /**
 diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/container/TabsContainer.kt
-index b72e709..4542970 100644
+index 70ae54d..9d2abc3 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/container/TabsContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/container/TabsContainer.kt
 @@ -209,10 +209,31 @@ class TabsContainer internal constructor(
@@ -499,10 +499,10 @@ index f1868a3..5ae1542 100644
    uint64_t currentToken_{0};
  };
 diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
-index 5da1196..7769932 100644
+index 1f5bdf5..ccab341 100644
 --- a/ios/RNSScreenStack.mm
 +++ b/ios/RNSScreenStack.mm
-@@ -597,8 +597,10 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -611,8 +611,10 @@ RNS_IGNORE_SUPER_CALL_END
  
    // This check is for external modals that are not owned by this stack. They can prevent the dismissal of the modal by
    // extending RNSDismissibleModalProtocol and returning NO from isDismissible method.
@@ -515,7 +515,7 @@ index 5da1196..7769932 100644
      if (firstModalToBeDismissed != nil) {
        const BOOL firstModalToBeDismissedIsOwned = [firstModalToBeDismissed isKindOfClass:RNSScreen.class];
        const BOOL firstModalToBeDismissedIsOwnedByThisStack =
-@@ -656,6 +658,33 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -670,6 +672,33 @@ RNS_IGNORE_SUPER_CALL_END
          return;
        }
      }
@@ -549,23 +549,6 @@ index 5da1196..7769932 100644
    }
  
    // We didn't detect any controllers for dismissal, thus we start presenting new VCs
-diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.mm
-index e217b24..dfe1117 100644
---- a/ios/RNSScreenStackHeaderConfig.mm
-+++ b/ios/RNSScreenStackHeaderConfig.mm
-@@ -212,7 +212,11 @@ RNS_IGNORE_SUPER_CALL_END
-   [self updateShadowStateWithSize:navigationBar.frame.size
-                        edgeInsets:[self computeEdgeInsetsOfNavigationBar:navigationBar]
-                       frameOrigin:navBarFrameInScreenView.origin];
--  for (RNSScreenStackHeaderSubview *subview in self.reactSubviews) {
-+  // agentes: iterate over a copy, as upstream does after 4.30.1. Updating a subview's shadow state can trigger a
-+  // synchronous commit that mounts or unmounts header subviews, which mutates `reactSubviews` while it is still being
-+  // enumerated (an NSGenericException that aborts the app). Remove when the dependency carries the fix.
-+  // See: https://github.com/software-mansion/react-native-screens/issues/4811
-+  for (RNSScreenStackHeaderSubview *subview in [self.reactSubviews copy]) {
-     [subview updateShadowStateInContextOfAncestorView:navigationBar];
-   }
- }
 diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
 index 2345734..dd0c896 100644
 --- a/ios/RNSSearchBar.mm
@@ -581,7 +564,7 @@ index 2345734..dd0c896 100644
  @implementation RNSSearchBar {
    UISearchController *_controller;
    UIColor *_textColor;
-@@ -46,6 +50,8 @@ - (void)initCommonProps
+@@ -46,6 +50,8 @@ namespace react = facebook::react;
  #endif
  
    _controller.searchBar.delegate = self;
@@ -590,7 +573,7 @@ index 2345734..dd0c896 100644
  
    _isObscureBackgroundSet = NO;
    _isHideNavigationBarSet = NO;
-@@ -97,6 +103,14 @@ - (void)emitOnChangeTextEventWithText:(NSString *)text
+@@ -97,6 +103,14 @@ namespace react = facebook::react;
    }
  }
  
@@ -605,7 +588,7 @@ index 2345734..dd0c896 100644
  - (void)setObscureBackground:(RNSOptionalBoolean)obscureBackground
  {
    switch (obscureBackground) {
-@@ -267,6 +281,16 @@ - (void)searchBarTextDidEndEditing:(UISearchBar *)searchBar
+@@ -267,6 +281,16 @@ namespace react = facebook::react;
  {
    [self emitOnBlurEvent];
    [self hideCancelButton];
@@ -622,7 +605,7 @@ index 2345734..dd0c896 100644
  }
  
  - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText
-@@ -291,6 +315,18 @@ - (void)searchBarCancelButtonClicked:(UISearchBar *)searchBar
+@@ -291,6 +315,18 @@ namespace react = facebook::react;
  }
  #endif // !TARGET_OS_TV
  

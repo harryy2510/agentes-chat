@@ -161,8 +161,8 @@ after the first start, the next work could even start a second activity beside t
    when Apple opens no channel (the app's Broadcast capability off, its channels all taken, an outage), the activity
    asks for its own token as before, and the server logs that at most once an hour. iOS wakes the app in the
    background to hand over the token of an activity that a push started, but only an observer of
-   `Activity.activityUpdates` hears of that activity, and `expo-widgets` 58.0.29 has none. A patch
-   (`patches/expo-widgets@58.0.29.patch`) adds one to its module: it forwards every activity's token, running or
+   `Activity.activityUpdates` hears of that activity, and `expo-widgets` 58.0.32 has none. A patch
+   (`patches/expo-widgets@58.0.32.patch`) adds one to its module: it forwards every activity's token, running or
    started later, as the module's `onExpoWidgetsTokenReceived` (`addActivityPushTokenListener`), and the app registers
    it at once, also while in the background. An app the person swiped away may not be woken for it, which the channel
    covers on iOS 18 and later.

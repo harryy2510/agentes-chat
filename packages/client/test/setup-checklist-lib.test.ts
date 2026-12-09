@@ -258,7 +258,8 @@ describe("the right hand's first run (ADR 0155 §6, ADR 0162)", () => {
   });
 
   test("its words: open rows ask, done rows say what is there, apps and people may be skipped", () => {
-    const t = ((key: string, o?: Record<string, unknown>) => (o ? `${key} ${JSON.stringify(o)}` : key)) as TFunction;
+    const t = ((key: string, o?: Record<string, unknown>) =>
+      o ? `${key} ${JSON.stringify(o)}` : key) as unknown as TFunction;
     const f = { org: "Acme", label: "Claude", apps: "Gmail", members: 1, invited: null };
     expect(firstRunRow(t, "apps", "open", f, false)).toEqual({
       title: 'agentSetup.firstRun.apps.todo {"org":"Acme"}',
@@ -302,7 +303,8 @@ describe("the right hand's first run (ADR 0155 §6, ADR 0162)", () => {
   });
 
   test("an invitation waiting for its answer finishes the people row, by who was invited", () => {
-    const t = ((key: string, o?: Record<string, unknown>) => (o ? `${key} ${JSON.stringify(o)}` : key)) as TFunction;
+    const t = ((key: string, o?: Record<string, unknown>) =>
+      o ? `${key} ${JSON.stringify(o)}` : key) as unknown as TFunction;
     expect([...firstRunDone({ role: null, done: [] }, { ...none, people: true })]).toEqual(["people"]);
     const f = { org: "Acme", label: null, apps: null, members: 1, invited: "joao.lima@example.com" };
     expect(firstRunRow(t, "people", "done", f, false).title).toBe(
@@ -326,7 +328,8 @@ describe("the right hand's first run (ADR 0155 §6, ADR 0162)", () => {
 
   test("a personal workspace (ADR 0159): no people row, and its rows in its own words", () => {
     expect(firstRunSteps(lodi(), { ...owner, personal: true })).toEqual(["about", "team", "ai", "apps"]);
-    const t = ((key: string, o?: Record<string, unknown>) => (o ? `${key} ${JSON.stringify(o)}` : key)) as TFunction;
+    const t = ((key: string, o?: Record<string, unknown>) =>
+      o ? `${key} ${JSON.stringify(o)}` : key) as unknown as TFunction;
     const f = { org: "Personal", agents: 2, label: "Claude", apps: null, members: 1, invited: null, personal: true };
     expect(firstRunRow(t, "about", "open", f, false)).toEqual({
       title: 'agentSetup.firstRun.about.todoPersonal {"org":"Personal"}',

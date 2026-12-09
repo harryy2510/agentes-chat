@@ -3734,7 +3734,7 @@ html:not([data-pointer]) .profile-trigger:focus-visible {
    "só responde a" note sat 25px from the bar and the button around it, its gap 12. The kit does the same in its cards
    and forms; a class with margins of its own keeps them. */
 :where(.profile-card__body, .stack-4, .wiki-editor, .cal-side__section, .cflow__key, .cflow__headers, .imp-block)
-> :where(p, ul, ol) {
+  > :where(p, ul, ol) {
   margin-block: 0;
 }
 .profile-card__head {

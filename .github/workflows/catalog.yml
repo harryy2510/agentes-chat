@@ -595,4 +595,3 @@ jobs:
           if [ ! -s "$f" ]; then exit 0; fi
           cat "$f"
           echo "::warning::$(head -n 1 "$f")"
-

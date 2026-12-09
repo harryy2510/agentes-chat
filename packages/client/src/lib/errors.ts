@@ -1052,7 +1052,7 @@ export function knownErrorText(t: TFunction, error: unknown, locale = "en"): str
   }
   // The person who connected the mailbox is gone or unnamed: no blank name in the sentence.
   if (error.code === "mail.owner_only" && !error.params?.ownerName)
-    return t("errors.mail.ownerOnlyUnknown", error.params);
+    return t("errors.mail.ownerOnlyUnknown", error.params ?? {});
   // Everyone else in the workspaces that keep the account is an outside collaborator, who can't own one (ADR 0191).
   if (error.code === "sole_owner" && error.params?.onlyOutside === true) return t("errors.said.soleOwnerOutside");
   if (error.code === "device.power_tool_missing")
@@ -1307,7 +1307,8 @@ export const cancelledReturn = (code: string | null | undefined) => code === "ca
 export const oauthReturnText = (t: TFunction, code: string, params?: Record<string, unknown>): string => {
   if (Object.hasOwn(OAUTH_RETURNS, code)) return t(OAUTH_RETURNS[code as keyof typeof OAUTH_RETURNS]);
   // A connector account's own refusal comes as its full code (`connector.other_account`).
-  if (code.startsWith("connector.") && Object.hasOwn(KNOWN, code)) return t(KNOWN[code as keyof typeof KNOWN], params);
+  if (code.startsWith("connector.") && Object.hasOwn(KNOWN, code))
+    return t(KNOWN[code as keyof typeof KNOWN], params ?? {});
   return t("oauthReturn.failed");
 };
 

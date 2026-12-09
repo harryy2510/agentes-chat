@@ -422,7 +422,7 @@ describe("the iPhone's bar: the system's bottom toolbar at each tab root's foot"
   });
 
   test("react-native-screens reports the system's search closing on iOS (`onClose`), which a blur cannot tell", () => {
-    const patch = root("patches/react-native-screens@4.30.0.patch");
+    const patch = root("patches/react-native-screens@4.31.0.patch");
     const from = patch.indexOf("+++ b/ios/RNSSearchBar.mm");
     expect(from).toBeGreaterThan(0);
     const mm = patch.slice(from, patch.indexOf("\ndiff --git", from));
@@ -449,7 +449,7 @@ describe("the iPhone's bar: the system's bottom toolbar at each tab root's foot"
   test("the search bar's part of the patch counts its lines and starts each hunk where the last left off", () => {
     // This part is edited by hand, and a hunk whose counts are off makes the whole patch corrupt, with every native
     // change in it.
-    const patch = root("patches/react-native-screens@4.30.0.patch");
+    const patch = root("patches/react-native-screens@4.31.0.patch");
     const start = patch.indexOf("diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm");
     expect(start).toBeGreaterThan(0);
     const hunks = patch.slice(start, patch.indexOf("\ndiff --git", start)).split("\n@@ ").slice(1);

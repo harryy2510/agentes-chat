@@ -18,7 +18,8 @@ import { decodeFileList, videoClock } from "../../files/logic";
  * 0208), its comments pinned on the picture. The screens draw it; the tests read it.
  */
 
-type T = (key: string, options?: Record<string, unknown>) => string;
+/** A translator: `t` itself, or a test's stand-in (i18next 27 takes options only when they are given). */
+type T = { (key: string): string; (key: string, options: Record<string, unknown>): string };
 
 /**
  * What a file's conversation is about: a live file's kind, or a picture's, a video's or a PDF's by its type (ADR

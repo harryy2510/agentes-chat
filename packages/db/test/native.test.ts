@@ -211,7 +211,8 @@ test("a folder that can't be opened for reading (Windows) still reopens, writes 
   const open = fs.openSync.bind(fs);
   let refusals = 0;
   const spy = spyOn(fs, "openSync").mockImplementation(((path: PathLike, flags?: OpenMode, mode?: Mode) => {
-    if (flags === "r" && fs.existsSync(path) && fs.statSync(path).isDirectory()) {
+    // Any flags: PGlite 0.5.17's filesystem opens a folder itself, with numeric flags, before it syncs it.
+    if (fs.existsSync(path) && fs.statSync(path).isDirectory()) {
       refusals++;
       throw Object.assign(new Error(`EISDIR: illegal operation on a directory, open '${path}'`), { code: "EISDIR" });
     }

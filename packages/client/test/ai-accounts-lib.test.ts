@@ -977,7 +977,7 @@ test("nextAccountOf: where a removed account's agents go, as the server picks it
 
 test("a run's account pill and its card say one name, the card adds the plan the name doesn't say", () => {
   const t = ((key: string, o?: Record<string, string>) =>
-    o ? `${key}(${Object.values(o).join(",")})` : key) as TFunction;
+    o ? `${key}(${Object.values(o).join(",")})` : key) as unknown as TFunction;
   const walters = login("w", {
     label: "Claude",
     plan: "max",

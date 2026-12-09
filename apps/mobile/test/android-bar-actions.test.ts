@@ -67,10 +67,10 @@ describe("the bar's end on Android is Material 3's: 4 from the edge, a last glyp
   const header = body(parts, "function NativeHeader({", "\n}\n");
 
   test("react-native-screens ends the toolbar's content 4 from the edge (TrailingSpace), its start inset kept", () => {
-    expect(JSON.parse(root("package.json")).patchedDependencies["react-native-screens@4.30.0"]).toBe(
-      "patches/react-native-screens@4.30.0.patch",
+    expect(JSON.parse(root("package.json")).patchedDependencies["react-native-screens@4.31.0"]).toBe(
+      "patches/react-native-screens@4.31.0.patch",
     );
-    const patch = root("patches/react-native-screens@4.30.0.patch");
+    const patch = root("patches/react-native-screens@4.31.0.patch");
     const kt = patch.slice(
       patch.indexOf("+++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt"),
       patch.indexOf("\ndiff --git", patch.indexOf("ScreenStackHeaderConfig.kt")),
@@ -141,7 +141,7 @@ describe("the bar's end on Android is Material 3's: 4 from the edge, a last glyp
     expect(readFileSync(join(import.meta.dir, "../plugins/with-android-theme.js"), "utf8")).toContain(
       '{ name: "android:minHeight", value: "64dp" },',
     );
-    const patch = root("patches/expo-router@58.0.23.patch");
+    const patch = root("patches/expo-router@58.0.35.patch");
     expect(patch).toContain("+++ b/build/react-navigation/native-stack/views/NativeStackView.native.js\n");
     expect(patch).toContain("\n-const ANDROID_DEFAULT_HEADER_HEIGHT = 56;\n");
     expect(patch).toContain("\n+const ANDROID_DEFAULT_HEADER_HEIGHT = 64;\n");

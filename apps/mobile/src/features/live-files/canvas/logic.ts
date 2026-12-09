@@ -367,7 +367,7 @@ const COUNTED: Record<ShapeType, string> = {
  * "2 notas", "3 elementos" for a mix, with the shapes' ids; null for nothing chosen.
  */
 export function canvasSelection(
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: (key: string, options: Record<string, unknown>) => string,
   shapes: readonly Pick<ShapeView, "id" | "type">[],
 ): { label: string; shapes: string[] } | null {
   if (shapes.length === 0) return null;

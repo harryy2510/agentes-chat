@@ -106,7 +106,7 @@ export function setLocale(code: AppLocale) {
 function missingKey(key: string, defaultValue: string | undefined, options: unknown) {
   if (i18n.hasResourceBundle(DEFAULT_LOCALE, "translation")) return defaultValue ?? key;
   ensureStrings(DEFAULT_LOCALE);
-  return (i18n.t as (key: string, options?: unknown) => string)(key, options);
+  return (i18n.t as unknown as (key: string, options?: unknown) => string)(key, options);
 }
 
 /** i18next with the shared strings plus the app's `mobile.*` ones; initialized once, synchronously. */

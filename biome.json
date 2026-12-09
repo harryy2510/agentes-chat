@@ -30,7 +30,14 @@
     }
   },
   "linter": {
-    "enabled": true
+    "enabled": true,
+    "rules": {
+      "correctness": {
+        "noComponentHookFactories": "off",
+        "useReactNativePlatformComponents": "off",
+        "noReactNativeRawText": "off"
+      }
+    }
   },
   "assist": {
     "actions": {
@@ -40,6 +47,21 @@
     }
   },
   "overrides": [
+    {
+      "includes": [
+        "apps/desktop/**",
+        "apps/mobile/**",
+        "apps/web/**",
+        "packages/client/**",
+        "packages/ui/**",
+        "tools/catalog/**"
+      ],
+      "linter": {
+        "domains": {
+          "react": "recommended"
+        }
+      }
+    },
     {
       "includes": ["**/*.css"],
       "linter": {
@@ -60,5 +82,10 @@
         }
       }
     }
-  ]
+  ],
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
+  }
 }

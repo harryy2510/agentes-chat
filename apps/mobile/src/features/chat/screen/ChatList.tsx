@@ -208,7 +208,7 @@ export function useListPlacement({
     return { top: hasPin ? 0 : headerHeight, bottom: dock.get() + keyboard };
   }, [hasPin, headerHeight, lift, dock, keyboardAt]);
   // A row with no card yet is out of view unless it is on the screen (its card comes in a moment). The rows the list
-  // reaches far past the screen mount a few per frame (`patches/@legendapp%2Flist@3.9.2.patch`): one of them still
+  // reaches far past the screen mount a few per frame (`patches/@legendapp%2Flist@3.9.4.patch`): one of them still
   // waiting to mount is out of view, never taken for one about to show its card.
   const askDrawn = useCallback(
     (messageId: string) => {
@@ -738,7 +738,7 @@ export function ChatList({
   // opens, only `OPEN_DRAW_DISTANCE`: opening at its end, the list takes its whole reach at once, and two screens of
   // rows were drawn before the first showed. It grows there a step at a time once the push has ended (`reachStep`).
   // Taken at once as it was placed, the list's next pass, often the first scroll, mounted two screens of rows: the list
-  // reads a new reach only on its next pass, and our patch (`patches/@legendapp%2Flist@3.9.2.patch`) makes it reach
+  // reads a new reach only on its next pass, and our patch (`patches/@legendapp%2Flist@3.9.4.patch`) makes it reach
   // the rows a moment later through its own widening, so each step mounts its rows in that idle moment. The list widens
   // by itself only up to the reach it is given, as soon as it is placed (the push still running): the steps that wait
   // for the push's end and an idle moment stay ours.

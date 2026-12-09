@@ -27,6 +27,7 @@ import {
   union,
   updateShape,
 } from "@agenteschat/live/canvas";
+import type { TFunction } from "i18next";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
@@ -768,7 +769,7 @@ function PenBar({ pen, onPen }: { pen: PenStyle; onPen: (next: PenStyle) => void
 }
 
 /** What a shape's menu is titled: what it is ("Nota", "Imagem"), or how many things it acts on. */
-function shapeTitle(t: (key: string, o?: Record<string, unknown>) => string, shape: ShapeView, count: number): string {
+function shapeTitle(t: TFunction, shape: ShapeView, count: number): string {
   if (count > 1) return t("live.canvas.count.items", { count });
   switch (shape.type) {
     case "image":

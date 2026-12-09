@@ -144,7 +144,8 @@ test("the team card: what it counts, its columns, where it stands, who undoes it
 });
 
 test("a failed try names its step, with a known reason in the reader's words and an unknown one hidden", () => {
-  const t = ((key: string, o?: Record<string, unknown>) => (o ? `${key} ${JSON.stringify(o)}` : key)) as TFunction;
+  const t = ((key: string, o?: Record<string, unknown>) =>
+    o ? `${key} ${JSON.stringify(o)}` : key) as unknown as TFunction;
   const taken = { step: "Caio", reason: "@caio is already taken", status: 409, code: "agent.handle_taken" };
   expect(teamFailureText(t, taken)).toContain('"step":"Caio"');
   expect(teamFailureText(t, taken)).toContain("newAgent.errors.handleTaken");

@@ -141,7 +141,7 @@ describe("the reporter", () => {
     let loaded = false;
     const load = async () => {
       loaded = true;
-      return import("@sentry/core");
+      return { ...(await import("@sentry/core")), ...(await import("@sentry/core/server")) };
     };
     expect(await createErrorReporter({ environment: "production", release: "1", runtime: { name: "bun" } }, load)).toBe(
       noErrorReports,

@@ -1,8 +1,8 @@
 diff --git a/react-native.js b/react-native.js
-index 87720de..d869c61 100644
+index af10db7..1069c74 100644
 --- a/react-native.js
 +++ b/react-native.js
-@@ -4960,6 +4960,8 @@ function schedulePendingDataChangeLayout(ctx) {
+@@ -4988,6 +4988,8 @@ function schedulePendingDataChangeLayout(ctx) {
      }
    }, "dataChangeLayout");
  }
@@ -10,8 +10,8 @@ index 87720de..d869c61 100644
 +var AGENTES_MOUNT_CAP = 3;
  function calculateItemsInView(ctx, params = {}) {
    const state = ctx.state;
-   if (state.didDataChange && !state.isFirst && !params.dataChanged && state.previousIndexByKey !== state.indexByKey) {
-@@ -5289,6 +5291,38 @@ function calculateItemsInView(ctx, params = {}) {
+   let result;
+@@ -5322,6 +5324,38 @@ function calculateItemsInView(ctx, params = {}) {
            needNewContainers.push(i);
          }
        }
@@ -50,7 +50,7 @@ index 87720de..d869c61 100644
        for (const index of alwaysRenderIndicesArr) {
          addPinnedIndex(index);
        }
-@@ -9410,6 +9444,11 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+@@ -9609,6 +9643,11 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
        if ((_b2 = state.props.maintainScrollAtEnd) == null ? void 0 : _b2.onItemLayout) doMaintainScrollAtEnd(ctx);
      }
    }, [!!getFixedItemSize, extraData]);
@@ -60,13 +60,13 @@ index 87720de..d869c61 100644
 +    if (peek$(ctx, "readyToRender")) scheduleFullDrawDistancePrewarm(ctx);
 +  }, [ctx, drawDistance]);
    React2.useLayoutEffect(() => {
-     var _a4;
+     var _a5;
      set$(ctx, "extraData", extraData);
 diff --git a/react-native.mjs b/react-native.mjs
-index 90faccd..368f1bd 100644
+index f662b79..11a24c2 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
-@@ -4939,6 +4939,8 @@ function schedulePendingDataChangeLayout(ctx) {
+@@ -4967,6 +4967,8 @@ function schedulePendingDataChangeLayout(ctx) {
      }
    }, "dataChangeLayout");
  }
@@ -74,8 +74,8 @@ index 90faccd..368f1bd 100644
 +var AGENTES_MOUNT_CAP = 3;
  function calculateItemsInView(ctx, params = {}) {
    const state = ctx.state;
-   if (state.didDataChange && !state.isFirst && !params.dataChanged && state.previousIndexByKey !== state.indexByKey) {
-@@ -5268,6 +5270,38 @@ function calculateItemsInView(ctx, params = {}) {
+   let result;
+@@ -5301,6 +5303,38 @@ function calculateItemsInView(ctx, params = {}) {
            needNewContainers.push(i);
          }
        }
@@ -114,7 +114,7 @@ index 90faccd..368f1bd 100644
        for (const index of alwaysRenderIndicesArr) {
          addPinnedIndex(index);
        }
-@@ -9389,6 +9423,11 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+@@ -9588,6 +9622,11 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
        if ((_b2 = state.props.maintainScrollAtEnd) == null ? void 0 : _b2.onItemLayout) doMaintainScrollAtEnd(ctx);
      }
    }, [!!getFixedItemSize, extraData]);
@@ -124,5 +124,5 @@ index 90faccd..368f1bd 100644
 +    if (peek$(ctx, "readyToRender")) scheduleFullDrawDistancePrewarm(ctx);
 +  }, [ctx, drawDistance]);
    useLayoutEffect(() => {
-     var _a4;
+     var _a5;
      set$(ctx, "extraData", extraData);

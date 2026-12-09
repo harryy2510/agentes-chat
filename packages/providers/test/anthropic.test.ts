@@ -81,7 +81,8 @@ describe("Anthropic adapter (scripted transport)", () => {
     );
 
     const body = requests[0]?.body as Record<string, unknown>;
-    expect(requests[0]?.headers.get("x-api-key")).toBe("sk-test");
+    expect(requests[0]?.headers.get("authorization")).toBe("Bearer sk-test");
+    expect(requests[0]?.headers.get("anthropic-version")).toBe("2026-10-21");
     expect(body.system).toEqual([
       { type: "text", text: "org", cache_control: { type: "ephemeral" } },
       { type: "text", text: "agent", cache_control: { type: "ephemeral" } },

@@ -3,7 +3,6 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-// @ts-expect-error @babel/core ships no types
 import { transformSync } from "@babel/core";
 import { act, cleanup, render } from "@testing-library/react";
 import reactCompiler from "babel-plugin-react-compiler";

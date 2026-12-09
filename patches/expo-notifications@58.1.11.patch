@@ -1,17 +1,23 @@
 diff --git a/ios/ExpoNotifications/Permissions/ExpoNotificationsPermissionsRequester.swift b/ios/ExpoNotifications/Permissions/ExpoNotificationsPermissionsRequester.swift
+index 5cb9394..a76aa77 100644
 --- a/ios/ExpoNotifications/Permissions/ExpoNotificationsPermissionsRequester.swift
 +++ b/ios/ExpoNotifications/Permissions/ExpoNotificationsPermissionsRequester.swift
-@@ -30,5 +30,5 @@
+@@ -29,7 +29,7 @@ public class ExpoNotificationsPermissionsRequester: NSObject, EXPermissionsReque
+     return result
    }
-
+ 
 -  private func getPermissionsAsync() async -> [AnyHashable: Any] {
 +  func getPermissionsAsync() async -> [AnyHashable: Any] {
      let settings = await UNUserNotificationCenter.current().notificationSettings()
      return makePermissionsResult(from: settings)
+   }
 diff --git a/ios/ExpoNotifications/Permissions/PermissionsModule.swift b/ios/ExpoNotifications/Permissions/PermissionsModule.swift
+index c98a625..c687dbb 100644
 --- a/ios/ExpoNotifications/Permissions/PermissionsModule.swift
 +++ b/ios/ExpoNotifications/Permissions/PermissionsModule.swift
-@@ -19,9 +19,8 @@
+@@ -17,13 +17,12 @@ public class PermissionsModule: Module {
+     }
+ 
      AsyncFunction("getPermissionsAsync") { (promise: Promise) in
 -      appContext?
 -        .permissions?
@@ -27,3 +33,5 @@ diff --git a/ios/ExpoNotifications/Permissions/PermissionsModule.swift b/ios/Exp
 +        promise.legacyResolver(EXPermissionsService.parsePermission(fromRequester: permission))
 +      }
      }
+ 
+     AsyncFunction("requestPermissionsAsync") { (requestedPermissions: NotificationPermissionRecord, promise: Promise) in

@@ -1,0 +1,310 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hariom Sharma <hariom.s2510@gmail.com>
+Date: Wed, 9 Dec 2026 09:03:50 +0000
+Subject: [PATCH] fix(mobile): links open in the app installed for them
+
+Every link of another site in a message opened in the in-app browser
+(Safari's view on iOS, a Custom Tab on Android). Neither ever hands a
+link to an app, so a GitHub pull request link never opened GitHub, nor
+any other universal link or app link.
+
+A local module, modules/open-in-app, asks the system first: iOS opens
+the URL with universalLinksOnly, Android with
+FLAG_ACTIVITY_REQUIRE_NON_BROWSER (Android 11 and later). When no app
+claims the link, it opens in the in-app sheet as before. A page of the
+app's own server never goes to an app (ours would take it back), and a
+build without the module keeps the sheet.
+
+Source: agentes-chat/agentes-chat#2259 at ffd6667b6d, as is
+---
+ .../modules/open-in-app/android/build.gradle  | 17 ++++++
+ .../chat/agentes/openinapp/OpenInAppModule.kt | 36 +++++++++++++
+ .../open-in-app/expo-module.config.json       |  9 ++++
+ .../modules/open-in-app/ios/OpenInApp.podspec | 23 ++++++++
+ .../open-in-app/ios/OpenInAppModule.swift     | 21 ++++++++
+ apps/mobile/src/features/links/logic.ts       | 29 ++++++++++
+ apps/mobile/src/features/links/open-link.ts   | 30 ++++++++---
+ apps/mobile/test/features/open-link.test.ts   | 54 +++++++++++++++++++
+ 8 files changed, 212 insertions(+), 7 deletions(-)
+ create mode 100644 apps/mobile/modules/open-in-app/android/build.gradle
+ create mode 100644 apps/mobile/modules/open-in-app/android/src/main/java/chat/agentes/openinapp/OpenInAppModule.kt
+ create mode 100644 apps/mobile/modules/open-in-app/expo-module.config.json
+ create mode 100644 apps/mobile/modules/open-in-app/ios/OpenInApp.podspec
+ create mode 100644 apps/mobile/modules/open-in-app/ios/OpenInAppModule.swift
+ create mode 100644 apps/mobile/test/features/open-link.test.ts
+
+diff --git a/apps/mobile/modules/open-in-app/android/build.gradle b/apps/mobile/modules/open-in-app/android/build.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..58a0f006c37a44d251e9b2a05983afb728a1a2c2
+--- /dev/null
++++ b/apps/mobile/modules/open-in-app/android/build.gradle
+@@ -0,0 +1,17 @@
++// A link opened in the app that handles it (an app link), when one is installed: a local Expo module, linked by
++// `expo prebuild` from apps/mobile/modules.
++plugins {
++  id 'com.android.library'
++  id 'expo-module-gradle-plugin'
++}
++
++group = 'chat.agentes'
++version = '1.0.0'
++
++android {
++  namespace "chat.agentes.openinapp"
++  defaultConfig {
++    versionCode 1
++    versionName '1.0.0'
++  }
++}
+diff --git a/apps/mobile/modules/open-in-app/android/src/main/java/chat/agentes/openinapp/OpenInAppModule.kt b/apps/mobile/modules/open-in-app/android/src/main/java/chat/agentes/openinapp/OpenInAppModule.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..111e312f3b4663d1a90df6ed36f2aeeae9ca22a2
+--- /dev/null
++++ b/apps/mobile/modules/open-in-app/android/src/main/java/chat/agentes/openinapp/OpenInAppModule.kt
+@@ -0,0 +1,36 @@
++package chat.agentes.openinapp
++
++import android.content.ActivityNotFoundException
++import android.content.Intent
++import android.net.Uri
++import android.os.Build
++import expo.modules.kotlin.modules.Module
++import expo.modules.kotlin.modules.ModuleDefinition
++
++/**
++ * A link opened in the app that claims it (an app link: github.com in GitHub), when one is installed. A Custom Tab,
++ * where the app shows other sites' pages, never hands a link to an app, so the app asks Android first for an app that
++ * is not a browser (Android 11 and later) and opens the page itself only when this answers false.
++ */
++class OpenInAppModule : Module() {
++  override fun definition() = ModuleDefinition {
++    Name("OpenInApp")
++
++    AsyncFunction("open") { href: String ->
++      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@AsyncFunction false
++      val uri = Uri.parse(href)
++      if (uri.scheme != "https" && uri.scheme != "http") return@AsyncFunction false
++      val activity = appContext.currentActivity ?: return@AsyncFunction false
++      val intent = Intent(Intent.ACTION_VIEW, uri).apply {
++        addCategory(Intent.CATEGORY_BROWSABLE)
++        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER)
++      }
++      try {
++        activity.startActivity(intent)
++        true
++      } catch (_: ActivityNotFoundException) {
++        false
++      }
++    }
++  }
++}
+diff --git a/apps/mobile/modules/open-in-app/expo-module.config.json b/apps/mobile/modules/open-in-app/expo-module.config.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6517691e26e61226473604efaf5c90bd9ed0ac1
+--- /dev/null
++++ b/apps/mobile/modules/open-in-app/expo-module.config.json
+@@ -0,0 +1,9 @@
++{
++  "platforms": ["apple", "android"],
++  "apple": {
++    "modules": ["OpenInAppModule"]
++  },
++  "android": {
++    "modules": ["chat.agentes.openinapp.OpenInAppModule"]
++  }
++}
+diff --git a/apps/mobile/modules/open-in-app/ios/OpenInApp.podspec b/apps/mobile/modules/open-in-app/ios/OpenInApp.podspec
+new file mode 100644
+index 0000000000000000000000000000000000000000..1dc70d5b2c1615ee567ded5492b1785db17cc219
+--- /dev/null
++++ b/apps/mobile/modules/open-in-app/ios/OpenInApp.podspec
+@@ -0,0 +1,23 @@
++# A link opened in the app that handles it (a universal link), when one is installed: a local Expo module, linked by
++# `expo prebuild` from apps/mobile/modules.
++Pod::Spec.new do |s|
++  s.name           = 'OpenInApp'
++  s.version        = '1.0.0'
++  s.summary        = 'Opens a link in the app installed for it, when there is one.'
++  s.description    = s.summary
++  s.license        = 'AGPL-3.0-only'
++  s.author         = 'agentes.chat'
++  s.homepage       = 'https://agentes.chat'
++  s.platforms      = { :ios => '16.4' }
++  s.swift_version  = '5.9'
++  s.source         = { git: 'https://github.com/agentes-chat/agentes-chat.git' }
++  s.static_framework = true
++
++  s.dependency 'ExpoModulesCore'
++
++  s.source_files = "**/*.{h,m,swift}"
++  s.pod_target_xcconfig = {
++    'DEFINES_MODULE' => 'YES',
++    'SWIFT_COMPILATION_MODE' => 'wholemodule'
++  }
++end
+diff --git a/apps/mobile/modules/open-in-app/ios/OpenInAppModule.swift b/apps/mobile/modules/open-in-app/ios/OpenInAppModule.swift
+new file mode 100644
+index 0000000000000000000000000000000000000000..5a893e900fdb09c7c3576946b088aa793eae375a
+--- /dev/null
++++ b/apps/mobile/modules/open-in-app/ios/OpenInAppModule.swift
+@@ -0,0 +1,21 @@
++import ExpoModulesCore
++import UIKit
++
++/// A link opened in the app that claims it (a universal link: github.com in GitHub, a Figma file in Figma), when one is
++/// installed. Safari's view, where the app shows other sites' pages, never hands a link to an app, so the app asks iOS
++/// first and opens the page itself only when this answers false.
++public class OpenInAppModule: Module {
++  public func definition() -> ModuleDefinition {
++    Name("OpenInApp")
++
++    AsyncFunction("open") { (href: String, promise: Promise) in
++      guard let url = URL(string: href), url.scheme == "https" || url.scheme == "http" else {
++        promise.resolve(false)
++        return
++      }
++      UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { opened in
++        promise.resolve(opened)
++      }
++    }.runOnQueue(.main)
++  }
++}
+diff --git a/apps/mobile/src/features/links/logic.ts b/apps/mobile/src/features/links/logic.ts
+index d8fddfe07eb6ada05611fb25a1a8c0444f73fdca..f27950348c9cf8871694499cbca60465a256ce19 100644
+--- a/apps/mobile/src/features/links/logic.ts
++++ b/apps/mobile/src/features/links/logic.ts
+@@ -386,3 +386,32 @@ export function notificationWebPath(
+   const target = openTarget(n as AppNotification);
+   return target ? targetPath(orgId, target) : null;
+ }
++
++/** The ways a link of another site can open, first to last: the app installed for it, the in-app sheet, the system. */
++export interface LinkWays {
++  /** The installed app that claims the address (iOS universal links, Android app links); false when none does. */
++  inApp: ((href: string) => Promise<boolean>) | null;
++  sheet: (href: string) => Promise<unknown>;
++  system: (href: string) => Promise<unknown>;
++}
++
++/**
++ * A link of another site opens in the app installed for it (a GitHub pull request in GitHub), else in the in-app
++ * browser's sheet, else the system's browser. A page of this server never goes to an app: ours would take it back,
++ * in a loop, and its screens are opened before this.
++ */
++export async function openLinkIn(href: string, server: string, ways: LinkWays): Promise<void> {
++  if (ways.inApp && !isServerPage(href, server)) {
++    const opened = await ways.inApp(href).catch(() => false);
++    if (opened) return;
++  }
++  await ways.sheet(href).catch(() => ways.system(href).catch(() => undefined));
++}
++
++function isServerPage(href: string, server: string): boolean {
++  try {
++    return new URL(href).host === new URL(server).host;
++  } catch {
++    return false;
++  }
++}
+diff --git a/apps/mobile/src/features/links/open-link.ts b/apps/mobile/src/features/links/open-link.ts
+index 75c6ab427f11def3d10595b2ed5e28c5a26f42ad..dadb2cbb7eb9d5e945a25e584b014f6ec52d0991 100644
+--- a/apps/mobile/src/features/links/open-link.ts
++++ b/apps/mobile/src/features/links/open-link.ts
+@@ -1,14 +1,30 @@
++import { requireOptionalNativeModule } from "expo";
+ import { openBrowserAsync, WebBrowserPresentationStyle } from "expo-web-browser";
+ import { Linking } from "react-native";
++import { serverUrl } from "@/lib/server";
++import { openLinkIn } from "./logic";
++
++/** modules/open-in-app: opens a link in the app installed for it. A build without it opens every link in the sheet. */
++interface OpenInAppNative {
++  open(href: string): Promise<boolean>;
++}
++
++const native = requireOptionalNativeModule<OpenInAppNative>("OpenInApp");
+ 
+ /**
+- * A page of another site, in the system's in-app browser as a sheet over the conversation (iOS: Safari's view in a
+- * page sheet, pulled down or its X to leave, the app still behind it; Android: a custom tab), so a link never takes
+- * the person out of the app; the system's own browser only when that can't open.
++ * A page of another site: in the app installed for it when there is one (a GitHub link in GitHub), since the in-app
++ * browser never hands a link to an app; else in the system's in-app browser as a sheet over the conversation (iOS:
++ * Safari's view in a page sheet, pulled down or its X to leave, the app still behind it; Android: a custom tab), so a
++ * link never takes the person out of the app; the system's own browser only when that can't open.
+  */
+ export function openLink(href: string) {
+-  void openBrowserAsync(href, {
+-    presentationStyle: WebBrowserPresentationStyle.PAGE_SHEET,
+-    dismissButtonStyle: "close",
+-  }).catch(() => Linking.openURL(href).catch(() => undefined));
++  void openLinkIn(href, serverUrl(), {
++    inApp: native ? (url) => native.open(url) : null,
++    sheet: (url) =>
++      openBrowserAsync(url, {
++        presentationStyle: WebBrowserPresentationStyle.PAGE_SHEET,
++        dismissButtonStyle: "close",
++      }),
++    system: (url) => Linking.openURL(url),
++  });
+ }
+diff --git a/apps/mobile/test/features/open-link.test.ts b/apps/mobile/test/features/open-link.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..de3d04aefa37d0a9828cb57ec93ab9463e9e7327
+--- /dev/null
++++ b/apps/mobile/test/features/open-link.test.ts
+@@ -0,0 +1,54 @@
++import { describe, expect, test } from "bun:test";
++import { type LinkWays, openLinkIn } from "../../src/features/links/logic";
++
++const SERVER = "https://agentes.example.com";
++
++function ways(appTakes: boolean | "fails" | null) {
++  const went: string[] = [];
++  const w: LinkWays = {
++    inApp:
++      appTakes === null
++        ? null
++        : async (href) => {
++            went.push(`app ${href}`);
++            if (appTakes === "fails") throw new Error("no module");
++            return appTakes;
++          },
++    sheet: async (href) => went.push(`sheet ${href}`),
++    system: async (href) => went.push(`system ${href}`),
++  };
++  return { w, went };
++}
++
++describe("a link of another site", () => {
++  const pr = "https://github.com/agentes-chat/agentes-chat/pull/2200";
++
++  test("opens in the app installed for it, and nowhere else", async () => {
++    const { w, went } = ways(true);
++    await openLinkIn(pr, SERVER, w);
++    expect(went).toEqual([`app ${pr}`]);
++  });
++
++  test("opens in the in-app sheet when no app claims it, or the build has no module", async () => {
++    for (const appTakes of [false, "fails", null] as const) {
++      const { w, went } = ways(appTakes);
++      await openLinkIn(pr, SERVER, w);
++      expect(went.at(-1)).toBe(`sheet ${pr}`);
++    }
++  });
++
++  test("a page of this server never goes to an app, so ours can't take it back in a loop", async () => {
++    const { w, went } = ways(true);
++    await openLinkIn(`${SERVER}/pricing`, SERVER, w);
++    expect(went).toEqual([`sheet ${SERVER}/pricing`]);
++  });
++
++  test("the system's browser when the sheet can't open", async () => {
++    const { w, went } = ways(false);
++    w.sheet = async () => {
++      throw new Error("no sheet");
++    };
++    await openLinkIn(pr, SERVER, w);
++    expect(went).toEqual([`app ${pr}`, `system ${pr}`]);
++  });
++});

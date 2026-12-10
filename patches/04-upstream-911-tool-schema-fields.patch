@@ -10,10 +10,10 @@ Source: agentes-chat/agentes-chat#911 at 8686df3a16, as is
  2 files changed, 11 insertions(+), 4 deletions(-)
 
 diff --git a/packages/engine/src/tools/directory.ts b/packages/engine/src/tools/directory.ts
-index 6c6e4dd448c3a988f250866db366209aed925fe8..c25d38dc054f05c25031f5f5a08fa243e81ba52c 100644
+index 99d6a3e9adf421263f7a48d5934858960dbaf46d..f580975bb9b84e141cb104e91dba67c546ae4768 100644
 --- a/packages/engine/src/tools/directory.ts
 +++ b/packages/engine/src/tools/directory.ts
-@@ -663,10 +663,15 @@ export function rankTools(tools: ToolDefinition[], prefix: string, query: string
+@@ -665,10 +665,15 @@ export function rankTools(tools: ToolDefinition[], prefix: string, query: string
      .map((s) => s.tool);
  }
  
@@ -30,12 +30,12 @@ index 6c6e4dd448c3a988f250866db366209aed925fe8..c25d38dc054f05c25031f5f5a08fa243
 +  return `${cutText(text, SCHEMA_CHARS)}…${fields ? ` (every field: ${cutText(fields, SCHEMA_CHARS / 2)})` : ""}`;
  }
  
- /** How a person gets a connector the agent lacks, in the app's words (and the Portuguese the app shows). */
+ /** How a person gets a connector the agent lacks, with the place in the app. */
 diff --git a/packages/engine/test/tool-directory.test.ts b/packages/engine/test/tool-directory.test.ts
-index 8173ed1d314e2d1190db4c5af953d6b8ea6e97e7..a3cb7d920e788c7c9390fcefce2689fcea42e0eb 100644
+index 232ddd548804b65f14f95236e8fc28a992421707..8e89a2edc5609d3696f18fc616f93e318701ffa2 100644
 --- a/packages/engine/test/tool-directory.test.ts
 +++ b/packages/engine/test/tool-directory.test.ts
-@@ -328,8 +328,10 @@ test("a schema over the cut keeps what is required", () => {
+@@ -329,8 +329,10 @@ test("a schema over the cut keeps what is required", () => {
    );
    const text = compactSchema({ type: "object", properties, required: ["inbox_id"], additionalProperties: false });
    expect(text).toStartWith('{"required":["inbox_id"],"type":"object"');

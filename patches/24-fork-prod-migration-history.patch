@@ -14,12 +14,12 @@ follows them. Upstream's 0375_live_activity_channels was dated before them, so d
 production: its journal date moves to 1 ms after 0377_multi_bot_connections. Patches 05, 13 and 14's 0397-0399 are
 safe to run again over these, so production takes them too. Generated after upstream 0396_task_after.
 ---
- .../db/migrations/0375_slack_messages.sql     |  19 ++++
+ .../db/migrations/0375_slack_messages.sql     |  19 +++
  .../migrations/0376_routine_event_channel.sql |   1 +
  .../migrations/0377_multi_bot_connections.sql |   4 +
- packages/db/migrations/meta/_journal.json     | 103 +++++++++++-------
- packages/db/test/fork-history.test.ts         |  56 ++++++++++
- 5 files changed, 142 insertions(+), 41 deletions(-)
+ packages/db/migrations/meta/_journal.json     | 117 +++++++++++-------
+ packages/db/test/fork-history.test.ts         |  56 +++++++++
+ 5 files changed, 149 insertions(+), 48 deletions(-)
  create mode 100644 packages/db/migrations/0375_slack_messages.sql
  create mode 100644 packages/db/migrations/0376_routine_event_channel.sql
  create mode 100644 packages/db/migrations/0377_multi_bot_connections.sql
@@ -71,10 +71,10 @@ index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index b3eaa743e00e3eaf4fda311b0103e1d5c0e15663..fb591a79f0d340a4c11a167abe042254d7df2069 100644
+index c6ec6f0cbd4673cc8897ba01c9894dc0d3748f57..29a0d49da62a3503fb10c1282a9194c366800b18 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2595,282 +2595,303 @@
+@@ -2595,331 +2595,352 @@
      {
        "idx": 372,
        "version": "7",
@@ -414,6 +414,62 @@ index b3eaa743e00e3eaf4fda311b0103e1d5c0e15663..fb591a79f0d340a4c11a167abe042254
        "version": "7",
        "when": 1796717460353,
        "tag": "0411_agent_plugins",
+       "breakpoints": true
+     },
+     {
+-      "idx": 412,
++      "idx": 415,
+       "version": "7",
+       "when": 1796775366121,
+       "tag": "0412_approval_decided_via_app",
+       "breakpoints": true
+     },
+     {
+-      "idx": 413,
++      "idx": 416,
+       "version": "7",
+       "when": 1796785366121,
+       "tag": "0413_video_generation",
+       "breakpoints": true
+     },
+     {
+-      "idx": 414,
++      "idx": 417,
+       "version": "7",
+       "when": 1796833998299,
+       "tag": "0414_codex_credits_switch",
+       "breakpoints": true
+     },
+     {
+-      "idx": 415,
++      "idx": 418,
+       "version": "7",
+       "when": 1796843998299,
+       "tag": "0415_custom_tools_level_on_arrival",
+       "breakpoints": true
+     },
+     {
+-      "idx": 416,
++      "idx": 419,
+       "version": "7",
+       "when": 1796853998299,
+       "tag": "0416_secret_request_vault",
+       "breakpoints": true
+     },
+     {
+-      "idx": 417,
++      "idx": 420,
+       "version": "7",
+       "when": 1796863998299,
+       "tag": "0417_agent_pictures",
+       "breakpoints": true
+     },
+     {
+-      "idx": 418,
++      "idx": 421,
+       "version": "7",
+       "when": 1796873998299,
+       "tag": "0418_widget_grid_sizes",
        "breakpoints": true
      }
    ]

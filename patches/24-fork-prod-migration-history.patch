@@ -17,9 +17,9 @@ safe to run again over these, so production takes them too. Generated after upst
  .../db/migrations/0375_slack_messages.sql     |  19 +++
  .../migrations/0376_routine_event_channel.sql |   1 +
  .../migrations/0377_multi_bot_connections.sql |   4 +
- packages/db/migrations/meta/_journal.json     | 117 +++++++++++-------
- packages/db/test/fork-history.test.ts         |  56 +++++++++
- 5 files changed, 149 insertions(+), 48 deletions(-)
+ packages/db/migrations/meta/_journal.json     | 125 ++++++++++--------
+ packages/db/test/fork-history.test.ts         |  56 ++++++++
+ 5 files changed, 153 insertions(+), 52 deletions(-)
  create mode 100644 packages/db/migrations/0375_slack_messages.sql
  create mode 100644 packages/db/migrations/0376_routine_event_channel.sql
  create mode 100644 packages/db/migrations/0377_multi_bot_connections.sql
@@ -71,10 +71,10 @@ index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index c6ec6f0cbd4673cc8897ba01c9894dc0d3748f57..29a0d49da62a3503fb10c1282a9194c366800b18 100644
+index ec340f691b80dc75227739c4b13a532b6e1569e9..2d069a9e317144b9774ee4cc82ab82827ceb81ec 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2595,331 +2595,352 @@
+@@ -2595,359 +2595,380 @@
      {
        "idx": 372,
        "version": "7",
@@ -470,6 +470,38 @@ index c6ec6f0cbd4673cc8897ba01c9894dc0d3748f57..29a0d49da62a3503fb10c1282a9194c3
        "version": "7",
        "when": 1796873998299,
        "tag": "0418_widget_grid_sizes",
+       "breakpoints": true
+     },
+     {
+-      "idx": 419,
++      "idx": 422,
+       "version": "7",
+       "when": 1796905002114,
+       "tag": "0419_trusted_webhook_routines",
+       "breakpoints": true
+     },
+     {
+-      "idx": 420,
++      "idx": 423,
+       "version": "7",
+       "when": 1796914405746,
+       "tag": "0420_egress_stalled_at",
+       "breakpoints": true
+     },
+     {
+-      "idx": 421,
++      "idx": 424,
+       "version": "7",
+       "when": 1796921927797,
+       "tag": "0421_search_fold",
+       "breakpoints": true
+     },
+     {
+-      "idx": 422,
++      "idx": 425,
+       "version": "7",
+       "when": 1796945656966,
+       "tag": "0422_secret_request_items",
        "breakpoints": true
      }
    ]

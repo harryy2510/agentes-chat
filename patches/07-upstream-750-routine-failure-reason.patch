@@ -19,7 +19,7 @@ Source: agentes-chat/agentes-chat#750 at d8879c7525, refreshed onto main 0dc3ba1
  10 files changed, 144 insertions(+), 11 deletions(-)
 
 diff --git a/apps/server/src/routes/app/routines.ts b/apps/server/src/routes/app/routines.ts
-index d225a0c553174cd6dbbf854b6c044281ddf80b56..e376ee07903f51e7f03c49a80aafcf00b1199ddf 100644
+index f69d0896b9c1a755ca950e157e1c391e75160d90..f2613144dbb07b4e23775f69d07a4c0df55d9536 100644
 --- a/apps/server/src/routes/app/routines.ts
 +++ b/apps/server/src/routes/app/routines.ts
 @@ -199,7 +199,10 @@ const RoutineRun = z
@@ -73,10 +73,10 @@ index ca61cca6951115b697dfb0aa970dd29bdd6890b3..20a78f919d72c7059ec84ac600fc87eb
      expect(say(run({ status: "reported", code: "auto_report" })).key).toBe("routines.outcome.reported");
      expect(say(run({ status: "silent" })).key).toBe("routines.outcome.silent");
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index bdebf1ba46bac29a843b9e80112f25991856a1a7..5c22ed49c09b3aedacaafaf3305fe0de473b06f7 100644
+index 5f6670c784df840b10043bdbca00370543d5c7aa..2a481a8091046e498de70479bf4abff6a5df64af 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -364,7 +364,13 @@ import {
+@@ -376,7 +376,13 @@ import {
  import { seatState } from "./right-hand-seats";
  import { routineBriefOf } from "./routine-brief";
  import { missStaleRoutineRun, routineRunWaitingForComputer, routineRunWaitingForPlan } from "./routine-firing";
@@ -91,7 +91,7 @@ index bdebf1ba46bac29a843b9e80112f25991856a1a7..5c22ed49c09b3aedacaafaf3305fe0de
  import {
    ACTIVE_RUN_STATUSES,
    personAmong,
-@@ -1977,7 +1983,9 @@ async function executeRunInner(
+@@ -2027,7 +2033,9 @@ async function executeRunInner(
        error: reason,
        ...(brainFailure ? { failure: brainFailure } : {}),
      });
@@ -103,10 +103,10 @@ index bdebf1ba46bac29a843b9e80112f25991856a1a7..5c22ed49c09b3aedacaafaf3305fe0de
      await finished("failed", reason);
      // An archived agent answers nobody, nor does a paused workspace or agent; any other failure leaves the
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index eec02ed052a807300b367b22e6e98ddca98cd7fa..bf34e7d35abdd4aeecc205961db5bb1bb5587e8a 100644
+index 6ec8b7638d51864e1c7a309c48d5ecae6d6571ac..bd5a5abd07f319966a0cc362b4dde9868c68cd05 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -122,7 +122,7 @@ import {
+@@ -123,7 +123,7 @@ import {
    type ScheduleRule,
  } from "./rrule";
  import { runState } from "./run-state";
@@ -115,7 +115,7 @@ index eec02ed052a807300b367b22e6e98ddca98cd7fa..bf34e7d35abdd4aeecc205961db5bb1b
  import { describeWhen, parseSchedule, readSchedule, type ScheduleParse } from "./schedule";
  import { assertCanWork, closedRefusal, deletionPending, orgStanding, standingRefusal } from "./standing";
  import { alwaysAsks } from "./tools/gateway";
-@@ -299,7 +299,10 @@ export interface RoutineRunView {
+@@ -310,7 +310,10 @@ export interface RoutineRunView {
    id: string;
    at: string;
    status: RoutineRunStatus;
@@ -127,7 +127,7 @@ index eec02ed052a807300b367b22e6e98ddca98cd7fa..bf34e7d35abdd4aeecc205961db5bb1b
    code: string | null;
    codeParams?: Record<string, string>;
    /** Its record or report, cut in `recentRuns`; '' when the viewer may not see what routines read. */
-@@ -761,6 +764,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+@@ -799,6 +802,10 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
        link: null,
        finishedAt: null,
      };
@@ -138,7 +138,7 @@ index eec02ed052a807300b367b22e6e98ddca98cd7fa..bf34e7d35abdd4aeecc205961db5bb1b
    return {
      id: run.id,
      at: run.at.toISOString(),
-@@ -769,15 +776,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
+@@ -807,15 +814,15 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
      code: cause
        ? cause.errorCode.replace(/^run\./, "")
        : status !== "waiting"
@@ -158,10 +158,10 @@ index eec02ed052a807300b367b22e6e98ddca98cd7fa..bf34e7d35abdd4aeecc205961db5bb1b
      brain: run.brain,
      link: link && run.messageId ? { ...link, messageId: run.messageId } : null,
 diff --git a/packages/engine/src/runs.ts b/packages/engine/src/runs.ts
-index b3b299646dd52941d5f1e86868fe717124399f19..6bb39c17b527845d08dbe4004fdb7a09118bc944 100644
+index d313bb75e8a4288e11d588e339f311de828610b2..2fc13b3778d7c80d5406582500519ad9c3a2f141 100644
 --- a/packages/engine/src/runs.ts
 +++ b/packages/engine/src/runs.ts
-@@ -479,6 +479,27 @@ export function runErrorDetail(error: string | null | undefined): {
+@@ -485,6 +485,27 @@ export function runErrorDetail(error: string | null | undefined): {
    return { errorCode: "run.failed", errorParams: { detail: error.slice(0, 300) } };
  }
  
@@ -190,10 +190,10 @@ index b3b299646dd52941d5f1e86868fe717124399f19..6bb39c17b527845d08dbe4004fdb7a09
  export function providerFailure(error: string | null | undefined) {
    const detail = runErrorDetail(error);
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index 795336d16af4e7cb4f13f7c9fd30ef3c01a708fc..a1519b8944c3038eaf0e019ca61486adfee95708 100644
+index 89a4ee9eefdca6e9ed086c418ac28522314ee66a..03680eafd4113bafb2f7085a2daf7fcb78a7d396 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
-@@ -52,6 +52,7 @@ import { RUN_APPROVED_ACTION } from "./tools/gateway";
+@@ -53,6 +53,7 @@ import { RUN_APPROVED_ACTION } from "./tools/gateway";
  import { approvalsLevelOf, WHY_MAX_CHARS, WHY_MIN_CHARS } from "./tools/run-policy";
  import { hasScope } from "./tools/scopes";
  import type { AheadRequest, ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
@@ -201,7 +201,7 @@ index 795336d16af4e7cb4f13f7c9fd30ef3c01a708fc..a1519b8944c3038eaf0e019ca61486ad
  
  export const SCHEDULE_SCOPE = "schedule:write";
  
-@@ -341,11 +342,21 @@ function needsText(r: RoutineView) {
+@@ -342,14 +343,24 @@ function needsText(r: RoutineView) {
    return ` It can't run yet: no ${name} webhook sends this workspace its events, so nothing starts it. Tell the person what it needs: someone who manages connectors opens this routine in Rotinas and follows the ${name} webhook steps shown there. Until then it never runs; if they'd rather not wait, offer a schedule that checks instead.`;
  }
  
@@ -216,8 +216,11 @@ index 795336d16af4e7cb4f13f7c9fd30ef3c01a708fc..a1519b8944c3038eaf0e019ca61486ad
  function runText(run: RoutineRunView, zone: string) {
    const at = localDateTimeOf(new Date(run.at), zone).replace("T", " ");
    const by = run.codeParams?.by ? ` by ${run.codeParams.by}` : "";
--  return `${at} ${run.status}${run.code ? ` (${run.code}${by})` : ""}`;
-+  const line = `${at} ${run.status}${run.code ? ` (${run.code}${by})` : ""}`;
+   const status = run.refused
+     ? "reported, but text from outside the team started it and a call of it was refused: not everything ran"
+     : run.status;
+-  return `${at} ${status}${run.code ? ` (${run.code}${by})` : ""}`;
++  const line = `${at} ${status}${run.code ? ` (${run.code}${by})` : ""}`;
 +  const { brain, detail } = run.codeParams ?? {};
 +  if (run.status !== "failed" || run.code !== "cli_failed" || !brain) return line;
 +  const meaning = `${line}: the ${brain} program on the agent's computer stopped with an error`;
@@ -304,10 +307,10 @@ index e33d3143acb1eff5e48ac1b598da1ee7a8367537..bb3c60e23c66468fba2c5240416640ae
 +  expect(cliFailureParams("brain_interrupted: The computer stopped answering", "runner_error")).toBeNull();
 +});
 diff --git a/packages/engine/test/schedule-tools-routines.test.ts b/packages/engine/test/schedule-tools-routines.test.ts
-index 1aa28823042795fb5bdd230a2c9dae6b033b46ab..3e811e8a1caa9c3f9a3853486f297435c1367239 100644
+index 6b8398ea99f286bcaa064f0d1e5deb21b35bc3b8..dcf6a8d566c82c0968e2cb7d6f166d3849362db8 100644
 --- a/packages/engine/test/schedule-tools-routines.test.ts
 +++ b/packages/engine/test/schedule-tools-routines.test.ts
-@@ -469,6 +469,22 @@ describe("schedule tools: routines", () => {
+@@ -475,6 +475,22 @@ describe("schedule tools: routines", () => {
          run(2, { status: "skipped", code: "previous_running" }),
          run(3, { status: "reported", summary: "3 erros novos." }),
        ]);
@@ -330,7 +333,7 @@ index 1aa28823042795fb5bdd230a2c9dae6b033b46ab..3e811e8a1caa9c3f9a3853486f297435
      await f.db
        .update(schema.routines)
        .set({ active: false, nextRunAt: null, pausedReason: "failing", failuresInRow: 5 })
-@@ -477,6 +493,12 @@ describe("schedule tools: routines", () => {
+@@ -483,6 +499,12 @@ describe("schedule tools: routines", () => {
      expect(listed.content).toContain("(paused: failing)");
      expect(listed.content).toContain("next: none");
      expect(listed.content).toContain("failed (provider_error)");

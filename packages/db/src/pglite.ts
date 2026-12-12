@@ -14,7 +14,7 @@ import { pgDump } from "@electric-sql/pglite-tools/pg_dump";
  */
 
 /** The PGlite this build runs (pinned exactly in package.json) and the Postgres major of the files it writes. */
-export const PGLITE_VERSION = "0.5.8";
+export const PGLITE_VERSION = "0.5.17";
 export const PG_MAJOR = 18;
 
 /** Loaded by every PGlite, built-in or in tests: a data folder that has one of them created opens only with it loaded. */
@@ -182,10 +182,30 @@ class DurableNodeFS extends NodeFS {
   override async init(pg: PGlite, opts: EmscriptenOptions) {
     const { emscriptenOpts } = await super.init(pg, opts);
     const addSync = (mod: PostgresModule) => {
-      const nodefs = mod.FS.filesystems.NODEFS as unknown as {
-        stream_ops: { fsync?: (stream: NodeStream) => number };
+      // PGlite 0.5.17 hands Node's filesystem on the module itself (`FS.filesystems` is gone).
+      const nodefs = (mod as unknown as { NODEFS: unknown }).NODEFS as {
+        stream_ops: { open: (stream: NodeStream) => void; fsync?: (stream: NodeStream) => number };
         realPath(node: unknown): string;
         tryFSOperation<T>(run: () => T): T;
+      };
+      // PGlite 0.5.17 opens a folder too, before Postgres syncs it. Windows refuses that, and the refusal became an
+      // error inside Postgres's open, so the database didn't start: a refused folder keeps no handle, and its sync
+      // goes through syncFolder below.
+      const open = nodefs.stream_ops.open;
+      nodefs.stream_ops.open = (stream) => {
+        const path = nodefs.realPath(stream.node);
+        let folder = false;
+        try {
+          folder = fs.statSync(path).isDirectory();
+        } catch {}
+        if (!folder) return open(stream);
+        try {
+          return open(stream);
+        } catch {
+          stream.nfd = undefined;
+          const shared = (stream as NodeStream & { shared?: { refcount: number } }).shared;
+          if (shared) shared.refcount = 1;
+        }
       };
       nodefs.stream_ops.fsync = (stream) =>
         nodefs.tryFSOperation(() => {

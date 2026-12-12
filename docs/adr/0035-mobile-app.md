@@ -250,7 +250,7 @@ expo-router puts it.
 - **A tap outside the menu only closes it.** With the places menu open, a tap on the screen behind it closed the menu
   and also pressed what was under the finger: React Native's touch handler sees every touch in its window whatever
   UIKit's own recognizers do with it, the menu's dismiss included. expo-router's toolbar menu is patched
-  (`patches/expo-router@58.0.23.patch`): an element built as the menu opens (`UIDeferredMenuElement.uncached`) raises
+  (`patches/expo-router@58.0.35.patch`): an element built as the menu opens (`UIDeferredMenuElement.uncached`) raises
   a clear view over the screen's content, under the toolbar and the menu, that takes the first touch there and lowers
   itself. Picking a row, a touch on the toolbar or a bar (which closes the menu too, and still reaches what it
   touched: the search field, the back button) or the app leaving the foreground lowers it as well.

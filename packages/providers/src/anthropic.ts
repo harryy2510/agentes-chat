@@ -95,14 +95,21 @@ export function createAnthropicProvider(
 ): ModelProvider {
   const id = options.id ?? "anthropic";
   const { compat } = options;
+  // Since SDK 1.0 a key goes as `Authorization: Bearer` under API version 2026-10-21. Another company's endpoint keeps
+  // what it was built against: the key in `x-api-key` and version 2023-06-01.
+  const compatHeaders = (apiKey: string) =>
+    compat ? { "x-api-key": apiKey, authorization: null, "anthropic-version": "2023-06-01" } : {};
   const client = (apiKey: string, workspaceId?: string) =>
     new Anthropic({
       apiKey,
       baseURL: options.baseURL,
       maxRetries: options.maxRetries ?? 2,
       fetch: options.fetch,
-      // Keys not scoped to a workspace must name one on every request.
-      ...(workspaceId ? { defaultHeaders: { "anthropic-workspace-id": workspaceId } } : {}),
+      defaultHeaders: {
+        ...compatHeaders(apiKey),
+        // Keys not scoped to a workspace must name one on every request.
+        ...(workspaceId ? { "anthropic-workspace-id": workspaceId } : {}),
+      },
     });
 
   return {
@@ -404,7 +411,7 @@ function toMessageParams(
   });
   return messages
     .map((m, i) => toMessageParam(m, provider, withThinking && i >= from, control))
-    .filter((m) => typeof m.content === "string" || m.content.length > 0);
+    .filter((m) => typeof m.content === "string" || (m.content?.length ?? 0) > 0);
 }
 
 function toMessageParam(

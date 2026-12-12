@@ -91,11 +91,11 @@ describe("the agents' Live Activity (ADR 0210)", () => {
     expect(hook).toContain("const broadcast = takesBroadcast(Platform.Version);");
     expect(hook).toContain("addActivityPushTokenListener((event) => {");
     // The listener comes from the expo-widgets patch, which observes the activities iOS starts from a push.
-    const patch = src("../../patches/expo-widgets@58.0.29.patch");
+    const patch = src("../../patches/expo-widgets@58.0.32.patch");
     expect(patch).toContain("for await activity in Activity<LiveActivityAttributes>.activityUpdates {");
     expect(patch).toContain("export function addActivityPushTokenListener(listener) {");
-    expect(JSON.parse(src("../../package.json")).patchedDependencies["expo-widgets@58.0.29"]).toBe(
-      "patches/expo-widgets@58.0.29.patch",
+    expect(JSON.parse(src("../../package.json")).patchedDependencies["expo-widgets@58.0.32"]).toBe(
+      "patches/expo-widgets@58.0.32.patch",
     );
   });
 });

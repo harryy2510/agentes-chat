@@ -24,7 +24,8 @@ import {
 import { brainModelChoices, CODING_PLANS, planFreeHint } from "../src/lib/plans";
 import { AUTO, modelChoices } from "../src/lib/providers";
 
-const t = ((key: string, o?: Record<string, unknown>) => (o ? `${key}${JSON.stringify(o)}` : key)) as TFunction;
+const t = ((key: string, o?: Record<string, unknown>) =>
+  o ? `${key}${JSON.stringify(o)}` : key) as unknown as TFunction;
 
 const model = (id: string, provider: string, price = 1): Model => ({
   id,

@@ -21,8 +21,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.133.0",
-    "openai": "^7.33.0"
+    "@anthropic-ai/sdk": "^1.18.0",
+    "openai": "^7.71.0"
   },
   "devDependencies": {},
   "license": "AGPL-3.0-only"

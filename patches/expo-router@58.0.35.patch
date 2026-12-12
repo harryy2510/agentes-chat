@@ -1,8 +1,8 @@
 diff --git a/build/react-navigation/native-stack/views/NativeStackView.native.js b/build/react-navigation/native-stack/views/NativeStackView.native.js
-index 8de3043..11d6e5a 100644
+index a41e100..b96af2f 100644
 --- a/build/react-navigation/native-stack/views/NativeStackView.native.js
 +++ b/build/react-navigation/native-stack/views/NativeStackView.native.js
-@@ -95,7 +95,9 @@ function _interop_require_wildcard(obj, nodeInterop) {
+@@ -97,7 +97,9 @@ function _interop_require_wildcard(obj, nodeInterop) {
      }
      return newObj;
  }
@@ -11,7 +11,7 @@ index 8de3043..11d6e5a 100644
 +// out-of-order fix below (a height without the status bar gets it added) both start from 64.
 +const ANDROID_DEFAULT_HEADER_HEIGHT = 64;
  const useNativeDriver = _reactnative().Platform.OS !== 'web';
- const SceneView = ({ index, focused, route, descriptor, previousDescriptor, nextDescriptor, isPresentationModal, isPreloaded, isRemovalPrevented, onWillDisappear, onWillAppear, onAppear, onDisappear, onDismissed, onHeaderBackButtonClicked, onNativeDismissCancelled, onGestureCancel, onSheetDetentChanged })=>{
+ const SceneView = ({ index, focused, route, descriptor, previousDescriptor, nextDescriptor, isPresentationModal, hasModalBelow, isPreloaded, isRemovalPrevented, onWillDisappear, onWillAppear, onAppear, onDisappear, onDismissed, onHeaderBackButtonClicked, onNativeDismissCancelled, onGestureCancel, onSheetDetentChanged })=>{
      const { navigation, options, render } = descriptor;
 diff --git a/ios/LinkPreview/LinkPreviewNativeActionView.swift b/ios/LinkPreview/LinkPreviewNativeActionView.swift
 index 28b0c28..7ba8dc4 100644
@@ -33,10 +33,10 @@ index 28b0c28..7ba8dc4 100644
  
    func updateMenu() {
 diff --git a/ios/LinkPreview/LinkPreviewNativeView.swift b/ios/LinkPreview/LinkPreviewNativeView.swift
-index 1b7d9be..447efe9 100644
+index 766f317..8e795f9 100644
 --- a/ios/LinkPreview/LinkPreviewNativeView.swift
 +++ b/ios/LinkPreview/LinkPreviewNativeView.swift
-@@ -113,6 +113,11 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
+@@ -114,6 +114,11 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
      _ interaction: UIContextMenuInteraction,
      configurationForMenuAtLocation location: CGPoint
    ) -> UIContextMenuConfiguration? {
@@ -48,7 +48,7 @@ index 1b7d9be..447efe9 100644
      cancelReactNativeTouches()
      linkPreviewNativeNavigation.beginInteraction()
      onWillPreviewOpen()
-@@ -194,6 +199,22 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
+@@ -198,6 +203,22 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
      }
    }
  

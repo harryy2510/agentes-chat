@@ -65,7 +65,7 @@ const SEND_TIMEOUT_MS = 10_000;
  */
 export async function createErrorReporter(
   options: ErrorReportsOptions,
-  load = () => import("@sentry/core"),
+  load = async () => ({ ...(await import("@sentry/core")), ...(await import("@sentry/core/server")) }),
 ): Promise<ErrorReporter> {
   if (!options.dsn) return noErrorReports;
   const sentry = await load();

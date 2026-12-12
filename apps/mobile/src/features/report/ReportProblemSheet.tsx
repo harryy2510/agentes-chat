@@ -152,7 +152,7 @@ export function ReportProblemSheet({ onClose, ...props }: ReportProblemProps & {
       )}
       {failure && (
         <Text variant="footnote" tone="danger" accessibilityRole="alert">
-          {t(failure.key as "problemReport.errorUnreachable", failure.params)}
+          {t(failure.key as "problemReport.errorUnreachable", failure.params ?? {})}
         </Text>
       )}
       {!off && (

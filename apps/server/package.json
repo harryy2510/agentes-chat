@@ -28,20 +28,21 @@
     "@agenteschat/setup": "workspace:*",
     "@agenteschat/tokens": "workspace:*",
     "@agenteschat/ui": "workspace:*",
-    "@better-auth/expo": "^1.7.7",
-    "@hono/zod-openapi": "^1.6.3",
-    "@scalar/hono-api-reference": "^0.12.9",
-    "better-auth": "^1.7.7",
-    "hono": "^4.13.23",
+    "@better-auth/expo": "^1.7.30",
+    "@hono/bun": "^1.0.1",
+    "@hono/zod-openapi": "^1.6.4",
+    "@scalar/hono-api-reference": "^0.12.30",
+    "better-auth": "^1.7.30",
+    "hono": "^5.0.0",
     "lib0": "0.2.120",
     "y-protocols": "1.0.7",
     "yaml": "^2.9.1",
     "yjs": "13.6.33",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.8",
-    "@modelcontextprotocol/sdk": "^1.32.1"
+    "@electric-sql/pglite": "0.5.17",
+    "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "license": "AGPL-3.0-only"
 }

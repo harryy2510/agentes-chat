@@ -102,10 +102,10 @@ index cfded0c2ab21d2aa81fe867f82ecaad10110e030..a16a97e800e9a59542564453d6e81e39
      url: "https://github.com/organizations/acme/settings/apps/agentes-chat/permissions",
    });
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index 8474b58951228e1b496a47abfdf3e986195e04d3..c7f7a1ec2c1d3ed6f9861f628370394752ed270c 100644
+index 929cab73566bf5713635a8d8733caa53d0f23e74..b1dbe12782f37400c7d8c84b79091a73b3b4d68f 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -220,6 +220,12 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -223,6 +223,12 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "telegram.mention",
    "telegram.group_message",
    "telegram.reaction",
@@ -119,10 +119,10 @@ index 8474b58951228e1b496a47abfdf3e986195e04d3..c7f7a1ec2c1d3ed6f9861f6283703947
  
  /** Started by something happening (an event, an email, a webhook call), not by the clock. */
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index bd18426c2c92bb2411c441d18110ac9394e581dc..c66743b98923a3038ca67085a15665e9cdd4d8e9 100644
+index 41f91efa8311325b32922884c739d34b19b23cb6..7bc7af2678d2b7dd922a37be56f18d7609056c3b 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -5065,7 +5065,13 @@ export type RoutineEvent =
+@@ -5150,7 +5150,13 @@ export type RoutineEvent =
    | "telegram.dm"
    | "telegram.mention"
    | "telegram.group_message"
@@ -215,7 +215,7 @@ index 2a46fa5115030b7bf3addd8fedad3137d0e1e20a..f35a7ce1cbf5820f33cf27ca9831a02d
  
  /** The app's settings page on GitHub, under the account that owns it (a person's, or an organization's). */
 diff --git a/packages/engine/src/git/github-events.ts b/packages/engine/src/git/github-events.ts
-index 7c46ba98a02f1297ac4064bf39166c7fc986690d..6ad29f6530c41fadeae44157f47ddc3209b67222 100644
+index 547df023153b121c824a88ca4c425e54134f512e..159f74accc6579597345884c5759f09397f4731e 100644
 --- a/packages/engine/src/git/github-events.ts
 +++ b/packages/engine/src/git/github-events.ts
 @@ -18,6 +18,7 @@ import type { Notice } from "../notices";
@@ -223,7 +223,7 @@ index 7c46ba98a02f1297ac4064bf39166c7fc986690d..6ad29f6530c41fadeae44157f47ddc32
  import { enqueue } from "../outbox";
  import { RIGHT_HAND } from "../right-hand";
 +import { fireRoutineEvent, type RoutineEvent } from "../routines";
- import { forPeople } from "../run-resume";
+ import { deliverNoticeToRun, forPeople } from "../run-resume";
  import { replyThreadOf } from "../runs";
  import { closedRefusal, orgStanding } from "../standing";
 @@ -316,6 +317,178 @@ export function githubAppEventOf(
@@ -406,10 +406,10 @@ index 7c46ba98a02f1297ac4064bf39166c7fc986690d..6ad29f6530c41fadeae44157f47ddc32
   * What happened, by GitHub's own ids: the same for the webhook's delivery and the poller's read of it (`github-poll.ts`),
   * so whichever comes second is a duplicate. Null when the payload carries none (the delivery id is used then).
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 67f3e9b6d3c9d5b24a966c78e30aae7c99f8baf3..7e491e7680bed8f25ffd317c54550ecfda83323c 100644
+index 140c3bbc8bf10a31d520d4d1208d4e6986da6660..e95db54e9f8b104541b8cb400b52b0cce80d4872 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -207,6 +207,18 @@ export const ROUTINE_EVENTS = [
+@@ -210,6 +210,18 @@ export const ROUTINE_EVENTS = [
    "telegram.group_message",
    /** Someone adds a reaction to a message in a chat where the Telegram bot is an admin. */
    "telegram.reaction",
@@ -428,7 +428,7 @@ index 67f3e9b6d3c9d5b24a966c78e30aae7c99f8baf3..7e491e7680bed8f25ffd317c54550ecf
  ] as const;
  export type RoutineEvent = (typeof ROUTINE_EVENTS)[number];
  /** The Slack events a routine may narrow to one channel (a direct message has no channel to pick). */
-@@ -223,7 +235,8 @@ const botConnectorOf = (event: string) => (event.startsWith("telegram.") ? "tele
+@@ -226,7 +238,8 @@ const botConnectorOf = (event: string) => (event.startsWith("telegram.") ? "tele
  /**
   * The webhook an event comes through (`webhooks.ts`): a routine on it never runs while the workspace has none. A pull
   * request's events also come from the GitHub App's webhook and the poller (`github-routines.ts`), so they need none
@@ -438,7 +438,7 @@ index 67f3e9b6d3c9d5b24a966c78e30aae7c99f8baf3..7e491e7680bed8f25ffd317c54550ecf
   */
  export const EVENT_WEBHOOK: Partial<Record<RoutineEvent, "github" | "sentry">> = {
    "github.pr_opened": "github",
-@@ -278,7 +291,13 @@ export type RoutineTrigger =
+@@ -281,7 +294,13 @@ export type RoutineTrigger =
     * event's channel ID it listens to (null: every channel). `connection`: the Telegram bot or Slack app (its
     * connection's id) it listens to (null: every one of the workspace).
     */
@@ -454,10 +454,10 @@ index 67f3e9b6d3c9d5b24a966c78e30aae7c99f8baf3..7e491e7680bed8f25ffd317c54550ecf
    | { type: "once"; at: string; timezone: string; description: string }
    /**
 diff --git a/packages/engine/src/schedule-tools.ts b/packages/engine/src/schedule-tools.ts
-index c8155240c979349ef102eea1aa980e8ff79990f3..c9952481f3cc5c39c5b6d8756e6d2f8ebf796176 100644
+index 1a03864b16ae740f518d14b01b8bd5eac5895357..ded69342bbfd8d7d7e3d73948d73cdea2c151e4c 100644
 --- a/packages/engine/src/schedule-tools.ts
 +++ b/packages/engine/src/schedule-tools.ts
-@@ -254,6 +254,12 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
+@@ -255,6 +255,12 @@ const EVENT_WORDS: Record<RoutineEvent, string> = {
    "telegram.group_message":
      "someone writes in a Telegram group the workspace's bot reads (not a mention of it, which is telegram.mention; needs privacy mode off in @BotFather, or the bot an admin)",
    "telegram.reaction": "someone adds a reaction to a message in a Telegram chat where the workspace's bot is an admin",
@@ -681,10 +681,10 @@ index 0000000000000000000000000000000000000000..1df0d5b5af618d9518f87355dc742d34
 +  });
 +});
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 6685921fedf799ea828d395e1f56d1c747e87c23..fbd4654c3a5ca10fa78af102cfbf7207c4c5d8bc 100644
+index dc604c17aeb54bf5c421878d3495430494a63bfe..fb174a10bd8abd10e0f4ef2b848e30c9ba160432 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -10731,6 +10731,24 @@ export const en = {
+@@ -11115,6 +11115,24 @@ export const en = {
          prompt:
            "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first.",
        },
@@ -709,7 +709,7 @@ index 6685921fedf799ea828d395e1f56d1c747e87c23..fbd4654c3a5ca10fa78af102cfbf7207
        week: {
          name: "Week wrap-up",
          text: "Friday at 5pm: decisions and open items.",
-@@ -10744,6 +10762,12 @@ export const en = {
+@@ -11128,6 +11146,12 @@ export const en = {
        "github.pr_updated": "New commits on a PR on GitHub",
        "github.pr_comment": "Comment on a PR on GitHub",
        "github.pr_closed": "PR merged or closed on GitHub",
@@ -723,10 +723,10 @@ index 6685921fedf799ea828d395e1f56d1c747e87c23..fbd4654c3a5ca10fa78af102cfbf7207
        "deploy.succeeded": "Deploy finished",
        "telegram.message": "Message to the Telegram bot (private or mention)",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index c3a5dab9bf432f50516a2a145135cce84a3ff0f8..96accfa87cbc7765ac75cecc6d319871033a4b03 100644
+index cd2ed23c742df76be1004e1f9a76364e59a6c35a..07a2405afed9a0ec2eb55688310f315ff87962d8 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -9861,6 +9861,21 @@
+@@ -10158,6 +10158,21 @@
          "text": "Werktags um 10 Uhr, die offenen PRs, die noch niemand geprüft hat.",
          "prompt": "Sieh dir die offenen PRs an, die noch auf ein Review warten. Sag zu jedem, was er ändert, wie lange er schon wartet und was man zuerst ansehen sollte."
        },
@@ -748,7 +748,7 @@ index c3a5dab9bf432f50516a2a145135cce84a3ff0f8..96accfa87cbc7765ac75cecc6d319871
        "week": {
          "name": "Wochenrückblick",
          "text": "Freitag um 17 Uhr: Entscheidungen und offene Punkte.",
-@@ -9876,7 +9891,13 @@
+@@ -10173,7 +10188,13 @@
          "pr_opened": "PR auf GitHub geöffnet",
          "pr_updated": "Neue Commits in einem PR auf GitHub",
          "pr_comment": "Kommentar zu einem PR auf GitHub",
@@ -764,10 +764,10 @@ index c3a5dab9bf432f50516a2a145135cce84a3ff0f8..96accfa87cbc7765ac75cecc6d319871
        "issue": {
          "created": "Aufgabe in agentes erstellt"
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -801,7 +801,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -827,10 +827,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 147f3c8b9d53b2427d971d85cc3cacc55aaf391b..a77b8c570595766e27bd699d0316f1fa5970e9b9 100644
+index ef48feb7642711c73198182ab77947e206c55a6b..940ba3df705997049ff555f2e485b23ac192f485 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -10148,6 +10148,21 @@
+@@ -10451,6 +10451,21 @@
          "text": "Días laborables a las 10, los PRs abiertos que nadie revisó.",
          "prompt": "Mira los PRs abiertos que todavía esperan revisión. Para cada uno, di qué cambia, cuánto tiempo lleva esperando y qué mirar primero."
        },
@@ -852,7 +852,7 @@ index 147f3c8b9d53b2427d971d85cc3cacc55aaf391b..a77b8c570595766e27bd699d0316f1fa
        "week": {
          "name": "Cierre de la semana",
          "text": "Viernes a las 17: decisiones y pendientes.",
-@@ -10163,7 +10178,13 @@
+@@ -10466,7 +10481,13 @@
          "pr_opened": "PR abierto en GitHub",
          "pr_updated": "Commits nuevos en un PR de GitHub",
          "pr_comment": "Comentario en un PR de GitHub",
@@ -868,10 +868,10 @@ index 147f3c8b9d53b2427d971d85cc3cacc55aaf391b..a77b8c570595766e27bd699d0316f1fa
        "issue": {
          "created": "Tarea creada en agentes"
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -905,7 +905,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -931,10 +931,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 0648390f191517a298d98692c1f2faa6f4574571..2fea49ad534031e4d5dd3aaae1bf8dcdf78dfad2 100644
+index e59a814fde35e38e41da89717a3f3343f89397f4..be712944a5c4018a49a5ddbc70616924ae95f0a8 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -10201,6 +10201,21 @@
+@@ -10502,6 +10502,21 @@
          "text": "Les jours ouvrés à 10 h, les PR ouvertes que personne n'a relues.",
          "prompt": "Regarde les PR ouvertes qui attendent encore une relecture. Pour chacune, dis ce qu'elle change, depuis combien de temps elle attend et ce qu'il faut regarder en premier."
        },
@@ -956,7 +956,7 @@ index 0648390f191517a298d98692c1f2faa6f4574571..2fea49ad534031e4d5dd3aaae1bf8dcd
        "week": {
          "name": "Bilan de la semaine",
          "text": "Le vendredi à 17 h : décisions et points ouverts.",
-@@ -10216,7 +10231,13 @@
+@@ -10517,7 +10532,13 @@
          "pr_opened": "PR ouverte sur GitHub",
          "pr_updated": "Nouveaux commits sur une PR sur GitHub",
          "pr_comment": "Commentaire sur une PR sur GitHub",
@@ -972,10 +972,10 @@ index 0648390f191517a298d98692c1f2faa6f4574571..2fea49ad534031e4d5dd3aaae1bf8dcd
        "issue": {
          "created": "Tâche créée dans agentes"
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1009,7 +1009,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1035,10 +1035,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 4d2c640865a60fff3dae5f1d0c402d04ce8a8c95..a579ddf0b43080940da78b7e55d803e3733703e0 100644
+index bf0ea68edd7fbb58e92dbcae04944ae01d5f2fae..429b3e157f4be6dfd1b1aa89e6005ae8e0bd47cc 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -9534,6 +9534,21 @@
+@@ -9827,6 +9827,21 @@
          "text": "Hari kerja pukul 10, PR terbuka yang belum ditinjau siapa pun.",
          "prompt": "Lihat PR terbuka yang masih menunggu ditinjau. Untuk masing-masing, sebutkan apa yang diubahnya, sudah berapa lama menunggu, dan apa yang perlu dilihat lebih dulu."
        },
@@ -1060,7 +1060,7 @@ index 4d2c640865a60fff3dae5f1d0c402d04ce8a8c95..a579ddf0b43080940da78b7e55d803e3
        "week": {
          "name": "Rangkuman minggu ini",
          "text": "Jumat pukul 5 sore: keputusan dan hal yang masih terbuka.",
-@@ -9549,7 +9564,13 @@
+@@ -9842,7 +9857,13 @@
          "pr_opened": "PR dibuka di GitHub",
          "pr_updated": "Commit baru di PR GitHub",
          "pr_comment": "Komentar di PR GitHub",
@@ -1076,10 +1076,10 @@ index 4d2c640865a60fff3dae5f1d0c402d04ce8a8c95..a579ddf0b43080940da78b7e55d803e3
        "issue": {
          "created": "Tugas dibuat di agentes"
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1113,7 +1113,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1139,10 +1139,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index dd13f30b7a02f5cac34a2f950a6483c8b9a9aa50..b5c70612e0a70b0445c4930a36482b4a98d078c4 100644
+index da931d099bddff838f7c43616d0d5b2b1917d8d7..3785e657650b85069a850b8982f35654f6ab6792 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -10214,6 +10214,21 @@
+@@ -10517,6 +10517,21 @@
          "text": "Nei giorni feriali alle 10, le PR aperte che nessuno ha ancora rivisto.",
          "prompt": "Guarda le PR aperte che aspettano ancora una revisione. Per ognuna, di' cosa cambia, da quanto aspetta e cosa guardare per primo."
        },
@@ -1164,7 +1164,7 @@ index dd13f30b7a02f5cac34a2f950a6483c8b9a9aa50..b5c70612e0a70b0445c4930a36482b4a
        "week": {
          "name": "Bilancio della settimana",
          "text": "Venerdì alle 17: decisioni e punti aperti.",
-@@ -10229,7 +10244,13 @@
+@@ -10532,7 +10547,13 @@
          "pr_opened": "PR aperta su GitHub",
          "pr_updated": "Nuovi commit su una PR su GitHub",
          "pr_comment": "Commento su una PR su GitHub",
@@ -1180,10 +1180,10 @@ index dd13f30b7a02f5cac34a2f950a6483c8b9a9aa50..b5c70612e0a70b0445c4930a36482b4a
        "issue": {
          "created": "Attività creata in agentes"
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1217,7 +1217,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1243,10 +1243,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 6231cb028f1f0613bdd29c254a967acebf33def5..6fedd1e6341d23509433a44720f1ad0b8e87a422 100644
+index 95a0721bb0e1613613a55d44c171c5f0dfe3a621..142522556061e03ae9b54925cbe706b994cdc0fb 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -9490,6 +9490,21 @@
+@@ -9783,6 +9783,21 @@
          "text": "平日10時に、まだ誰もレビューしていない未完了のPR。",
          "prompt": "まだレビューを待っている未完了のPRを確認してください。それぞれについて、何を変更するか、どれくらい待っているか、最初に何を見るべきかを書いてください。"
        },
@@ -1268,7 +1268,7 @@ index 6231cb028f1f0613bdd29c254a967acebf33def5..6fedd1e6341d23509433a44720f1ad0b
        "week": {
          "name": "週のまとめ",
          "text": "金曜の17時に、決定事項と未完了の項目をまとめます。",
-@@ -9505,7 +9520,13 @@
+@@ -9798,7 +9813,13 @@
          "pr_opened": "GitHubでPRが作成されたとき",
          "pr_updated": "GitHubのPRに新しいコミットがあったとき",
          "pr_comment": "GitHubのPRにコメントがあったとき",
@@ -1284,10 +1284,10 @@ index 6231cb028f1f0613bdd29c254a967acebf33def5..6fedd1e6341d23509433a44720f1ad0b
        "issue": {
          "created": "agentesでタスクが作成されたとき"
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1321,7 +1321,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1347,10 +1347,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index 2801ccfa86f1430f2594dffe4d276dba10be1f63..e88b0e4b064f2909e7191f240dc07c1d9a0ade7a 100644
+index 33c484c6e936e6191be38a9662fbaf16230734fe..13e9896bbd8acaf38733f9b28e4b100f9542133f 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -9487,6 +9487,21 @@
+@@ -9780,6 +9780,21 @@
          "text": "평일 오전 10시, 아직 아무도 리뷰하지 않은 열린 PR.",
          "prompt": "아직 리뷰를 기다리는 열린 PR을 확인하세요. 각각에 대해 무엇을 바꾸는지, 얼마나 기다렸는지, 먼저 무엇을 봐야 하는지 알려 주세요."
        },
@@ -1372,7 +1372,7 @@ index 2801ccfa86f1430f2594dffe4d276dba10be1f63..e88b0e4b064f2909e7191f240dc07c1d
        "week": {
          "name": "주간 정리",
          "text": "금요일 오후 5시: 결정 사항과 남은 일.",
-@@ -9502,7 +9517,13 @@
+@@ -9795,7 +9810,13 @@
          "pr_opened": "GitHub에서 PR 열림",
          "pr_updated": "GitHub PR에 새 커밋이 올라왔을 때",
          "pr_comment": "GitHub PR에 댓글이 달렸을 때",
@@ -1388,10 +1388,10 @@ index 2801ccfa86f1430f2594dffe4d276dba10be1f63..e88b0e4b064f2909e7191f240dc07c1d
        "issue": {
          "created": "agentes에서 작업 생성됨"
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1425,7 +1425,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1451,10 +1451,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 778be0dedbcb3a7ceacb04700e4e1d7a087f7da8..571260c7c1fcafbbbc57779491775eb1d804ca15 100644
+index 937f3ba95b2aa1852765ed2773052c2c30221d7f..be636d56b29f9e09a3716a007402ac4305335bb0 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -9902,6 +9902,21 @@
+@@ -10199,6 +10199,21 @@
          "text": "Werkdagen om 10:00, de open PR's die nog niemand heeft gereviewd.",
          "prompt": "Bekijk de open PR's die nog op een review wachten. Zeg bij elke PR wat hij verandert, hoe lang hij al wacht en waar je eerst naar moet kijken."
        },
@@ -1476,7 +1476,7 @@ index 778be0dedbcb3a7ceacb04700e4e1d7a087f7da8..571260c7c1fcafbbbc57779491775eb1
        "week": {
          "name": "Weekafsluiting",
          "text": "Vrijdag om 17:00: besluiten en open punten.",
-@@ -9917,7 +9932,13 @@
+@@ -10214,7 +10229,13 @@
          "pr_opened": "PR geopend op GitHub",
          "pr_updated": "Nieuwe commits op een PR op GitHub",
          "pr_comment": "Reactie op een PR op GitHub",
@@ -1492,10 +1492,10 @@ index 778be0dedbcb3a7ceacb04700e4e1d7a087f7da8..571260c7c1fcafbbbc57779491775eb1
        "issue": {
          "created": "Taak gemaakt in agentes"
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1529,7 +1529,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1555,10 +1555,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index a52a6292f574b950ccc0ae29e399d4f83f197be9..9ca9cf1b5823548d8a87c1dfe391aef1cfca9e0d 100644
+index cb274b92c899a42d2c2a8e2b36d6713118d2c45b..ea17dd182ac14fae972e5a28bd56ea9675f0823f 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -10522,6 +10522,21 @@
+@@ -10833,6 +10833,21 @@
          "text": "W dni robocze o 10:00, otwarte PR, których nikt jeszcze nie przejrzał.",
          "prompt": "Przejrzyj otwarte PR, które wciąż czekają na przegląd. Przy każdym napisz, co zmienia, jak długo czeka i na co spojrzeć najpierw."
        },
@@ -1580,7 +1580,7 @@ index a52a6292f574b950ccc0ae29e399d4f83f197be9..9ca9cf1b5823548d8a87c1dfe391aef1
        "week": {
          "name": "Podsumowanie tygodnia",
          "text": "Piątek o 17:00: decyzje i otwarte sprawy.",
-@@ -10537,7 +10552,13 @@
+@@ -10848,7 +10863,13 @@
          "pr_opened": "Otwarty PR na GitHubie",
          "pr_updated": "Nowe commity w PR na GitHubie",
          "pr_comment": "Komentarz do PR na GitHubie",
@@ -1596,10 +1596,10 @@ index a52a6292f574b950ccc0ae29e399d4f83f197be9..9ca9cf1b5823548d8a87c1dfe391aef1
        "issue": {
          "created": "Zadanie utworzone w agentes"
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1633,7 +1633,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1659,10 +1659,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 158ed63807972d4b06fb43fbe87abade2029e614..7527d5714880e4996ccf77af4a94dfd43b2ad98f 100644
+index f272bac1467bd6ae78bd82d3bf63b40f1c04ecc5..2e59c2a51d50bce25f66244ef4a6be4226384ac5 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -10491,6 +10491,21 @@
+@@ -10800,6 +10800,21 @@
          "text": "По будням в 10:00, открытые PR, которые ещё никто не посмотрел.",
          "prompt": "Посмотри открытые PR, которые всё ещё ждут ревью. Для каждого скажи, что он меняет, сколько уже ждёт и на что посмотреть в первую очередь."
        },
@@ -1684,7 +1684,7 @@ index 158ed63807972d4b06fb43fbe87abade2029e614..7527d5714880e4996ccf77af4a94dfd4
        "week": {
          "name": "Итоги недели",
          "text": "В пятницу в 17:00: решения и открытые вопросы.",
-@@ -10506,7 +10521,13 @@
+@@ -10815,7 +10830,13 @@
          "pr_opened": "Открыт PR в GitHub",
          "pr_updated": "Новые коммиты в PR на GitHub",
          "pr_comment": "Комментарий к PR на GitHub",
@@ -1700,10 +1700,10 @@ index 158ed63807972d4b06fb43fbe87abade2029e614..7527d5714880e4996ccf77af4a94dfd4
        "issue": {
          "created": "Создана задача в agentes"
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1737,7 +1737,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1763,10 +1763,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 290ad8d6415f305376288d0bae7f67aa3fc4d49d..b70a9037daa9ec357bffdf3eff29bc7763d7c0d5 100644
+index c7bdf59afa765c343a74984d4d0bd9d64ed24124..fd43b95f2073336e520ae8e90b0dccb83e37bd19 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -9802,6 +9802,21 @@
+@@ -10101,6 +10101,21 @@
          "text": "Hafta içi saat 10'da, henüz kimsenin incelemediği açık PR'lar.",
          "prompt": "Hâlâ inceleme bekleyen açık PR'lara bak. Her biri için neyi değiştirdiğini, ne kadar süredir beklediğini ve önce neye bakılması gerektiğini söyle."
        },
@@ -1788,7 +1788,7 @@ index 290ad8d6415f305376288d0bae7f67aa3fc4d49d..b70a9037daa9ec357bffdf3eff29bc77
        "week": {
          "name": "Hafta kapanışı",
          "text": "Cuma saat 17'de: kararlar ve açık işler.",
-@@ -9817,7 +9832,13 @@
+@@ -10116,7 +10131,13 @@
          "pr_opened": "GitHub'da PR açıldı",
          "pr_updated": "GitHub'daki bir PR'a yeni commit'ler",
          "pr_comment": "GitHub'daki bir PR'a yorum",
@@ -1804,10 +1804,10 @@ index 290ad8d6415f305376288d0bae7f67aa3fc4d49d..b70a9037daa9ec357bffdf3eff29bc77
        "issue": {
          "created": "agentes'te görev oluşturuldu"
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1841,7 +1841,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1867,10 +1867,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 33aab7a484726e445f6864408101fa4cb2154abd..22a51aaa15946c1a6fb7c25ac002a05e00db2d96 100644
+index 118268ed3755268304384796d005406c73f3cc89..dab61853b77490fd603f866eb093bba6da298059 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -9533,6 +9533,21 @@
+@@ -9826,6 +9826,21 @@
          "text": "工作日 10 点，还没人审查的未关闭 PR。",
          "prompt": "查看仍在等待审查的未关闭 PR。逐个说明它改了什么、已经等了多久，以及应该先看什么。"
        },
@@ -1892,7 +1892,7 @@ index 33aab7a484726e445f6864408101fa4cb2154abd..22a51aaa15946c1a6fb7c25ac002a05e
        "week": {
          "name": "每周总结",
          "text": "周五下午 5 点：决定和待办事项。",
-@@ -9548,7 +9563,13 @@
+@@ -9841,7 +9856,13 @@
          "pr_opened": "GitHub 上创建了 PR",
          "pr_updated": "GitHub 上的 PR 有新提交",
          "pr_comment": "GitHub 上的 PR 有新评论",
@@ -1908,10 +1908,10 @@ index 33aab7a484726e445f6864408101fa4cb2154abd..22a51aaa15946c1a6fb7c25ac002a05e
        "issue": {
          "created": "在 agentes 中创建了任务"
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a8602720ec377b2 100644
+index bafd504eecdbdb553709b43b42e79e8bc306a9cc..429cfc8f49658ae0c1ad7b2aaaafcd452b35290c 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -23805,6 +23805,33 @@
+@@ -24592,6 +24592,33 @@
    "routines.presets.openPrs.prompt": {
      "value": "Look at the open PRs still waiting for a review. For each, say what it changes, how long it has waited and what to look at first."
    },
@@ -1945,7 +1945,7 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
    "routines.presets.week.name": {
      "value": "Week wrap-up"
    },
-@@ -23832,6 +23859,24 @@
+@@ -24619,6 +24646,24 @@
    "routines.event.github.pr_closed": {
      "value": "PR merged or closed on GitHub"
    },
@@ -1971,10 +1971,10 @@ index 585508289562cf2ac5279d82c7ce80f46aaed092..0c8c4b8cd1374a4fbb0e09b13a860272
      "value": "Task created in agentes"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 7fe12989dfefd46e178215a91d82bc7135c8378e..947cb5a7d6311916df5cdd50192f65f84140f480 100644
+index cda2bde85540063ff1ebde086be347a66d1a2f4e..184689f0c05219105992f89eb6bcabfc8a1a682d 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -10573,6 +10573,24 @@ export const ptBR = {
+@@ -10891,6 +10891,24 @@ export const ptBR = {
          prompt:
            "Veja os PRs abertos que ainda esperam revisão. Para cada um, diga o que ele muda, há quanto tempo espera e o que olhar primeiro.",
        },
@@ -1999,7 +1999,7 @@ index 7fe12989dfefd46e178215a91d82bc7135c8378e..947cb5a7d6311916df5cdd50192f65f8
        week: {
          name: "Fechamento da semana",
          text: "Sexta às 17h: decisões e pendências.",
-@@ -10586,6 +10604,12 @@ export const ptBR = {
+@@ -10904,6 +10922,12 @@ export const ptBR = {
        "github.pr_updated": "Commits novos num PR no GitHub",
        "github.pr_comment": "Comentário num PR no GitHub",
        "github.pr_closed": "PR mesclado ou fechado no GitHub",

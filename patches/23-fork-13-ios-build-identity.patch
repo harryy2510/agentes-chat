@@ -16,7 +16,7 @@ Source: harryy2510/agentes-chat#13 (agentes-chat/agentes-chat#1960) at b823f2e10
  create mode 100644 apps/mobile/test/ios-identity.test.ts
 
 diff --git a/.github/workflows/ios.yml b/.github/workflows/ios.yml
-index 94e50f9a2b6f41583a8ad0169d5faa1795bed83e..6bfc779cc5243f93e4ebc625c262c328ab6a51df 100644
+index 9b2a9f0ea59c86bfdd19b2b7fd79cb727d0c5dde..05bbc9c2619889beadb05697065495833b2c7eed 100644
 --- a/.github/workflows/ios.yml
 +++ b/.github/workflows/ios.yml
 @@ -17,6 +17,8 @@ name: iOS build
@@ -28,7 +28,7 @@ index 94e50f9a2b6f41583a8ad0169d5faa1795bed83e..6bfc779cc5243f93e4ebc625c262c328
  # Variable (optional): IOS_BUILD_NUMBER_BASE, added to the run number (above the last build in App Store Connect).
  # A secret still set to PLACEHOLDER (made so the names exist) counts as not set.
  on:
-@@ -144,11 +146,14 @@ jobs:
+@@ -172,11 +174,14 @@ jobs:
          env:
            BASE: ${{ vars.IOS_BUILD_NUMBER_BASE }}
          run: echo "IOS_BUILD_NUMBER=$(( ${BASE:-0} + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
@@ -45,10 +45,10 @@ index 94e50f9a2b6f41583a8ad0169d5faa1795bed83e..6bfc779cc5243f93e4ebc625c262c328
            bunx expo prebuild --platform ios --clean --no-install
            cd ios
 diff --git a/apps/mobile/README.md b/apps/mobile/README.md
-index 150eb742a0ccdaf213a38982ed3aff39cede1870..f8f609126cdb9f440b6518b8861f358256fe86ba 100644
+index 19dec61c1b295fc3d19032df5bc09102d614dfa0..7e7b128f7d7fd18f7597a186ab93ac063fc2b49b 100644
 --- a/apps/mobile/README.md
 +++ b/apps/mobile/README.md
-@@ -73,7 +73,10 @@ One time:
+@@ -78,7 +78,10 @@ One time:
  4. Optional: the variable `IOS_BUILD_NUMBER_BASE` (added to the run number) above the last build number in App
     Store Connect, if any.
  
@@ -60,7 +60,7 @@ index 150eb742a0ccdaf213a38982ed3aff39cede1870..f8f609126cdb9f440b6518b8861f3582
  
  The iPhone app carries the Apple Watch app (ADR 0279: `watch/`, added by `plugins/with-watch-app.js`), whose two
  identifiers (`….watchkitapp` and `….watchkitapp.widgets`) automatic signing registers on the first build. The archive
-@@ -103,6 +106,7 @@ on expo.dev (EAS environment variables) for EAS:
+@@ -127,6 +130,7 @@ Set in the build's environment (the Android and iOS workflows):
  | Variable | What | Default |
  | --- | --- | --- |
  | `EXPO_PUBLIC_API_URL` | The default server. **Must be the server's `PUBLIC_URL` host** (see below). | `https://app.agentes.chat` |
@@ -69,16 +69,16 @@ index 150eb742a0ccdaf213a38982ed3aff39cede1870..f8f609126cdb9f440b6518b8861f3582
  | `GOOGLE_SERVICES_JSON` | Path to Firebase's `google-services.json` (the Android workflow writes it from a secret): push on Android (FCM). | none |
  | `ANDROID_VERSION_CODE` | The build's version code (the Android workflow's run). | from the config |
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index 0e8bdd045b1dceaa563140934fe2bc1083339592..6e65dc3cacb855f6732e02b06286db4f05759bfd 100644
+index c992ac8651f0fe6d293eb464548f152408aa636c..e176d1f9440278804ffcd241c4896e545001144a 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -5,6 +5,7 @@ import versions from "./versions.json";
-  * The app's Expo config. Builds: the "Android build" and "iOS build" workflows on GitHub Actions, or EAS (see
-  * README.md). The native projects are made from this file by `expo prebuild` and never committed.
+  * The app's Expo config. Builds: the "Android build" and "iOS build" workflows on GitHub Actions (see README.md).
+  * The native projects are made from this file by `expo prebuild` and never committed.
   * - `EXPO_PUBLIC_API_URL`: the server the app talks to by default (production); people can pick their own.
 + * - `APP_DISPLAY_NAME`: the name under the app's icon, for a build of one's own; defaults to "agentes".
   * - `EAS_PROJECT_ID`: overrides the EAS project, for those who build with EAS; defaults to ours on expo.dev.
-  * - `APP_VARIANT`: "development" | "preview" | "production" (from eas.json or the workflow), so the three install
+  * - `APP_VARIANT`: "development" | "preview" | "production" (from the workflow), so the three install
   *   side by side.
 @@ -24,6 +25,8 @@ import versions from "./versions.json";
   * (the SDK 58 config type no longer has it). Edge-to-edge on Android is likewise always on.

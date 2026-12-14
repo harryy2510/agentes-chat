@@ -9100,7 +9100,7 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
  * its corner round, and the next bubble's top corner round too.
  */
 .ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, .ac-msg__stamp, :empty))
-.ac-msg__text {
+  .ac-msg__text {
   border-bottom-right-radius: var(--own-cut);
 }
 .ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, .ac-msg__stamp, :empty))

@@ -72,6 +72,7 @@ export function prefetchConversation(qc: QueryClient, api: ApiClient, orgId: str
     queryKey: keys.artifactList(orgId, filesFilter),
     queryFn: ({ pageParam }) => api.artifacts.page(orgId, filesFilter, pageParam || undefined),
     initialPageParam: "",
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 

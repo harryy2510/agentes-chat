@@ -17,9 +17,9 @@ safe to run again over these, so production takes them too. Generated after upst
  .../db/migrations/0375_slack_messages.sql     |  19 +++
  .../migrations/0376_routine_event_channel.sql |   1 +
  .../migrations/0377_multi_bot_connections.sql |   4 +
- packages/db/migrations/meta/_journal.json     | 145 ++++++++++--------
- packages/db/test/fork-history.test.ts         |  56 +++++++
- 5 files changed, 163 insertions(+), 62 deletions(-)
+ packages/db/migrations/meta/_journal.json     | 161 ++++++++++--------
+ packages/db/test/fork-history.test.ts         |  56 ++++++
+ 5 files changed, 171 insertions(+), 70 deletions(-)
  create mode 100644 packages/db/migrations/0375_slack_messages.sql
  create mode 100644 packages/db/migrations/0376_routine_event_channel.sql
  create mode 100644 packages/db/migrations/0377_multi_bot_connections.sql
@@ -71,10 +71,10 @@ index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index 6aacfdeafa61a8c199cdf1a3a681d81e5c9af048..4914b2972b2dfb5fba587db60e192815ad8df091 100644
+index aa720e431b6ef1a466f95b4182a8b4074fb82bc7..3857738d88743600aec00cac0bd557bfd5f65c3f 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2595,429 +2595,450 @@
+@@ -2595,485 +2595,506 @@
      {
        "idx": 372,
        "version": "7",
@@ -582,6 +582,70 @@ index 6aacfdeafa61a8c199cdf1a3a681d81e5c9af048..4914b2972b2dfb5fba587db60e192815
        "version": "7",
        "when": 1797120190500,
        "tag": "0432_push_devices_app_version",
+       "breakpoints": true
+     },
+     {
+-      "idx": 433,
++      "idx": 436,
+       "version": "7",
+       "when": 1797128260531,
+       "tag": "0433_bigger_computer",
+       "breakpoints": true
+     },
+     {
+-      "idx": 434,
++      "idx": 437,
+       "version": "7",
+       "when": 1797133531044,
+       "tag": "0434_drive_public_links",
+       "breakpoints": true
+     },
+     {
+-      "idx": 435,
++      "idx": 438,
+       "version": "7",
+       "when": 1797133537127,
+       "tag": "0435_mcp_initial_agents",
+       "breakpoints": true
+     },
+     {
+-      "idx": 436,
++      "idx": 439,
+       "version": "7",
+       "when": 1797161658717,
+       "tag": "0436_drop_schema_leftovers",
+       "breakpoints": true
+     },
+     {
+-      "idx": 437,
++      "idx": 440,
+       "version": "7",
+       "when": 1797164583353,
+       "tag": "0437_drive_links_until_revoked",
+       "breakpoints": true
+     },
+     {
+-      "idx": 438,
++      "idx": 441,
+       "version": "7",
+       "when": 1797167768408,
+       "tag": "0438_browser_devices",
+       "breakpoints": true
+     },
+     {
+-      "idx": 439,
++      "idx": 442,
+       "version": "7",
+       "when": 1797198422716,
+       "tag": "0439_bigger_disk",
+       "breakpoints": true
+     },
+     {
+-      "idx": 440,
++      "idx": 443,
+       "version": "7",
+       "when": 1797203491284,
+       "tag": "0440_add_conversation_hot_indexes",
        "breakpoints": true
      }
    ]

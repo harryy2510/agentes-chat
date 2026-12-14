@@ -84,7 +84,7 @@ index d2d4af2bc3fb29e5aa4214be47ce20d577790fbc..41cf8ce3451ae999129add8291ed8f4a
    z.object({
      type: z.literal("once"),
 diff --git a/apps/web/src/components/ConnectFlow.tsx b/apps/web/src/components/ConnectFlow.tsx
-index e45896bf077b77f262544d7a3382cec3cbdc1145..f96b21430a17dfba41d6a55b38cb914a385b08c4 100644
+index a8ec8069c2026902ab896bb65e562c6c58354cdf..24e77cc2ed42ea76adc6010161bcbc620ef97a69 100644
 --- a/apps/web/src/components/ConnectFlow.tsx
 +++ b/apps/web/src/components/ConnectFlow.tsx
 @@ -27,6 +27,7 @@ import {
@@ -93,9 +93,9 @@ index e45896bf077b77f262544d7a3382cec3cbdc1145..f96b21430a17dfba41d6a55b38cb914a
    personalAllowed,
 +  SEVERAL_BOTS_CONNECTORS,
  } from "@agenteschat/client/lib/connected";
- import { MCP_MARK, signInUnreachable } from "@agenteschat/client/lib/connector-use";
+ import { MCP_ICON, MCP_MARK, signInUnreachable } from "@agenteschat/client/lib/connector-use";
  import {
-@@ -418,10 +419,13 @@ function ConnectStep({
+@@ -435,10 +436,13 @@ function ConnectStep({
      (servers.data ?? []).filter((s) => sameServer(s.serverUrl, serverUrl) && sameOwner(s.ownerUserId)),
      sent,
    );
@@ -110,7 +110,7 @@ index e45896bf077b77f262544d7a3382cec3cbdc1145..f96b21430a17dfba41d6a55b38cb914a
      sent,
    );
    const replacing = mode === "reconnect" || (!byAddress && again);
-@@ -594,6 +598,7 @@ function ConnectStep({
+@@ -617,6 +621,7 @@ function ConnectStep({
            apiKey: apiKey.trim(),
            ...(typedAddress ? { serverUrl: typedAddress } : {}),
            ...(slackApp ? { signingSecret: signingSecret.trim() } : {}),
@@ -118,7 +118,7 @@ index e45896bf077b77f262544d7a3382cec3cbdc1145..f96b21430a17dfba41d6a55b38cb914a
            ...mine,
          },
          {
-@@ -839,6 +844,11 @@ function ConnectStep({
+@@ -876,6 +881,11 @@ function ConnectStep({
                />
              </Field>
            )}
@@ -131,7 +131,7 @@ index e45896bf077b77f262544d7a3382cec3cbdc1145..f96b21430a17dfba41d6a55b38cb914a
            {appOffered && (
              <OptionList
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9e03e507c 100644
+index c9cf838aea6774a3faa6f2d4b51f4e6c73f06852..fdc9187c30d11a813a291cb64d91931d7ef22187 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
 @@ -16,6 +16,7 @@ import {
@@ -142,7 +142,7 @@ index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9
    useDms,
    useMachineOutages,
    useMailAccounts,
-@@ -196,6 +197,13 @@ const SLACK_CHANNEL_EVENTS: ReadonlySet<RoutineEvent> = new Set([
+@@ -201,6 +202,13 @@ const SLACK_CHANNEL_EVENTS: ReadonlySet<RoutineEvent> = new Set([
    "slack.member_joined",
  ]);
  
@@ -156,7 +156,7 @@ index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9
  export const ROUTINE_EVENTS: RoutineEvent[] = [
    "sentry.issue_created",
    "github.pr_opened",
-@@ -2741,6 +2749,12 @@ function RoutineDialog({
+@@ -2742,6 +2750,12 @@ function RoutineDialog({
    // A Slack event's channel (its ID): empty hears every channel.
    const [channel, setChannel] = useState(routine?.trigger.type === "event" ? (routine.trigger.channel ?? "") : "");
    const eventChannel = SLACK_CHANNEL_EVENTS.has(event) ? channel.trim() : "";
@@ -169,7 +169,7 @@ index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9
    // When it posts.
    const [report, setReport] = useState<RoutineReport>(routine?.report ?? "when_new");
    const say = useSay();
-@@ -2837,6 +2851,7 @@ function RoutineDialog({
+@@ -2838,6 +2852,7 @@ function RoutineDialog({
                  event,
                  ...(githubEvent ? { github } : {}),
                  ...(eventChannel ? { channel: eventChannel } : {}),
@@ -177,7 +177,7 @@ index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9
                }
              : once
                ? {
-@@ -2878,7 +2893,8 @@ function RoutineDialog({
+@@ -2879,7 +2894,8 @@ function RoutineDialog({
                ? r.trigger.type !== "event" ||
                  r.trigger.event !== event ||
                  (githubEvent && !sameGitHubFilter(github, githubFilterOf(r.trigger.github))) ||
@@ -187,7 +187,7 @@ index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9
                : once
                  ? r.trigger.type !== "once" ||
                    JSON.stringify(trigger()) !== JSON.stringify({ type: "once", at: r.trigger.at, timezone: savedZone })
-@@ -3186,6 +3202,28 @@ function RoutineDialog({
+@@ -3187,6 +3203,28 @@ function RoutineDialog({
                  {githubEvent && (
                    <GitHubRoutineFilters event={event} value={github} onChange={setGithub} onCapValid={setCapOk} />
                  )}
@@ -217,10 +217,10 @@ index aab020217dc96df47d3dd79a032c25b1e785161a..e2c38b9d73f22110e1f974df5e181cd9
                    <Field
                      label={t("routines.form.slackChannel")}
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index cd319a66288d825383a2620757b0253d31c0a788..906abe35cc1d44c8c56a32eef67d2211ddb89938 100644
+index 0c3cf45a6b2351de90e0545fb97aed1486ee2131..0ac267b183dd837237bb855c22058bdbe1f87a96 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -5240,8 +5240,18 @@ export type RoutineTrigger =
+@@ -5273,8 +5273,18 @@ export type RoutineTrigger =
        timezone: string;
        description: string;
      }
@@ -241,7 +241,7 @@ index cd319a66288d825383a2620757b0253d31c0a788..906abe35cc1d44c8c56a32eef67d2211
    /** A one-off (reminders, "amanhã às 9h"): fires once at `at`, then the routine is inactive. */
    | { type: "once"; at: string; timezone: string; description: string }
    | RoutineEmailTrigger
-@@ -5538,7 +5548,13 @@ export interface RoutineInput {
+@@ -5571,7 +5581,13 @@ export interface RoutineInput {
    trigger:
      | { type: "schedule"; phrase: string; timezone?: string }
      | { type: "schedule"; rule: ApiRule }
@@ -274,10 +274,10 @@ index 7e0d3b1715afdc496df7cacda5cc939b1d132400..8cbcc7e90a76db7b122fab5bddb670b0
   * Whether a member may connect, as their own, an app an agent asked for: a git host of one's own gives agents no
   * tools (it is the person's account in code sessions), so what an agent asks of one is the team's to connect.
 diff --git a/packages/client/src/lib/errors.ts b/packages/client/src/lib/errors.ts
-index e1bc8c2122d99cfa3745cd2cbee64b845970d51d..82e7535f934d44e082f4389ac6c134ea4f20c0a7 100644
+index 2d125c6bfe147f709f748d1a86dda79cb6c4a1da..c3c4df3e70eefde73030ed0057d25dffaa36266c 100644
 --- a/packages/client/src/lib/errors.ts
 +++ b/packages/client/src/lib/errors.ts
-@@ -294,6 +294,7 @@ const KNOWN = {
+@@ -302,6 +302,7 @@ const KNOWN = {
    "routine.github_repo_invalid": "errors.routine.githubRepoInvalid",
    "routine.github_author_invalid": "errors.routine.githubAuthorInvalid",
    "routine.slack_channel_invalid": "errors.routine.slackChannelInvalid",
@@ -297,7 +297,7 @@ index 0000000000000000000000000000000000000000..7656ac75a45975680bec702c92f932ba
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index 536eb02a39f760c9b5ee9e87159273b6fb366d4a..6aacfdeafa61a8c199cdf1a3a681d81e5c9af048 100644
+index 5cee871054a1570027aa498e144b49a874ca295f..aa720e431b6ef1a466f95b4182a8b4074fb82bc7 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
 @@ -2763,33 +2763,40 @@
@@ -346,7 +346,7 @@ index 536eb02a39f760c9b5ee9e87159273b6fb366d4a..6aacfdeafa61a8c199cdf1a3a681d81e
        "when": 1796523522803,
        "tag": "0401_product_analytics",
 diff --git a/packages/db/src/schema/connectors.ts b/packages/db/src/schema/connectors.ts
-index 7ed745c86ada61077ec89a0a9b57e03cc218f5f6..6d48fa55cbc44fb1fb3702ac0d4399a9408600ee 100644
+index 059a2cb61deaf7f7941c05df484babce0b104158..553b45ed4986643945721e44f2671a98426e75f4 100644
 --- a/packages/db/src/schema/connectors.ts
 +++ b/packages/db/src/schema/connectors.ts
 @@ -110,10 +110,11 @@ export const connectorConnections = pgTable(
@@ -409,10 +409,10 @@ index e30532a7f974f1470fad534dd495b14675cd64b2..4da57ae5ea312ad1db3c1f0422cd235e
        "messages.read": s("Read messages", "List the bot's channels and read what people wrote to it."),
        "messages.write": s("Send messages", "Send messages as the bot to the channels and conversations it is in."),
 diff --git a/packages/engine/src/connectors/connections.ts b/packages/engine/src/connectors/connections.ts
-index 02463373abbaeb03f265bda37d294669cb184b05..3dcc53ea245d4052eda96028290c5709e3132242 100644
+index 4c4207c0ec551b3a18acd8714ce3bb3ec07ec171..27a165d92fd59e2b1360e24e6e2424422f04cf7b 100644
 --- a/packages/engine/src/connectors/connections.ts
 +++ b/packages/engine/src/connectors/connections.ts
-@@ -349,6 +349,20 @@ function checkServerUrl(url: string) {
+@@ -352,6 +352,20 @@ function checkServerUrl(url: string) {
    return parsed.toString();
  }
  
@@ -433,7 +433,7 @@ index 02463373abbaeb03f265bda37d294669cb184b05..3dcc53ea245d4052eda96028290c5709
  async function storeConnection(
    deps: ConnectorDeps,
    input: {
-@@ -377,7 +391,8 @@ async function storeConnection(
+@@ -380,7 +394,8 @@ async function storeConnection(
    const sealed = input.secret ? await sealSecret(wrapper, JSON.stringify(input.secret), aadFor(input.orgId, id)) : null;
    const stored = await deps.db.transaction(async (tx) => {
      // One active connection per connector for the team and one for each person: a new one replaces that owner's old
@@ -443,7 +443,7 @@ index 02463373abbaeb03f265bda37d294669cb184b05..3dcc53ea245d4052eda96028290c5709
      const [previous] = await tx
        .update(connectorConnections)
        .set({ revokedAt: deps.now?.() ?? new Date() })
-@@ -387,6 +402,7 @@ async function storeConnection(
+@@ -390,6 +405,7 @@ async function storeConnection(
            eq(connectorConnections.connector, input.connector),
            isNull(connectorConnections.revokedAt),
            connectionsOf(owner),
@@ -451,7 +451,7 @@ index 02463373abbaeb03f265bda37d294669cb184b05..3dcc53ea245d4052eda96028290c5709
          ),
        )
        .returning();
-@@ -420,6 +436,11 @@ async function storeConnection(
+@@ -423,6 +439,11 @@ async function storeConnection(
        await tx.update(agentScopes).set({ connectionId: row.id }).where(eq(agentScopes.connectionId, previous.id));
        // "Aprovar sempre" (and the git proxy's grants through it) moves with them: Reconectar never asks again.
        await tx.update(approvalRules).set({ connectionId: row.id }).where(eq(approvalRules.connectionId, previous.id));
@@ -463,7 +463,7 @@ index 02463373abbaeb03f265bda37d294669cb184b05..3dcc53ea245d4052eda96028290c5709
      }
      // A custom server writes its own rows (`connector.custom_connected`, custom.ts).
      if (!input.connector.startsWith("custom:")) {
-@@ -679,7 +700,14 @@ export async function moveConnectionToTeam(db: Database, actorId: string, orgId:
+@@ -682,7 +703,14 @@ export async function moveConnectionToTeam(db: Database, actorId: string, orgId:
        const [team] = await tx
          .select({ id: connectorConnections.id })
          .from(connectorConnections)
@@ -526,10 +526,10 @@ index 4eb137705dc03f546a408fc89a39fbff48c66ad6..6c0ce1c658bc3b9b249e9a21a2a38179
        },
      );
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143e9e0a2fb 100644
+index eb29d23ea2ec3fd8247a108682a8d3846ac12da5..447f9ad1e79d2fdf5b3245c0cb5066570dad4dd9 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -211,6 +211,10 @@ export const SLACK_CHANNEL_EVENTS: ReadonlySet<RoutineEvent> = new Set([
+@@ -212,6 +212,10 @@ export const SLACK_CHANNEL_EVENTS: ReadonlySet<RoutineEvent> = new Set([
    "slack.reaction",
    "slack.member_joined",
  ]);
@@ -540,7 +540,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
  /**
   * The webhook an event comes through (`webhooks.ts`): a routine on it never runs while the workspace has none. A pull
   * request's events also come from the GitHub App's webhook and the poller (`github-routines.ts`), so they need none
-@@ -264,8 +268,12 @@ export type RoutineTrigger =
+@@ -265,8 +269,12 @@ export type RoutineTrigger =
        /** The structured form (always present when it can be derived; null for exotic cron). */
        rule: ScheduleRule | null;
      }
@@ -555,7 +555,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
    /** A one-off (reminders): fires once at `at`, then the routine is done (inactive). */
    | { type: "once"; at: string; timezone: string; description: string }
    /**
-@@ -463,8 +471,18 @@ export type RoutineTriggerInput =
+@@ -464,8 +472,18 @@ export type RoutineTriggerInput =
        rule?: Omit<ScheduleRule, "freq"> & { freq: ScheduleRule["freq"] | "once" };
        timezone?: string;
      }
@@ -576,7 +576,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
    /** Once, at this moment (ISO 8601). */
    | { type: "once"; at: string; timezone?: string }
    /** New mail in a mailbox the routine's agent can read; `folder` default the inbox. */
-@@ -588,9 +606,10 @@ function triggerOf(
+@@ -589,9 +607,10 @@ function triggerOf(
    if (r.triggerType === "event") {
      const event = (r.event ?? "issue.created") as RoutineEvent;
      const channel = r.eventChannel ?? null;
@@ -589,7 +589,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
    }
    if (r.triggerType === "once") {
      return {
-@@ -1352,6 +1371,7 @@ async function resolveTrigger(
+@@ -1353,6 +1372,7 @@ async function resolveTrigger(
      description: null as string | null,
      event: null as string | null,
      eventChannel: null as string | null,
@@ -597,7 +597,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
      rule: null as Record<string, unknown> | null,
      eventFilter: null as Record<string, unknown> | null,
    };
-@@ -1438,10 +1458,36 @@ async function resolveTrigger(
+@@ -1439,10 +1459,36 @@ async function resolveTrigger(
      event: trigger.event as string | null,
      eventFilter,
      eventChannel: eventChannelOf(trigger.event, trigger.channel),
@@ -634,7 +634,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
  /** A Slack event's channel filter, as Slack writes a channel ID (`C0123ABCD`); null for every channel. */
  function eventChannelOf(event: RoutineEvent, channel: string | null | undefined): string | null {
    const id = channel?.trim().replace(/^#/, "") ?? "";
-@@ -2508,7 +2554,12 @@ export async function fireRoutineEvent(
+@@ -2509,7 +2555,12 @@ export async function fireRoutineEvent(
    orgId: string,
    event: RoutineEvent,
    payload: { summary: string; [key: string]: unknown },
@@ -648,7 +648,7 @@ index 8c066bcd148a28d3737145569445f73640ced720..3a06ad03fe0b54415f6810d916cdd143
  ) {
    const rows = await deps.db
      .select()
-@@ -2526,6 +2577,8 @@ export async function fireRoutineEvent(
+@@ -2527,6 +2578,8 @@ export async function fireRoutineEvent(
    for (const r of rows) {
      // A routine narrowed to one Slack channel hears only that channel's events.
      if (r.eventChannel && payload.channel !== r.eventChannel) continue;
@@ -941,10 +941,10 @@ index 5148a6abc1342a47b6fd542b98a56a9e4d2a45ef..5399e19771a8e92467dbf344b1e2ddd0
    await expect(routine("slack.channel_message", "sales")).rejects.toThrow("A Slack channel ID looks like C0123ABCD");
  
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index babb298dd031dc7035b17847cc3804b7b959643f..f03889bf3b162aca7b877eb39487b39d18a6321d 100644
+index 85a99f776c98866dc9d7e9492fcfc8a99ba2d33c..0ac20584e4045d8bcce5015a3319d81eb9cbb505 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -11168,6 +11168,10 @@ export const en = {
+@@ -10973,6 +10973,10 @@ export const en = {
        slackChannel: "Slack channel",
        slackChannelHelp:
          "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in.",
@@ -955,7 +955,7 @@ index babb298dd031dc7035b17847cc3804b7b959643f..f03889bf3b162aca7b877eb39487b39d
        cancel: "Cancel",
        create: "Create routine",
        created: "Routine created.",
-@@ -19091,6 +19095,7 @@ export const en = {
+@@ -18873,6 +18877,7 @@ export const en = {
        githubRepoInvalid: "Write each repository as owner/name ({{repo}} isn't one).",
        githubAuthorInvalid: "{{login}} isn't a GitHub username. Check how it's written.",
        slackChannelInvalid: "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD.",
@@ -964,10 +964,10 @@ index babb298dd031dc7035b17847cc3804b7b959643f..f03889bf3b162aca7b877eb39487b39d
        webhookPaused: "Turn the routine on to test it.",
        groupByInvalid: "Write a path such as conversation.id, with a field name between each dot.",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index 81f6365d2f5c029d7fea00a25f2adf6af8d30c9e..6002dc6a3d900114489604398655b71a415bc762 100644
+index 36c2935845ed71327357f3c98f6326f1b7baaccd..0d822dc769450ba1131169a31ce76ecbde31536a 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -10211,6 +10211,9 @@
+@@ -10008,6 +10008,9 @@
        "eventHelp": "Kommt über die Konnektoren von {{org}}. Der Agent bekommt das Ereignis als Kontext.",
        "slackChannel": "Slack-Kanal",
        "slackChannelHelp": "Nur Ereignisse aus diesem Kanal starten sie. Füge die Kanal-ID ein (in Slack: Kanalname › Info, ganz unten, etwa C0123ABCD). Leer: alle Kanäle, in denen die App ist.",
@@ -977,7 +977,7 @@ index 81f6365d2f5c029d7fea00a25f2adf6af8d30c9e..6002dc6a3d900114489604398655b71a
        "cancel": "Abbrechen",
        "create": "Routine erstellen",
        "created": "Routine erstellt.",
-@@ -18044,6 +18047,7 @@
+@@ -17807,6 +17810,7 @@
        "githubRepoInvalid": "Schreib jedes Repository als inhaber/name ({{repo}} ist keins).",
        "githubAuthorInvalid": "{{login}} ist kein GitHub-Benutzername. Prüf die Schreibweise.",
        "slackChannelInvalid": "{{channel}} ist keine Slack-Kanal-ID. Kopier sie aus der Info des Kanals, etwa C0123ABCD.",
@@ -986,10 +986,10 @@ index 81f6365d2f5c029d7fea00a25f2adf6af8d30c9e..6002dc6a3d900114489604398655b71a
        "webhookPaused": "Schalte die Routine ein, um sie zu testen.",
        "groupByInvalid": "Gib einen Pfad wie conversation.id ein, mit einem Feldnamen zwischen jedem Punkt.",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1005,7 +1005,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1016,10 +1016,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index c10052aa5d1c84d80b6ff9f3a247bd538aac02e2..2f133c196c9291cae76d000b35640335c3e52ad3 100644
+index 458a740ecf1325e7ffc910bf0dcb7060c284f293..27e73526c306e9039e780b53fba170f8ff472f19 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -10502,6 +10502,9 @@
+@@ -10290,6 +10290,9 @@
        "eventHelp": "Llega por los conectores de {{org}}. El agente recibe el evento como contexto.",
        "slackChannel": "Canal de Slack",
        "slackChannelHelp": "Solo los eventos de este canal la inician. Pega el ID del canal (en Slack: nombre del canal › Información, al final, como C0123ABCD). Vacío: todos los canales donde está la app.",
@@ -1029,7 +1029,7 @@ index c10052aa5d1c84d80b6ff9f3a247bd538aac02e2..2f133c196c9291cae76d000b35640335
        "cancel": "Cancelar",
        "create": "Crear rutina",
        "created": "Rutina creada.",
-@@ -18562,6 +18565,7 @@
+@@ -18310,6 +18313,7 @@
        "githubRepoInvalid": "Escribe cada repositorio como propietario/nombre ({{repo}} no lo es).",
        "githubAuthorInvalid": "{{login}} no es un usuario de GitHub. Revisa cómo está escrito.",
        "slackChannelInvalid": "{{channel}} no es un ID de canal de Slack. Cópialo de la Información del canal, como C0123ABCD.",
@@ -1038,10 +1038,10 @@ index c10052aa5d1c84d80b6ff9f3a247bd538aac02e2..2f133c196c9291cae76d000b35640335
        "webhookPaused": "Activa la rutina para probarla.",
        "groupByInvalid": "Escribe una ruta como conversation.id, con un nombre de campo entre cada punto.",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1057,7 +1057,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1068,10 +1068,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 6d6861274624f1ca30c408df533e1844613f7860..b902adcde450348dc85720e01572eb2591793898 100644
+index 6f92e8db7c6fca69c2b28110dd3d32496e6c4dc0..362f08950ae9aede93a49ec4a2b54771d6ae9c09 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -10553,6 +10553,9 @@
+@@ -10341,6 +10341,9 @@
        "eventHelp": "Arrive par les connecteurs de {{org}}. L'agent reçoit l'événement comme contexte.",
        "slackChannel": "Canal Slack",
        "slackChannelHelp": "Seuls les événements de ce canal la déclenchent. Collez l'ID du canal (dans Slack : nom du canal › À propos, tout en bas, comme C0123ABCD). Vide : tous les canaux où se trouve l'app.",
@@ -1081,7 +1081,7 @@ index 6d6861274624f1ca30c408df533e1844613f7860..b902adcde450348dc85720e01572eb25
        "cancel": "Annuler",
        "create": "Créer la routine",
        "created": "Routine créée.",
-@@ -18639,6 +18642,7 @@
+@@ -18387,6 +18390,7 @@
        "githubRepoInvalid": "Écrivez chaque dépôt sous la forme propriétaire/nom ({{repo}} n'en est pas un).",
        "githubAuthorInvalid": "{{login}} n'est pas un nom d'utilisateur GitHub. Vérifiez l'orthographe.",
        "slackChannelInvalid": "{{channel}} n'est pas un ID de canal Slack. Copiez-le depuis la section À propos du canal, comme C0123ABCD.",
@@ -1090,10 +1090,10 @@ index 6d6861274624f1ca30c408df533e1844613f7860..b902adcde450348dc85720e01572eb25
        "webhookPaused": "Activez la routine pour la tester.",
        "groupByInvalid": "Saisissez un chemin comme conversation.id, avec un nom de champ entre chaque point.",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1109,7 +1109,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1120,10 +1120,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 2795ff34e727eca7fe0b2ee8dc67a5b3c6881710..21637cdc2154cd6ebe14b21f29c3a07c0e72834d 100644
+index 1bebad02b26c8a138c6a99187433eb79225b0976..45dfd51e8d8513c3d6ea19a54a15726fcaab2b35 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -9882,6 +9882,9 @@
+@@ -9688,6 +9688,9 @@
        "eventHelp": "Datang lewat konektor {{org}}. Agen menerima peristiwa itu sebagai konteks.",
        "slackChannel": "Kanal Slack",
        "slackChannelHelp": "Hanya event dari kanal ini yang memulainya. Tempel ID kanal (di Slack: nama kanal › Tentang, di bagian bawah, seperti C0123ABCD). Kosong: semua kanal tempat aplikasi berada.",
@@ -1133,7 +1133,7 @@ index 2795ff34e727eca7fe0b2ee8dc67a5b3c6881710..21637cdc2154cd6ebe14b21f29c3a07c
        "cancel": "Batal",
        "create": "Buat rutinitas",
        "created": "Rutinitas dibuat.",
-@@ -17448,6 +17451,7 @@
+@@ -17226,6 +17229,7 @@
        "githubRepoInvalid": "Tulis setiap repositori sebagai pemilik/nama ({{repo}} bukan).",
        "githubAuthorInvalid": "{{login}} bukan nama pengguna GitHub. Periksa penulisannya.",
        "slackChannelInvalid": "{{channel}} bukan ID kanal Slack. Salin dari bagian Tentang kanal, seperti C0123ABCD.",
@@ -1142,10 +1142,10 @@ index 2795ff34e727eca7fe0b2ee8dc67a5b3c6881710..21637cdc2154cd6ebe14b21f29c3a07c
        "webhookPaused": "Aktifkan rutinitas untuk mengujinya.",
        "groupByInvalid": "Tulis jalur seperti conversation.id, dengan nama kolom di antara setiap titik.",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1161,7 +1161,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1172,10 +1172,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index c0596cdaf2153b0333d890b281661778e0d3c8f7..5d803cf0bfa4c5225fdf3becbf00f02e425da1e4 100644
+index 404b3343ba12ea644c5dc9e760702dceaea082f4..0883a1dd0d2595497519d62f7c5d48b7c2632a73 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -10568,6 +10568,9 @@
+@@ -10357,6 +10357,9 @@
        "eventHelp": "Arriva tramite i connettori di {{org}}. L'agente riceve l'evento come contesto.",
        "slackChannel": "Canale Slack",
        "slackChannelHelp": "Solo gli eventi di questo canale la avviano. Incolla l'ID del canale (in Slack: nome del canale › Informazioni, in fondo, come C0123ABCD). Vuoto: tutti i canali in cui c'è l'app.",
@@ -1185,7 +1185,7 @@ index c0596cdaf2153b0333d890b281661778e0d3c8f7..5d803cf0bfa4c5225fdf3becbf00f02e
        "cancel": "Annulla",
        "create": "Crea routine",
        "created": "Routine creata.",
-@@ -18662,6 +18665,7 @@
+@@ -18411,6 +18414,7 @@
        "githubRepoInvalid": "Scrivi ogni repository come proprietario/nome ({{repo}} non lo è).",
        "githubAuthorInvalid": "{{login}} non è un nome utente GitHub. Controlla come è scritto.",
        "slackChannelInvalid": "{{channel}} non è un ID di canale Slack. Copialo dalle Informazioni del canale, come C0123ABCD.",
@@ -1194,10 +1194,10 @@ index c0596cdaf2153b0333d890b281661778e0d3c8f7..5d803cf0bfa4c5225fdf3becbf00f02e
        "webhookPaused": "Attiva la routine per testarla.",
        "groupByInvalid": "Scrivi un percorso come conversation.id, con un nome di campo tra ogni punto.",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1213,7 +1213,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1224,10 +1224,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index aa23d77dac9101cea373a3cd7429439b19090ec9..b9674d1c5392704f30af52e70224791dc2c2ee8e 100644
+index 81f9cc6a42a24fdbc9bc0c64645950e7b741ddfd..a05265a96031b7bf5c0998ff4d08e26e383badf3 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -9838,6 +9838,9 @@
+@@ -9644,6 +9644,9 @@
        "eventHelp": "{{org}}のコネクタ経由で届きます。エージェントはイベントをコンテキストとして受け取ります。",
        "slackChannel": "Slack チャンネル",
        "slackChannelHelp": "このチャンネルのイベントだけで起動します。チャンネル ID を貼り付けてください（Slack でチャンネル名 › 概要の一番下、C0123ABCD のような形式）。空欄ならアプリがいるすべてのチャンネル。",
@@ -1237,7 +1237,7 @@ index aa23d77dac9101cea373a3cd7429439b19090ec9..b9674d1c5392704f30af52e70224791d
        "cancel": "キャンセル",
        "create": "ルーティンを作成",
        "created": "ルーティンを作成しました。",
-@@ -17388,6 +17391,7 @@
+@@ -17166,6 +17169,7 @@
        "githubRepoInvalid": "各リポジトリを owner/name の形で書いてください ({{repo}} は違います)。",
        "githubAuthorInvalid": "{{login}} はGitHubのユーザー名ではありません。表記を確認してください。",
        "slackChannelInvalid": "{{channel}} は Slack のチャンネル ID ではありません。チャンネルの概要から、C0123ABCD のような ID をコピーしてください。",
@@ -1246,10 +1246,10 @@ index aa23d77dac9101cea373a3cd7429439b19090ec9..b9674d1c5392704f30af52e70224791d
        "webhookPaused": "テストするにはルーティンをオンにしてください。",
        "groupByInvalid": "conversation.id のように、各ドットの間にフィールド名があるパスを入力してください。",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1265,7 +1265,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1276,10 +1276,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index 95d0ace88cb029ae86162e587c8d5d660f9a9770..7c6b5b1d692692069c1ef559a423a5682d8f1680 100644
+index 54c7095638e01ac7ef4a21a536214036bfa8502d..12e47a032707368b9c382f89a33d33ad19752447 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -9835,6 +9835,9 @@
+@@ -9641,6 +9641,9 @@
        "eventHelp": "{{org}}의 커넥터를 통해 들어와요. 에이전트는 이벤트를 컨텍스트로 받아요.",
        "slackChannel": "Slack 채널",
        "slackChannelHelp": "이 채널의 이벤트만 실행합니다. 채널 ID를 붙여 넣으세요(Slack에서 채널 이름 › 정보 맨 아래, C0123ABCD 형식). 비워 두면 앱이 있는 모든 채널.",
@@ -1289,7 +1289,7 @@ index 95d0ace88cb029ae86162e587c8d5d660f9a9770..7c6b5b1d692692069c1ef559a423a568
        "cancel": "취소",
        "create": "루틴 만들기",
        "created": "루틴을 만들었어요.",
-@@ -17382,6 +17385,7 @@
+@@ -17160,6 +17163,7 @@
        "githubRepoInvalid": "각 저장소를 owner/name 형식으로 쓰세요({{repo}}는 아니에요).",
        "githubAuthorInvalid": "{{login}}은 GitHub 사용자 이름이 아니에요. 철자를 확인하세요.",
        "slackChannelInvalid": "{{channel}}은(는) Slack 채널 ID가 아닙니다. 채널 정보에서 C0123ABCD 같은 ID를 복사하세요.",
@@ -1298,10 +1298,10 @@ index 95d0ace88cb029ae86162e587c8d5d660f9a9770..7c6b5b1d692692069c1ef559a423a568
        "webhookPaused": "테스트하려면 루틴을 켜세요.",
        "groupByInvalid": "conversation.id처럼 점 사이마다 필드 이름이 있는 경로를 입력하세요.",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1317,7 +1317,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1328,10 +1328,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 1840d5fd4df46ca89d483cacbf3593f846d396af..a9dcf576d9b7841754545eb21ecde9c928b354ab 100644
+index 6f901d0f43b1770bf9abb66d3fa574cfb258d444..b5a8cbe21996d1abe7d46db23fe4cafb9d54b710 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -10252,6 +10252,9 @@
+@@ -10050,6 +10050,9 @@
        "eventHelp": "Komt binnen via de connectors van {{org}}. De agent krijgt de gebeurtenis als context.",
        "slackChannel": "Slack-kanaal",
        "slackChannelHelp": "Alleen events uit dit kanaal starten hem. Plak het kanaal-ID (in Slack: kanaalnaam › Info, helemaal onderaan, zoals C0123ABCD). Leeg: alle kanalen waar de app in zit.",
@@ -1341,7 +1341,7 @@ index 1840d5fd4df46ca89d483cacbf3593f846d396af..a9dcf576d9b7841754545eb21ecde9c9
        "cancel": "Annuleren",
        "create": "Routine maken",
        "created": "Routine gemaakt.",
-@@ -18109,6 +18112,7 @@
+@@ -17873,6 +17876,7 @@
        "githubRepoInvalid": "Schrijf elke repository als eigenaar/naam ({{repo}} is er geen).",
        "githubAuthorInvalid": "{{login}} is geen GitHub-gebruikersnaam. Controleer hoe het geschreven is.",
        "slackChannelInvalid": "{{channel}} is geen Slack-kanaal-ID. Kopieer het uit de Info van het kanaal, zoals C0123ABCD.",
@@ -1350,10 +1350,10 @@ index 1840d5fd4df46ca89d483cacbf3593f846d396af..a9dcf576d9b7841754545eb21ecde9c9
        "webhookPaused": "Zet de routine aan om hem te testen.",
        "groupByInvalid": "Typ een pad zoals conversation.id, met een veldnaam tussen elke punt.",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1369,7 +1369,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1380,10 +1380,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 7580c874f1c352997ebd41312485b279a8024ad1..1c71fee3807bf7133db2f3bfe3bccb123b63d004 100644
+index 3a3165c534a452f5cf5a8a8316041b59af719e6d..7ab740a62e66a1aea7bd25d47295d801d10e5459 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -10882,6 +10882,9 @@
+@@ -10662,6 +10662,9 @@
        "eventHelp": "Przychodzi przez konektory {{org}}. Agent dostaje zdarzenie jako kontekst.",
        "slackChannel": "Kanał Slack",
        "slackChannelHelp": "Uruchamiają ją tylko zdarzenia z tego kanału. Wklej ID kanału (w Slacku: nazwa kanału › Informacje, na samym dole, np. C0123ABCD). Puste: wszystkie kanały, w których jest aplikacja.",
@@ -1393,7 +1393,7 @@ index 7580c874f1c352997ebd41312485b279a8024ad1..1c71fee3807bf7133db2f3bfe3bccb12
        "cancel": "Anuluj",
        "create": "Utwórz rutynę",
        "created": "Rutyna utworzona.",
-@@ -19259,6 +19262,7 @@
+@@ -18993,6 +18996,7 @@
        "githubRepoInvalid": "Wpisz każde repozytorium jako właściciel/nazwa ({{repo}} nim nie jest).",
        "githubAuthorInvalid": "{{login}} to nie nazwa użytkownika GitHub. Sprawdź pisownię.",
        "slackChannelInvalid": "{{channel}} to nie jest ID kanału Slacka. Skopiuj je z Informacji o kanale, np. C0123ABCD.",
@@ -1402,10 +1402,10 @@ index 7580c874f1c352997ebd41312485b279a8024ad1..1c71fee3807bf7133db2f3bfe3bccb12
        "webhookPaused": "Włącz rutynę, żeby ją przetestować.",
        "groupByInvalid": "Wpisz ścieżkę taką jak conversation.id, z nazwą pola między każdą kropką.",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1421,7 +1421,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1432,10 +1432,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 0a33c3bd2b583491f64fdbdc0fd8ef2e03acb5f4..540d00fc09969bdddd0808f8239abb72b8baab74 100644
+index d41e6b6796e8af3ff3ad6586c0660725e161c6ac..25c654277fe93c56c163d9333bec2c5a599950dc 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -10849,6 +10849,9 @@
+@@ -10629,6 +10629,9 @@
        "eventHelp": "Приходит через коннекторы {{org}}. Агент получает событие как контекст.",
        "slackChannel": "Канал Slack",
        "slackChannelHelp": "Запускают её только события этого канала. Вставьте ID канала (в Slack: название канала › Сведения, в самом низу, например C0123ABCD). Пусто: все каналы, где есть приложение.",
@@ -1445,7 +1445,7 @@ index 0a33c3bd2b583491f64fdbdc0fd8ef2e03acb5f4..540d00fc09969bdddd0808f8239abb72
        "cancel": "Отмена",
        "create": "Создать регулярную задачу",
        "created": "Регулярная задача создана.",
-@@ -19202,6 +19205,7 @@
+@@ -18936,6 +18939,7 @@
        "githubRepoInvalid": "Укажите каждый репозиторий как владелец/имя ({{repo}} не подходит).",
        "githubAuthorInvalid": "{{login}} не похоже на имя пользователя GitHub. Проверьте написание.",
        "slackChannelInvalid": "{{channel}} — это не ID канала Slack. Скопируйте его в сведениях о канале, например C0123ABCD.",
@@ -1454,10 +1454,10 @@ index 0a33c3bd2b583491f64fdbdc0fd8ef2e03acb5f4..540d00fc09969bdddd0808f8239abb72
        "webhookPaused": "Включите регулярную задачу, чтобы проверить её.",
        "groupByInvalid": "Введите путь вида conversation.id, с именем поля между каждой точкой.",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1473,7 +1473,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1484,10 +1484,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 8b79077d665c2aef46596d71252098676b59d794..8001d6522d62a869baa8d0f9735515fb5696ed81 100644
+index c2c816342e9cc976693205bbc43a46ffeaa59982..bfd5acdd4ba8c14809a6f4888be602f83407851d 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -10154,6 +10154,9 @@
+@@ -9952,6 +9952,9 @@
        "eventHelp": "{{org}} bağlayıcıları üzerinden gelir. Ajan olayı bağlam olarak alır.",
        "slackChannel": "Slack kanalı",
        "slackChannelHelp": "Yalnızca bu kanalın olayları başlatır. Kanal kimliğini yapıştırın (Slack'te: kanal adı › Hakkında, en altta, C0123ABCD gibi). Boş: uygulamanın olduğu tüm kanallar.",
@@ -1497,7 +1497,7 @@ index 8b79077d665c2aef46596d71252098676b59d794..8001d6522d62a869baa8d0f9735515fb
        "cancel": "İptal",
        "create": "Rutin oluştur",
        "created": "Rutin oluşturuldu.",
-@@ -17966,6 +17969,7 @@
+@@ -17730,6 +17733,7 @@
        "githubRepoInvalid": "Her depoyu sahip/ad biçiminde yazın ({{repo}} öyle değil).",
        "githubAuthorInvalid": "{{login}} bir GitHub kullanıcı adı değil. Yazılışını kontrol edin.",
        "slackChannelInvalid": "{{channel}} bir Slack kanal kimliği değil. Kanalın Hakkında bölümünden kopyalayın, C0123ABCD gibi.",
@@ -1506,10 +1506,10 @@ index 8b79077d665c2aef46596d71252098676b59d794..8001d6522d62a869baa8d0f9735515fb
        "webhookPaused": "Test etmek için rutini açın.",
        "groupByInvalid": "conversation.id gibi, her noktanın arasında bir alan adı olan bir yol yazın.",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1525,7 +1525,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1536,10 +1536,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 4099b1078fcd0cb6791889c2969d11cff415afcf..c25cad86da99cd85773446d9043bab1396ba9a07 100644
+index 1ce195d1ba0613bfb338fca45310c45bcca49183..2ca7a6762a3734a377a2314e290603467682a792 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -9881,6 +9881,9 @@
+@@ -9688,6 +9688,9 @@
        "eventHelp": "通过 {{org}} 的连接器传入。智能体会把事件作为上下文。",
        "slackChannel": "Slack 频道",
        "slackChannelHelp": "只有这个频道的事件会触发它。粘贴频道 ID（在 Slack 中：频道名称 › 关于，最底部，例如 C0123ABCD）。留空：应用所在的所有频道。",
@@ -1549,7 +1549,7 @@ index 4099b1078fcd0cb6791889c2969d11cff415afcf..c25cad86da99cd85773446d9043bab13
        "cancel": "取消",
        "create": "创建例行工作",
        "created": "例行工作已创建。",
-@@ -17457,6 +17460,7 @@
+@@ -17236,6 +17239,7 @@
        "githubRepoInvalid": "请按 owner/name 的格式填写每个仓库（{{repo}} 不是）。",
        "githubAuthorInvalid": "{{login}} 不是 GitHub 用户名。请检查拼写。",
        "slackChannelInvalid": "{{channel}} 不是 Slack 频道 ID。请从频道的“关于”中复制，例如 C0123ABCD。",
@@ -1558,10 +1558,10 @@ index 4099b1078fcd0cb6791889c2969d11cff415afcf..c25cad86da99cd85773446d9043bab13
        "webhookPaused": "请开启例行工作后再测试。",
        "groupByInvalid": "请输入类似 conversation.id 的路径，每个点之间都要有字段名。",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c117015a3e0e4 100644
+index 81f8440ab34e657fa2d33184364282b3fa5b437e..1aad6a53a88dfabe0da349cc965b7931e75cb210 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -24703,6 +24703,15 @@
+@@ -24151,6 +24151,15 @@
    "routines.form.slackChannelHelp": {
      "value": "Only this channel's events start it. Paste the channel ID (in Slack: channel name › About, at the bottom, like C0123ABCD). Empty: every channel the app is in."
    },
@@ -1577,7 +1577,7 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
    "routines.form.cancel": {
      "value": "Cancel"
    },
-@@ -44067,6 +44076,9 @@
+@@ -43407,6 +43416,9 @@
    "errors.routine.slackChannelInvalid": {
      "value": "{{channel}} isn't a Slack channel ID. Copy it from the channel's About, like C0123ABCD."
    },
@@ -1588,10 +1588,10 @@ index 4e7ff1865ec2a4232577249cde017fe894fe8cf1..bd5ef54ac5f9ba25d3968f18083c1170
      "value": "The agent can't use {{repo}}. Add it to the agent's repositories, or take it out here."
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index 02e032311742c8da565efc4fce660489955b6c24..5886e17f4add7eb97de84fd88de33f08bd1d4bae 100644
+index 177ecd33d672225d2c12290b84a0bcc3ccd7c248..c02392339f4c84331cdfa75a8347356e888ee480 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -10933,6 +10933,10 @@ export const ptBR = {
+@@ -10739,6 +10739,10 @@ export const ptBR = {
        slackChannel: "Canal do Slack",
        slackChannelHelp:
          "Só os eventos deste canal a iniciam. Cole o ID do canal (no Slack: nome do canal › Sobre, no fim, como C0123ABCD). Vazio: todos os canais onde o app está.",
@@ -1602,7 +1602,7 @@ index 02e032311742c8da565efc4fce660489955b6c24..5886e17f4add7eb97de84fd88de33f08
        cancel: "Cancelar",
        create: "Criar rotina",
        created: "Rotina criada.",
-@@ -18786,6 +18790,7 @@ export const ptBR = {
+@@ -18558,6 +18562,7 @@ export const ptBR = {
        githubRepoInvalid: "Escreva cada repositório como dono/nome ({{repo}} não é um).",
        githubAuthorInvalid: "{{login}} não é um usuário do GitHub. Confira como está escrito.",
        slackChannelInvalid: "{{channel}} não é um ID de canal do Slack. Copie-o em Sobre, no canal, como C0123ABCD.",
@@ -1611,10 +1611,10 @@ index 02e032311742c8da565efc4fce660489955b6c24..5886e17f4add7eb97de84fd88de33f08
        webhookPaused: "Ligue a rotina para testar.",
        groupByInvalid: "Escreva um caminho como conversation.id, com um nome de campo entre cada ponto.",
 diff --git a/packages/i18n/test/identical.json b/packages/i18n/test/identical.json
-index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721a344ca6c 100644
+index b2ef572e65a88c4c9ee627fe083399f42432889a..eb43f646b773479b8e48b92cb3cf825604ded7cf 100644
 --- a/packages/i18n/test/identical.json
 +++ b/packages/i18n/test/identical.json
-@@ -377,7 +377,8 @@
+@@ -367,7 +367,8 @@
        "plugins.googlePlay.name",
        "plugins.kind.plugin",
        "plugins.settings.title",
@@ -1624,7 +1624,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "es": [
        "agentPage.voice.looks.natural",
-@@ -700,7 +701,8 @@
+@@ -682,7 +683,8 @@
        "plugins.googlePlay.name",
        "plugins.kind.plugin",
        "plugins.settings.title",
@@ -1634,7 +1634,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "fr": [
        "callRecap.minutes",
-@@ -1272,7 +1274,8 @@
+@@ -1244,7 +1246,8 @@
        "codeSessions.tabs.conversationN",
        "codeSessions.tabs.newConversation",
        "usageOverview.chart.budget",
@@ -1644,7 +1644,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "de": [
        "call.voiceWords.warm",
-@@ -1828,7 +1831,8 @@
+@@ -1791,7 +1794,8 @@
        "codeSessions.summary.offline",
        "codeSessions.tabs.screenshot",
        "live.conversation.what.element",
@@ -1654,7 +1654,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "it": [
        "artifacts.versionShort",
-@@ -2275,7 +2279,8 @@
+@@ -2230,7 +2234,8 @@
        "codeSessions.summary.offline",
        "codeSessions.tabs.screenshot",
        "usageOverview.chart.budget",
@@ -1664,7 +1664,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "nl": [
        "call.voiceWords.warm",
-@@ -3010,7 +3015,8 @@
+@@ -2953,7 +2958,8 @@
        "usageOverview.chart.budget",
        "usageOverview.chart.budgetMoney",
        "usageOverview.total.month",
@@ -1674,7 +1674,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "ja": [
        "artifacts.versionShort",
-@@ -3965,7 +3971,8 @@
+@@ -3882,7 +3888,8 @@
        "plugins.appStoreConnect.name",
        "plugins.googlePlay.name",
        "plugins.kind.plugin",
@@ -1684,7 +1684,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "tr": [
        "artifacts.versionShort",
-@@ -4204,7 +4211,8 @@
+@@ -4116,7 +4123,8 @@
        "plugins.xApi.name",
        "plugins.telegram.name",
        "plugins.appStoreConnect.name",
@@ -1694,7 +1694,7 @@ index b3a06d94bc76ec3d3a64e9e18e1958e50e7c707b..ad442d7ed258344cd9cca85a25fa9721
      ],
      "pl": [
        "artifacts.versionShort",
-@@ -4573,7 +4581,8 @@
+@@ -4475,7 +4483,8 @@
        "plugins.agentLabel",
        "codeSessions.summary.offline",
        "live.conversation.what.element",

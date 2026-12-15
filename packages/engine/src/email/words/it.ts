@@ -19,7 +19,10 @@ export const words: EmailWords = {
     body: "Manca un solo passo: conferma che questo indirizzo è tuo.",
     button: "Conferma email",
     small: "Il link vale per un’ora. Se non ti sei registrato, puoi ignorare questa email.",
-    why: "Ricevi questa email perché questo indirizzo è stato usato per registrarsi su agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Ricevi questa email perché questo indirizzo è stato usato per registrarsi", "su", host)
+        : "Ricevi questa email perché questo indirizzo è stato usato per registrarsi su agentes.chat.",
   },
   reset: {
     subject: "Reimposta la password di agentes.chat",
@@ -28,7 +31,14 @@ export const words: EmailWords = {
     body: "Abbiamo ricevuto una richiesta per reimpostare la password di questo indirizzo.",
     button: "Scegli una nuova password",
     small: "Il link vale per un’ora. Non l’hai chiesto tu? Ignora questa email.",
-    why: "Ricevi questa email perché qualcuno ha chiesto di reimpostare la password di questo indirizzo su agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost(
+            "Ricevi questa email perché qualcuno ha chiesto di reimpostare la password di questo indirizzo",
+            "su",
+            host,
+          )
+        : "Ricevi questa email perché qualcuno ha chiesto di reimpostare la password di questo indirizzo su agentes.chat.",
   },
   invitation: {
     subject: "Hai un invito per uno spazio di lavoro su agentes.chat",
@@ -138,6 +148,17 @@ export const words: EmailWords = {
       exhausted: "Non risponderà fino al mese prossimo, o finché non alzi il limite nella pagina dell’agente.",
       why: () => "Ricevi questa email perché questo agente è uno dei tuoi.",
     },
+  },
+  diskFull: {
+    subject: { warning: "Il disco di un computer è pieno all’85%", last: "Il disco di un computer è quasi pieno" },
+    preheader: "Chiedi a un agente di cancellare ciò che nessuno usa più.",
+    used: (used, size, computer, org) =>
+      `${used} su ${size} in uso su ${computer} (${org}). Quando è pieno, gli agenti non possono salvare più nulla.`,
+    fills:
+      "Di solito lo riempiono: file e progetti degli agenti, cache di gestori di pacchetti, browser e strumenti di build, cartelle node_modules e immagini di container. Chiedi a un agente di svuotare cache e file temporanei e cancellare ciò che nessuno usa più.",
+    bigger: (gb) => `Un altro piano include un disco da ${gb}.`,
+    button: "Vedi cosa occupa spazio",
+    why: (org) => `Ricevi questa email perché sei proprietario o admin di ${org}.`,
   },
   digest: {
     subject: (n) =>

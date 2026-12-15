@@ -240,6 +240,25 @@ export const EMAILS: Record<string, Sample | ((locale: EmailLocale) => Sample)> 
     percent: 100,
     url: `${ORG_URL}/agents/a2?tab=settings&sec=budget`,
   },
+  disk_full: {
+    kind: "disk_full",
+    level: "warning",
+    computerName: "Acme's computer",
+    orgName: "Acme",
+    usedGb: 172.4,
+    sizeGb: 200,
+    url: `${ORG_URL}/settings/storage`,
+  },
+  "disk_full-last": {
+    kind: "disk_full",
+    level: "last",
+    computerName: "Acme's computer",
+    orgName: "Acme",
+    usedGb: 478,
+    sizeGb: 500,
+    biggerGb: 1000,
+    url: `${ORG_URL}/settings/storage`,
+  },
   approval_digest: {
     kind: "approval_digest",
     orgName: "Acme",
@@ -351,7 +370,7 @@ export const EMAILS: Record<string, Sample | ((locale: EmailLocale) => Sample)> 
       ai: "Claude",
     },
   },
-  // The second reminder lists the day's deliveries, which the first one only counts.
+  // The second reminder, three days on: the deliveries still waiting.
   "plan_waiting-later": {
     kind: "plan_waiting",
     locale: "en",

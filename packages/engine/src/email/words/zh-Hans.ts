@@ -18,7 +18,10 @@ export const words: EmailWords = {
     body: "只差一步：确认这个地址是你的。",
     button: "确认邮箱",
     small: "链接 1 小时内有效。如果你没有注册，忽略这封邮件即可。",
-    why: "你收到这封邮件，是因为有人用这个地址注册了 agentes.chat。",
+    why: (host) =>
+      host
+        ? ["你收到这封邮件，是因为有人用这个地址在 ", { nobr: host }, " 上注册了账号。"]
+        : "你收到这封邮件，是因为有人用这个地址注册了 agentes.chat。",
   },
   reset: {
     subject: "重置你的 agentes.chat 密码",
@@ -27,7 +30,10 @@ export const words: EmailWords = {
     body: "我们收到了重置这个地址密码的请求。",
     button: "设置新密码",
     small: "链接 1 小时内有效。不是你本人操作？忽略这封邮件即可。",
-    why: "你收到这封邮件，是因为有人在 agentes.chat 上请求重置这个地址的密码。",
+    why: (host) =>
+      host
+        ? ["你收到这封邮件，是因为有人在 ", { nobr: host }, " 上请求重置这个地址的密码。"]
+        : "你收到这封邮件，是因为有人在 agentes.chat 上请求重置这个地址的密码。",
   },
   invitation: {
     subject: "你受邀加入 agentes.chat 上的一个工作区",
@@ -135,6 +141,17 @@ export const words: EmailWords = {
       exhausted: "在下个月到来，或你在智能体页面上调高上限之前，它不会再回复。",
       why: () => "你收到这封邮件，是因为这个智能体是你的。",
     },
+  },
+  diskFull: {
+    subject: { warning: "一台电脑的磁盘已用掉 85%", last: "一台电脑的磁盘快满了" },
+    preheader: "请智能体删掉没人再用的东西。",
+    used: (used, size, computer, org) =>
+      `${computer}（${org}）已用 ${used}，共 ${size}。磁盘满了以后，智能体就什么也存不了。`,
+    fills:
+      "通常占空间的是：智能体的文件和项目，包管理器、浏览器和构建工具的缓存，node_modules 文件夹和容器镜像。请智能体清理缓存和临时文件，并删掉没人再用的东西。",
+    bigger: (gb) => `另一个套餐带 ${gb} 的磁盘。`,
+    button: "查看占用空间的内容",
+    why: (org) => `你收到这封邮件，是因为你是 ${org} 的所有者或管理员。`,
   },
   digest: {
     subject: (n) => (n === 1 ? "有一个请求等你审批" : `有 ${n} 个请求等你审批`),

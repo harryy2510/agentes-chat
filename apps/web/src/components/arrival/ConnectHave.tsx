@@ -82,7 +82,7 @@ const offOf = (r: ExistingAi, dims: (choice: PlanChoice) => boolean) =>
 const rankOf = (r: ExistingAi, dims: (choice: PlanChoice) => boolean): Rankable => ({
   usage: r.kind === "account" ? r.choice.login.usage : null,
   off: offOf(r, dims),
-  signIn: r.kind === "account" && r.act !== "use" && r.act !== "move",
+  signIn: r.kind === "account" && r.act !== "use",
   isKey: r.kind === "key",
 });
 
@@ -312,22 +312,6 @@ function RenameRow({ item, onDone }: { item: HaveItem; onDone: () => void }) {
           />
         </span>
         {item.about && <span className="arrival-have__line">{item.about}</span>}
-      </span>
-    </div>
-  );
-}
-
-/**
- * A plan that can't be picked now, with why and its way out (`why`). Only its mark and name are dimmed: the reason
- * and its link stay readable.
- */
-export function HaveOffRow({ item, why }: { item: Pick<HaveItem, "title" | "mark">; why: ReactNode }) {
-  return (
-    <div className="arrival-have__row" data-disabled="" data-why="">
-      {item.mark}
-      <span className="arrival-have__text">
-        <span className="arrival-have__title">{item.title}</span>
-        <span className="arrival-have__why">{why}</span>
       </span>
     </div>
   );

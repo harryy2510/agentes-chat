@@ -19,7 +19,10 @@ export const words: EmailWords = {
     body: "Plus qu’une étape : confirmer que cette adresse est bien la vôtre.",
     button: "Confirmer l’e-mail",
     small: "Le lien est valable une heure. Si vous ne vous êtes pas inscrit, vous pouvez ignorer cet e-mail.",
-    why: "Vous recevez cet e-mail car cette adresse a servi à créer un compte sur agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Vous recevez cet e-mail car cette adresse a servi à créer un compte", "sur", host)
+        : "Vous recevez cet e-mail car cette adresse a servi à créer un compte sur agentes.chat.",
   },
   reset: {
     subject: "Réinitialisez votre mot de passe agentes.chat",
@@ -28,7 +31,14 @@ export const words: EmailWords = {
     body: "Nous avons reçu une demande de réinitialisation du mot de passe pour cette adresse.",
     button: "Choisir un nouveau mot de passe",
     small: "Le lien est valable une heure. Vous n’avez rien demandé ? Ignorez cet e-mail.",
-    why: "Vous recevez cet e-mail car quelqu’un a demandé à réinitialiser le mot de passe de cette adresse sur agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost(
+            "Vous recevez cet e-mail car quelqu’un a demandé à réinitialiser le mot de passe de cette adresse",
+            "sur",
+            host,
+          )
+        : "Vous recevez cet e-mail car quelqu’un a demandé à réinitialiser le mot de passe de cette adresse sur agentes.chat.",
   },
   invitation: {
     subject: "Vous êtes invité dans un espace de travail sur agentes.chat",
@@ -149,6 +159,20 @@ export const words: EmailWords = {
         "Il ne répondra plus jusqu’au mois prochain, ou jusqu’à ce que vous releviez la limite sur la page de l’agent.",
       why: () => "Vous recevez cet e-mail car cet agent est l’un des vôtres.",
     },
+  },
+  diskFull: {
+    subject: {
+      warning: "Le disque d’un ordinateur est plein à 85 %",
+      last: "Le disque d’un ordinateur est presque plein",
+    },
+    preheader: "Demandez à un agent d’effacer ce que plus personne n’utilise.",
+    used: (used, size, computer, org) =>
+      `${used} utilisés sur ${size} sur ${computer} (${org}). Une fois plein, les agents ne peuvent plus rien enregistrer.`,
+    fills:
+      "Ce qui le remplit d’habitude : les fichiers et projets des agents, les caches des gestionnaires de paquets, des navigateurs et des outils de build, les dossiers node_modules et les images de conteneurs. Demandez à un agent de vider les caches et les fichiers temporaires et d’effacer ce que plus personne n’utilise.",
+    bigger: (gb) => `Une autre offre inclut un disque de ${gb}.`,
+    button: "Voir ce qui prend la place",
+    why: (org) => `Vous recevez cet e-mail parce que vous êtes propriétaire ou admin de ${org}.`,
   },
   digest: {
     subject: (n) =>

@@ -23,6 +23,7 @@ import {
   sql,
 } from "@agenteschat/db";
 import type { LiveMode } from "@agenteschat/live/protocol";
+import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
 import {
   type BlockSpec,
   BlockSpecError,
@@ -355,7 +356,7 @@ export const ARTIFACT_LIMITS = {
   diffFiles: 500,
   diffBytes: 2_000_000,
   /** One `file` version (ADR 0025). */
-  fileBytes: 50 * 1024 * 1024,
+  fileBytes: DRIVE_FILE_BYTES,
   fileNameChars: 255,
   /** `file` versions whose text `read_artifact` and the app get (UTF-8 text files only). */
   fileTextChars: 40_000,
@@ -1320,6 +1321,13 @@ async function loadArtifact(db: Database, orgId: string, id: string) {
   return a ?? null;
 }
 
+/** The SQL twin of `closedTo`, shared by Drive listings and a public selection requested by an agent. */
+export function fileClosedToAgent(agentId: string) {
+  const named = sql`(${agentId}::uuid = any(${artifacts.agentViewIds}) or ${agentId}::uuid = any(${artifacts.agentEditIds}))`;
+  return sql`(coalesce(${artifacts.agentBase}, '') = 'none' and not ${named}
+    and (${artifacts.createdByType} <> 'agent' or ${artifacts.createdById} <> ${agentId}))`;
+}
+
 /** Closed to agents by whoever shares it (ADR 0202), but for the agent that made it or one named on it. */
 const closedTo = (
   a: Pick<ArtifactRow, "agentBase" | "agentViewIds" | "agentEditIds" | "createdByType" | "createdById">,
@@ -1432,6 +1440,22 @@ async function readable(deps: ArtifactDeps, actor: ArtifactActor, orgId: string,
   if (actor.type === "agent") throw await agentRefusal(deps.db, actor, orgId, id);
   // Not visible = not found: don't reveal files of channels you can't see.
   throw new NotFoundError("Artifact not found");
+}
+
+/** Publishing requires the same authority as changing access. An agent must also see it in this run. */
+export async function publicLinkFile(
+  deps: ArtifactDeps,
+  orgId: string,
+  userId: string,
+  id: string,
+  agent?: Extract<ArtifactActor, { type: "agent" }>,
+) {
+  const file = await readable(deps, { type: "person", userId }, orgId, id);
+  if (!file.inDrive || !(await changesSharing(deps.db, userId, orgId, file)))
+    throw new ForbiddenError("You cannot share this file", "artifact.sharing_forbidden");
+  if (agent && !(await canRead(deps.db, agent, orgId, file)))
+    throw new ForbiddenError("This agent cannot see that file here");
+  return file;
 }
 
 /**
@@ -2356,6 +2380,98 @@ export async function getArtifact(
   return detail(view(a, editableKind(a.kind)), v.version, await contentOf(deps, a, v));
 }
 
+/**
+ * Batch version of `getArtifact` for a person (used by `messageCards` on `GET …/messages?include=cards`):
+ * checks membership once, loads all artifact rows and versions in two batched queries, deduplicates channel
+ * visibility checks per unique channelId, and leaves out any artifact that is missing or unreadable.
+ */
+export async function getArtifactsBatch(
+  deps: ArtifactDeps,
+  userId: string,
+  orgId: string,
+  refs: readonly { id: string; version?: number }[],
+): Promise<ArtifactDetailView[]> {
+  if (refs.length === 0) return [];
+  const actor: ArtifactActor = { type: "person", userId };
+  await requireMember(deps.db, actor, orgId);
+  const uniqueIds = [...new Set(refs.map((r) => r.id).filter((id) => UUID.test(id)))];
+  if (uniqueIds.length === 0) return [];
+  const rows = await deps.db
+    .select()
+    .from(artifacts)
+    .where(and(eq(artifacts.orgId, orgId), inArray(artifacts.id, uniqueIds), isNull(artifacts.deletedAt)));
+  if (rows.length === 0) return [];
+
+  // Deduplicate readsWhereItLives per channelId and sharedByRole per sorted role-id set across the whole batch.
+  const channelReadCache = new Map<string, Promise<boolean>>();
+  const readsChannel = (channelId: string) => {
+    let p = channelReadCache.get(channelId);
+    if (!p) {
+      p = readsWhereItLives(deps.db, userId, orgId, channelId);
+      channelReadCache.set(channelId, p);
+    }
+    return p;
+  };
+  const roleReadCache = new Map<string, Promise<boolean>>();
+  const readsByRole = (roleIds: string[]) => {
+    const key = roleIds.length === 0 ? "" : [...roleIds].sort().join(",");
+    let p = roleReadCache.get(key);
+    if (!p) {
+      p = sharedByRole(deps.db, userId, orgId, roleIds);
+      roleReadCache.set(key, p);
+    }
+    return p;
+  };
+  const canReadOne = async (a: ArtifactRow): Promise<boolean> => {
+    if (a.share === "everyone" || (a.share === "people" && a.shareUserIds.includes(userId))) return true;
+    if (a.channelId ? await readsChannel(a.channelId) : madeByPerson(a, userId)) return true;
+    const roles = a.share === "people" ? a.shareRoleIds : [];
+    return (a.share === "people" || !a.channelId) && readsByRole(roles);
+  };
+
+  const readableMap = new Map<string, ArtifactRow>();
+  await Promise.all(
+    rows.map(async (a) => {
+      if (await canReadOne(a)) readableMap.set(a.id, a);
+    }),
+  );
+  if (readableMap.size === 0) return [];
+
+  const readableRefs = refs
+    .map((r) => ({ ref: r, artifact: readableMap.get(r.id) }))
+    .filter((x): x is { ref: { id: string; version?: number }; artifact: ArtifactRow } => x.artifact !== undefined);
+  const needVersionIds = [...new Set(readableRefs.map((x) => x.artifact.id))];
+  const versionRows = await deps.db
+    .select()
+    .from(artifactVersions)
+    .where(inArray(artifactVersions.artifactId, needVersionIds));
+  const versionByKey = new Map<string, VersionRow>();
+  for (const v of versionRows) versionByKey.set(`${v.artifactId}@${v.version}`, v);
+
+  const out: ArtifactDetailView[] = [];
+  await Promise.all(
+    readableRefs.map(async ({ ref, artifact: a }) => {
+      try {
+        if (ref.version === undefined && isLiveArtifactKind(a.kind)) {
+          const head = await liveHeadContent(deps, a, a.kind);
+          if (head) {
+            out.push(detail(view(a, editableKind(a.kind)), a.currentVersion, head));
+            return;
+          }
+        }
+        const wanted = ref.version ?? a.currentVersion;
+        if (!Number.isSafeInteger(wanted)) return;
+        const v = versionByKey.get(`${a.id}@${wanted}`);
+        if (!v) return;
+        out.push(detail(view(a, editableKind(a.kind)), v.version, await contentOf(deps, a, v)));
+      } catch (err) {
+        if (!(err instanceof NotFoundError || err instanceof ForbiddenError)) throw err;
+      }
+    }),
+  );
+  return out;
+}
+
 /** Longest sound a wave is kept for: past it, what an app sent is not a length. */
 const WAVE_MAX_MS = 24 * 3600_000;
 
@@ -2502,12 +2618,7 @@ async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, 
   // agent never lists it a file it doesn't reach otherwise: agents never widen who sees a file (ADR 0157).
   let closedToAgent: SQL | undefined;
   if (actor.type === "agent") {
-    const named = sql`(${actor.agentId}::uuid = any(${artifacts.agentViewIds}) or ${actor.agentId}::uuid = any(${artifacts.agentEditIds}))`;
-    closedToAgent = and(
-      sql`coalesce(${artifacts.agentBase}, '') = 'none'`,
-      sql`not ${named}`,
-      or(sql`${artifacts.createdByType} <> 'agent'`, sql`${artifacts.createdById} <> ${actor.agentId}`),
-    );
+    closedToAgent = fileClosedToAgent(actor.agentId);
     widened = runSharedSql(filters.requesterUserId ?? null, actor.channelId);
     drive = or(
       eq(artifacts.share, "everyone"),
@@ -3330,6 +3441,25 @@ async function cleanSharing(db: Database, orgId: string, input: Partial<FileShar
   return { mode: "people", userIds, roleIds };
 }
 
+/** Making a file private removes it from shared collections for good, even if it is shared again later.
+ * Its independent, explicitly created file link stays under the file's own control. */
+async function leavePublicCollections(tx: Executor, orgId: string, fileId: string) {
+  const { drivePublicLinks: links, drivePublicItems: items } = schema;
+  await tx.delete(items).where(
+    and(
+      eq(items.orgId, orgId),
+      eq(items.artifactId, fileId),
+      inArray(
+        items.linkId,
+        tx
+          .select({ id: links.id })
+          .from(links)
+          .where(and(eq(links.orgId, orgId), isNull(links.artifactId))),
+      ),
+    ),
+  );
+}
+
 /**
  * "Compartilhar" (ADR 0157): who sees a file on top of the conversation it lives in. Whoever reads it there may change
  * it (a DM's participants, a channel's members and administrators, whoever sees a task for its conversation); someone
@@ -3374,6 +3504,7 @@ export async function setFileSharing(
       .where(and(eq(artifacts.id, a.id), eq(artifacts.orgId, orgId)))
       .returning();
     if (!saved) throw new NotFoundError("Artifact not found");
+    if (a.share === "everyone" && saved.share !== "everyone") await leavePublicCollections(tx, orgId, a.id);
     await enqueueIndex(tx, { orgId, kind: "file", sourceId: a.id });
     await recordAudit(tx, {
       orgId,
@@ -3517,6 +3648,7 @@ export async function setFileAccess(
       .where(and(eq(artifacts.id, a.id), eq(artifacts.orgId, orgId)))
       .returning();
     if (!saved) throw new NotFoundError("Artifact not found");
+    if (a.share === "everyone" && saved.share !== "everyone") await leavePublicCollections(tx, orgId, a.id);
     await enqueueIndex(tx, { orgId, kind: "file", sourceId: a.id });
     await recordAudit(tx, {
       orgId,
@@ -3643,6 +3775,13 @@ export async function deleteArtifact(
   const person = await requireDeleter(deps.db, actor, orgId, a, "delete");
   await deps.db.transaction(async (tx) => {
     await tx.update(artifacts).set({ deletedAt: new Date() }).where(eq(artifacts.id, a.id));
+    // Restoring from the trash must never restore public access.
+    await tx
+      .delete(schema.drivePublicLinks)
+      .where(and(eq(schema.drivePublicLinks.orgId, orgId), eq(schema.drivePublicLinks.artifactId, a.id)));
+    await tx
+      .delete(schema.drivePublicItems)
+      .where(and(eq(schema.drivePublicItems.orgId, orgId), eq(schema.drivePublicItems.artifactId, a.id)));
     await enqueueIndex(tx, { orgId, kind: "file", sourceId: a.id });
     await recordAudit(tx, {
       orgId,
@@ -3812,6 +3951,7 @@ async function dropVersions(deps: ArtifactDeps, list: { version: VersionRow; org
  * messages can still say "File removed" with its title.
  */
 export async function purgeDeletedArtifacts(deps: ArtifactDeps, now = new Date()) {
+  await deps.db.delete(schema.drivePublicLinks).where(sql`${schema.drivePublicLinks.expiresAt} <= ${now}`);
   const cutoff = new Date(now.getTime() - ARTIFACT_TRASH_DAYS * 86_400_000);
   const gone = sql`${artifacts.deletedAt} < ${cutoff.toISOString()}::timestamptz`;
   const versions = await deps.db

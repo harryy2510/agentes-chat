@@ -20,7 +20,10 @@ export const words: EmailWords = {
     body: "Nog één stap: bevestig dat dit adres van jou is.",
     button: "E-mailadres bevestigen",
     small: "De link werkt een uur. Heb je je niet aangemeld? Dan kun je deze e-mail negeren.",
-    why: "Je krijgt deze e-mail omdat dit adres is gebruikt om je aan te melden bij agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Je krijgt deze e-mail omdat dit adres is gebruikt om je aan te melden", "bij", host)
+        : "Je krijgt deze e-mail omdat dit adres is gebruikt om je aan te melden bij agentes.chat.",
   },
   reset: {
     subject: "Stel je wachtwoord voor agentes.chat opnieuw in",
@@ -29,7 +32,14 @@ export const words: EmailWords = {
     body: "We kregen een verzoek om het wachtwoord van dit adres opnieuw in te stellen.",
     button: "Nieuw wachtwoord kiezen",
     small: "De link werkt een uur. Niet door jou gevraagd? Negeer deze e-mail.",
-    why: "Je krijgt deze e-mail omdat iemand heeft gevraagd het wachtwoord van dit adres op agentes.chat opnieuw in te stellen.",
+    why: (host) =>
+      host
+        ? [
+            "Je krijgt deze e-mail omdat iemand heeft gevraagd het wachtwoord van dit adres op ",
+            { nobr: host },
+            " opnieuw in te stellen.",
+          ]
+        : "Je krijgt deze e-mail omdat iemand heeft gevraagd het wachtwoord van dit adres op agentes.chat opnieuw in te stellen.",
   },
   invitation: {
     subject: "Je bent uitgenodigd voor een werkruimte op agentes.chat",
@@ -146,6 +156,17 @@ export const words: EmailWords = {
         "Hij antwoordt niet tot de nieuwe maand begint, of tot je de limiet verhoogt op de pagina van de agent.",
       why: () => "Je krijgt deze e-mail omdat deze agent van jou is.",
     },
+  },
+  diskFull: {
+    subject: { warning: "De schijf van een computer is voor 85% vol", last: "De schijf van een computer is bijna vol" },
+    preheader: "Vraag een agent op te ruimen wat niemand meer gebruikt.",
+    used: (used, size, computer, org) =>
+      `${used} van ${size} in gebruik op ${computer} (${org}). Is hij vol, dan kunnen agents niets meer opslaan.`,
+    fills:
+      "Wat hem meestal vult: bestanden en projecten van agents, caches van pakketbeheerders, browsers en buildtools, node_modules-mappen en container-images. Vraag een agent caches en tijdelijke bestanden te legen en te verwijderen wat niemand meer gebruikt.",
+    bigger: (gb) => `Een ander abonnement heeft een schijf van ${gb}.`,
+    button: "Bekijk wat ruimte inneemt",
+    why: (org) => `Je krijgt deze e-mail omdat je eigenaar of admin bent van ${org}.`,
   },
   digest: {
     subject: (n) =>

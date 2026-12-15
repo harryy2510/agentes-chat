@@ -117,6 +117,18 @@ export const envVars = {
     section: "Server",
     example: "https://chat.example.com",
   },
+  DRIVE_PUBLIC_URL: {
+    schema: z
+      .string()
+      .trim()
+      .transform((url) => url.replace(/\/+$/, ""))
+      .refine(isOrigin, "must be an http or https origin such as https://files.example.com, with no path")
+      .optional(),
+    description:
+      "Optional origin for anonymous Drive links, including direct file URLs for agents. Point this host at the same server's /api/public-drive/, /s/ and /assets/ without a sign-in gate. It grants no app access. Unset: use the workspace's registered host or PUBLIC_URL.",
+    section: "Server",
+    example: "https://files.example.com",
+  },
   EXTRA_TRUSTED_ORIGINS: {
     schema: z
       .string()
@@ -1378,6 +1390,49 @@ export const envVars = {
     example: "<output of openssl rand -base64 48>",
     secret: true,
   },
+  VOICE_REPLY_URL: {
+    schema: z.url().optional(),
+    description:
+      "The calls' reply model (ADR 0298): the base address of an endpoint speaking `VOICE_REPLY_STYLE`'s API that agents' spoken answers in calls and the calls' recaps use, ahead of the workspace's own models, so a workspace with no API key of its own can still talk in a call. Only calls use it: never routing, agents' runs or anything else, and workspaces are never offered it. Each call goes through the Model Gateway and is recorded with the workspace and the agent at `VOICE_REPLY_PRICES`. On agentes.chat Cloud it must be a public https address, like workspaces' own endpoints. Needs `VOICE_REPLY_API_KEY`, `VOICE_REPLY_MODEL` and `VOICE_REPLY_PRICES`. Unset (default): calls use the workspace's own models.",
+    section: "Chat",
+    example: "https://api.example.com/v1",
+  },
+  VOICE_REPLY_STYLE: {
+    schema: z.enum(["openai", "anthropic"]).optional(),
+    description:
+      "The API the calls' reply model endpoint speaks, as for workspaces' own endpoints: `openai` (default), Chat Completions, with `VOICE_REPLY_URL` the address requests go to `/chat/completions` under, version path included (`https://api.example.com/v1`); or `anthropic`, the Messages API, with `VOICE_REPLY_URL` the address without `/v1` (`https://api.example.com`; requests go to `/v1/messages`), which caches the prompt and turns thinking off for spoken answers where the model allows. Only with `VOICE_REPLY_URL`.",
+    section: "Chat",
+    example: "openai",
+  },
+  VOICE_REPLY_API_KEY: {
+    schema: z.string().min(1).optional(),
+    description:
+      "The key the calls' reply model endpoint asks for, sent as `Authorization: Bearer` (`openai`) or `x-api-key` (`anthropic`). Only with `VOICE_REPLY_URL`.",
+    section: "Chat",
+    secret: true,
+  },
+  VOICE_REPLY_MODEL: {
+    schema: z.string().trim().min(1).max(200).optional(),
+    description: "The model id sent to the calls' reply model endpoint. Only with `VOICE_REPLY_URL`.",
+    section: "Chat",
+  },
+  VOICE_REPLY_PRICES: {
+    schema: z
+      .string()
+      .regex(
+        /^\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*$/,
+        "must be two prices in US dollars per million tokens, input then output, such as 0.1,0.4",
+      )
+      .transform((value) => {
+        const [input = 0, output = 0] = value.split(",").map(Number);
+        return { input, output };
+      })
+      .optional(),
+    description:
+      "What the calls' reply model costs, in US dollars per million tokens: input, then output, comma-separated. Its calls' usage is recorded at these prices. Only with `VOICE_REPLY_URL`.",
+    section: "Chat",
+    example: "0.1,0.4",
+  },
   SURFACE_NAME: {
     schema: z.string().trim().min(1).max(32).optional(),
     description:
@@ -1565,13 +1620,13 @@ export const envVars = {
     section: "Usage report",
   },
   ANALYTICS_API_URL: {
-    schema: z.url().optional(),
+    schema: z.url().optional().catch(undefined),
     description:
-      "Where product analytics goes: a collector this server forwards to, never the apps. It takes two things by `POST`: the apps' tracker calls at `<url>/t/<call>` (`e` a page or screen view, `ce` an event, `i` the signed-in person, `b` a view's duration, `h` a visit coming back; JSON bodies as `@agenteschat/analytics` defines them, forwarded at once as each app sends them to this server), and what happens inside the workspaces at `<url>` itself (a JSON batch in the Segment spec's shape, `{ batch: [...] }` of `identify` and `track` calls, and a `delete` for a person whose account is deleted, from the job queue). Views are routes' templates (`/org/$orgId/c/$channelId`), events come from a closed list with ids, counts and choices, and a signed-in person is said by account id, e-mail and language; never a name or anything anyone writes. On by default for each person; the onboarding says so, and each person turns it off there or under Settings › Your account. In the EEA, the UK and Switzerland, and wherever the country isn't known (it is read from Cloudflare's `CF-IPCountry`), it is off until the person allows it. Unset (default): nothing is sent, and the apps neither track nor show the switch.",
+      "Where product analytics goes: a collector this server forwards to, never the apps. It takes two things by `POST`: the apps' tracker calls at `<url>/t/<call>` (`e` a page or screen view, `ce` an event, `i` the signed-in person, `b` a view's duration, `h` a visit coming back; JSON bodies as `@agenteschat/analytics` defines them, forwarded at once as each app sends them to this server), and what happens inside the workspaces at `<url>` itself (a JSON batch in the Segment spec's shape, `{ batch: [...] }` of `identify` and `track` calls, and a `delete` for a person whose account is deleted, from the job queue). Views are routes' templates (`/org/$orgId/c/$channelId`), events come from a closed list with ids, counts and choices, and a signed-in person is said by account id, e-mail and language; never a name or anything anyone writes. On by default for each person; the onboarding says so, and each person turns it off there or under Settings › Your account. In the EEA, the UK and Switzerland, and wherever the country isn't known (it is read from Cloudflare's `CF-IPCountry`), it is off until the person allows it. Unset (default): nothing is sent, and the apps neither track nor show the switch. No `ANALYTICS_*` value ever stops the server: one that isn't valid, or set without this one, is left unused, with a warning at start.",
     section: "Product analytics",
   },
   ANALYTICS_API_KEY: {
-    schema: z.string().min(1).max(500).optional(),
+    schema: z.string().min(1).max(500).optional().catch(undefined),
     description:
       "The collector's key (`ANALYTICS_API_URL`), sent as `Authorization: Bearer <key>`. This server's alone: no app ever gets it.",
     section: "Product analytics",
@@ -1581,7 +1636,8 @@ export const envVars = {
     schema: z
       .string()
       .regex(/^[A-Za-z0-9_]{1,16}$/)
-      .default("pa_"),
+      .default("pa_")
+      .catch("pa_"),
     description:
       "The prefix of the web tracker's cookies and stored keys: `<prefix>vid` (the visitor, a year), `<prefix>sid` and `<prefix>sts` (the session, half an hour without anything), `<prefix>ref` and `<prefix>utm` (where the visit came from and its campaign). With `ANALYTICS_COOKIE_DOMAIN`, a website on that domain whose tracker uses the same names shares its visitor with the app, so a visit before sign-up joins the account.",
     section: "Product analytics",
@@ -1590,10 +1646,21 @@ export const envVars = {
     schema: z
       .string()
       .regex(/^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/)
-      .optional(),
+      .optional()
+      .catch(undefined),
     description:
       "The parent domain the web tracker's cookies go on (`.example.com`), shared with a website there. Unset: the browser's own storage, for this server's site alone.",
     section: "Product analytics",
+  },
+  ANALYTICS_WEB_SCRIPT_URL: {
+    schema: z
+      .url({ protocol: /^https$/ })
+      .optional()
+      .catch(undefined),
+    description:
+      "An extra analytics script for the web app (an https address), loaded only for signed-in people with analytics on. Unset (default): none.",
+    section: "Product analytics",
+    example: "https://example.com/analytics.js",
   },
   LOG_LEVEL: {
     schema: z.enum(["debug", "info", "warn", "error"]).default("info"),

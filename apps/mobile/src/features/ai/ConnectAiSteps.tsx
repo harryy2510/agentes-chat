@@ -80,7 +80,7 @@ import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { paysHere } from "@/lib/store";
 import {
   Button,
@@ -111,16 +111,7 @@ import { AddAccount } from "./AddAccount";
 import type { ConnectKey } from "./ConnectAi";
 import { type ConnectAiFlow, connectAiNow, type PushedPage, patchConnectAi } from "./connect-flow";
 import { EndpointForm } from "./EndpointForm";
-import {
-  existingNotes,
-  existingRows,
-  type FlowView,
-  haveLayout,
-  offersKeyNow,
-  PLAN_POLL_MS,
-  pollsPlan,
-  takenFrom,
-} from "./logic";
+import { existingNotes, existingRows, type FlowView, haveLayout, offersKeyNow, PLAN_POLL_MS, pollsPlan } from "./logic";
 import { useAiOrg } from "./org";
 import {
   AiRow,
@@ -431,31 +422,14 @@ export function ConnectAiPage(props: ConnectAiFlowProps) {
     }
     const a = row.choice.login;
     const choice = planOfAccount(a);
-    const take = (moveAccount: boolean) =>
-      void save(
+    if (row.act === "use")
+      return void save(
         forAgent,
         accountTitle(t, a),
-        () =>
-          api.agents.setBrain(orgId, forAgent.id, {
-            brain: a.kind,
-            account: a.id,
-            ...(moveAccount ? { moveAccount } : {}),
-          }),
+        () => api.agents.setBrain(orgId, forAgent.id, { brain: a.kind, account: a.id }),
         gates.view?.scope,
         saved,
       );
-    if (row.act === "use") return take(false);
-    if (row.act === "move") {
-      // One account thinks for one agent: picking another agent's takes it from that one.
-      return Alert.alert(
-        accountTitle(t, a),
-        t("agentPage.work.brain.accountMove", { agents: takenFrom(a, forAgent.name).join(", ") }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("mobile.ai.moveHere"), onPress: () => take(true) },
-        ],
-      );
-    }
     if (row.act === "also" || row.act === "again") {
       // That account's page, for this agent: the row's sign-in goes with it.
       patchConnectAi(flowId, {
@@ -1009,7 +983,7 @@ function InfoCard({
       <Text variant="subhead" tone="muted">
         {children}
       </Text>
-      {action ? <View style={styles.start}>{action}</View> : null}
+      {action ?? null}
     </View>
   );
 }
@@ -1647,7 +1621,7 @@ function GateWait({
         <InfoCard
           icon="laptop"
           action={
-            <Button size="sm" variant="primary" label={t("aiAccounts.connect.addComputer")} onPress={onComputer} />
+            <Button size="sm" variant="primary" wide label={t("aiAccounts.connect.addComputer")} onPress={onComputer} />
           }
         >
           {t("aiAccounts.connect.noComputer")}
@@ -1764,6 +1738,7 @@ function KeyPage({
                 <OpenPage
                   href={site.href}
                   primary={!clean}
+                  wide
                   label={t("aiAccounts.add.openKeys", { site: site.host })}
                   onOpened={() => setOpened(true)}
                 />
@@ -1846,7 +1821,6 @@ function KeyPage({
 
 const styles = StyleSheet.create({
   center: { textAlign: "center" },
-  start: { alignSelf: "flex-start" },
   // Under a grouped list's footer, on its edge.
   footerOut: { paddingTop: 8, paddingHorizontal: 16 },
   gap: { gap: 10 },

@@ -20,6 +20,7 @@ import {
   postPersonMessage,
   queueApprovalDigests,
   queueBudgetEmail,
+  queueDiskFullEmail,
   queueEmail,
   queueInvitationEmail,
   RIGHT_HAND_DEFAULTS,
@@ -139,6 +140,7 @@ describe("every email, in both languages", () => {
       early_access: true,
       early_access_allowed: true,
       budget: true,
+      disk_full: true,
       approval_digest: true,
       computer_ready: true,
       join_request: true,
@@ -402,6 +404,23 @@ describe("the look", () => {
     );
   });
 
+  test("a self-hosted server's sign-up and password emails name it, not agentes.chat, as the place", () => {
+    const reset = EMAIL_SAMPLES["password_reset.en"] as EmailTemplate;
+    const box = emailArtAt("https://chat.acme.com");
+    expect(renderEmail(verify, box).text).toContain(
+      "You got this email because this address was used to sign up at chat.acme.com.\n",
+    );
+    expect(renderEmail(reset, box).text).toContain(
+      "You got this email because someone asked to reset the password for this address at chat.acme.com.\n",
+    );
+    expect(renderEmail({ ...verify, locale: "de" }, box).text).toContain(
+      "weil mit dieser Adresse ein Konto auf chat.acme.com erstellt wurde.",
+    );
+    expect(renderEmail(verify, emailArtAt("https://agentes.chat")).text).toContain(
+      "You got this email because this address was used to sign up for agentes.chat.\n",
+    );
+  });
+
   test("on a narrow screen the host moves to the next line whole, with the word before it, never split at a hyphen", () => {
     const box = emailArtAt("https://161-97-103-35.sslip.io");
     expect(renderEmail(verify, box).html).toContain(
@@ -439,6 +458,9 @@ describe("the look", () => {
     expect(renderEmail({ ...code, locale: "pt-BR" }, art).text).toContain(
       "\n\nVale por 10 minutos. Se não foi você, ignore este e-mail.\n\n",
     );
+    // The held pair alone keeps the line above at the card's full width: `text-wrap:pretty` would read it as one word
+    // and pull a third one down.
+    for (const sample of Object.values(EMAIL_SAMPLES)) expect(renderEmail(sample, art).html).not.toContain("pretty");
   });
 
   test("every text keeps its last two words together, in every email: none ends on a word alone", () => {
@@ -568,6 +590,12 @@ describe("the picture over the headline", () => {
     expect(html).toContain('<td width="50%" align="right" valign="bottom"><table');
     expect(html).toContain('<td width="50%" align="left" valign="bottom"></td>');
     expect(html.indexOf('class="well"')).toBeLessThan(html.indexOf("<h1 "));
+  });
+
+  test("the computer ready email of a workspace with no agent yet: the computer alone, no stand-ins", () => {
+    expect(scene({ ...ready, hasAgents: false, crew: undefined })).toEqual([
+      "computer.png 62×84 Your agents' computer",
+    ]);
   });
 
   test("at most four agents; none, or a job queued before pictures: the onboarding's own; an unknown colour is sky", () => {
@@ -972,6 +1000,43 @@ describe("outbox delivery", () => {
     });
   });
 
+  test("disk email once a line a day, to whom it names, for the Cloud's computer only: it opens Storage and offers the bigger disk", async () => {
+    f = await setup();
+    await f.db
+      .update(schema.organizations)
+      .set({ limitBiggerDisk: { gb: 1000 } })
+      .where(eq(schema.organizations.id, f.org.id));
+    const machine = { id: crypto.randomUUID(), orgId: f.org.id, name: "Build box", kind: "managed" };
+    const e = { machine, userIds: [f.owner.id], level: "last" as const, diskUse: 0.96, diskFreeGb: 20, diskGb: 500 };
+    await queueDiskFullEmail(f.db, "https://chat.example.com", e);
+    await queueDiskFullEmail(f.db, "https://chat.example.com", e);
+    await queueDiskFullEmail(f.db, "https://chat.example.com", { ...e, userIds: [] });
+    const jobs = (await f.db.select().from(schema.outbox)).filter((j) => j.kind === "email.send");
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.payload).toMatchObject({
+      to: [f.owner.email],
+      template: {
+        kind: "disk_full",
+        level: "last",
+        usedGb: 480,
+        sizeGb: 500,
+        biggerGb: 1000,
+        url: `https://chat.example.com/org/${f.org.id}/settings/storage`,
+      },
+    });
+    const template = (jobs[0]?.payload as { template: EmailTemplate } | undefined)?.template as EmailTemplate;
+    expect(renderEmail({ ...template, locale: "en" }).text).toContain("Another plan comes with a 1,000 GB disk.");
+    // A paired computer is its owner's to clear and no plan grows it: no email at either line.
+    for (const level of ["warning", "last"] as const) {
+      await queueDiskFullEmail(f.db, "https://chat.example.com", {
+        ...e,
+        machine: { ...machine, id: crypto.randomUUID(), kind: "connected" },
+        level,
+      });
+    }
+    expect((await f.db.select().from(schema.outbox)).filter((j) => j.kind === "email.send")).toHaveLength(1);
+  });
+
   test("approval digest: one email per person told for requests waiting too long, never twice, opening a lone request", async () => {
     const gh = fakeGithub();
     f = await setup({
@@ -1070,6 +1135,8 @@ describe("a first agent from the person's own AI (ADR 0264)", () => {
     expect(first.text).toContain(
       "Your Claude found where to start: Iara, for billing, with 2 deliveries ready for today. All that's left is to hire.",
     );
+    // The first reminder lists what the agent delivers too, as the second one does.
+    expect(first.html.match(/<td class="num"/g)).toHaveLength(2);
     const later = renderEmail(sample("plan_waiting-picked-later.pt-BR"), art);
     expect(later.subject).toBe("As 2 primeiras entregas ainda não começaram");
     expect(later.text).toContain("O que o Caio entrega no primeiro dia na Padaria Souza:");

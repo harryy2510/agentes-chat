@@ -1,4 +1,5 @@
 import {
+  accountBusy,
   BRAIN_LIMITS,
   type BrainTurnTimings,
   CODEX_FOLDER_PROTOCOL,
@@ -356,6 +357,7 @@ import { enqueue, jobsOfRun, PermanentJobError } from "./outbox";
 import { type OutsideMemo, personWords, runReadOutside } from "./outside";
 import { assertPersonUnderLimit } from "./person-usage";
 import { placesNote } from "./places";
+import { welcomeSent } from "./product-events";
 import { computerTurnParts, createProfiler, type Span, type StageTiming, spanUnionMs } from "./profile";
 import { ASK_USER_TOOL, QUESTION_MAX_CHARS, questionResult } from "./questions";
 import {
@@ -921,6 +923,8 @@ export interface Transcript {
     moving?: boolean;
     /** A plan wait with every account of the order at its limit: how many (`resetsAt` is the first of them to reset). */
     chain?: number;
+    /** Waiting for room: which gate held it this time (`roomGate`'s cause, or the computer's own memory). */
+    room?: RoomWaitCause;
   };
   /**
    * Long work paused near a limit (ADR 0118): `paused` once it was (it stays long work), `cardId` its card,
@@ -2905,6 +2909,7 @@ async function executeRunInner(
       },
       createdAt,
     );
+    if (firstDelivery && !note) await welcomeSent(tx, { orgId: run.orgId, runId: run.id, agentId: run.agentId });
     await linkRunChecks(
       tx,
       run.orgId,
@@ -2990,7 +2995,7 @@ async function executeRunInner(
     // comes in by itself, found by their words; each read of them asks a person. A person's message roots in them.
     const appRun = trigger?.authorType !== "person" && fromApp(await authority().catch(() => null));
     // A routine's instructions name what it checks; the wiki stays one `read_wiki_page` away.
-    const searchesWiki = tools.some((t) => t.name === "read_wiki_page") && !viaRoutine && !appRun;
+    const searchesWiki = tools.some((t) => t.name === "read_wiki_page" && !t.connectionId) && !viaRoutine && !appRun;
     // Read beside the context, not before it: a thin trigger's earlier messages are a round trip of their own.
     const queryText = contextDeps && trigger && !appRun ? runQueryText(db, trigger) : Promise.resolve("");
     // Only the kinds searched below: with vectors for the wiki alone, a run that doesn't search it pays for none.
@@ -3122,6 +3127,8 @@ async function executeRunInner(
               // The trigger's own words: its `[[…]]` name pages, never one an earlier message linked.
               text: trigger?.body ?? "",
               channelText: channelRow?.topic ?? "",
+              // The full listing tool loads on demand. Its grant still controls the titles in the prompt.
+              withIndex: granted.some((t) => t.name === "list_wiki_pages" && !t.connectionId),
               queryEmbedding,
               reader: async () => ({
                 type: "agent",
@@ -4980,6 +4987,7 @@ async function executeRunInner(
       ...(quietUntil !== null ? { quiet: true } : {}),
       ...(moving ? { moving: true } : {}),
       ...(cut ? { noInternet: { cause: cut.cause, since: cut.since, key: cut.key } } : {}),
+      ...(busy && u.room ? { room: u.room } : {}),
     };
     if (!stillBusy)
       await addRunStep(db, run, "error", {
@@ -6720,6 +6728,8 @@ async function executeRunInner(
           // Failed while the platform restarts or recovers it (a frozen server, a restart): a drop too.
           const machineId = turnPlan.session?.machineId;
           const sharedRefused = error instanceof BrainFailure && sharedLoginRefused(error.code, error.message);
+          // Another agent still works on an account turning everyone's: free as soon as that ends, so a drop too.
+          const busy = error instanceof BrainFailure && accountBusy(error.code, error.message);
           const row =
             machineId !== undefined &&
             error instanceof BrainFailure &&
@@ -6732,9 +6742,10 @@ async function executeRunInner(
           const settling =
             !platform &&
             error instanceof BrainFailure &&
-            sharedRefused &&
-            (sharedLoginStarting(error.code, error.message) ||
-              (row !== null && reconnectedWithin(row, SHARED_LOGIN_SETTLE_MS)));
+            (busy ||
+              (sharedRefused &&
+                (sharedLoginStarting(error.code, error.message) ||
+                  (row !== null && reconnectedWithin(row, SHARED_LOGIN_SETTLE_MS)))));
           const recoveringNow = platform || settling;
           if (machineId && error instanceof BrainFailure && (error.code === "machine_offline" || recoveringNow)) {
             const early = executed.length === 0 && !deltas.text();

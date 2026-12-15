@@ -22,7 +22,10 @@ export const words: EmailWords = {
     body: "Son bir adım kaldı: bu adresin size ait olduğunu onaylayın.",
     button: "E-postayı onayla",
     small: "Bağlantı bir saat geçerli. Kaydolan siz değilseniz bu e-postayı yok sayabilirsiniz.",
-    why: "Bu e-postayı, bu adresle agentes.chat'e kaydolunduğu için aldınız.",
+    why: (host) =>
+      host
+        ? ["Bu e-postayı, bu adresle ", { nobr: host }, " sunucusuna kaydolunduğu için aldınız."]
+        : "Bu e-postayı, bu adresle agentes.chat'e kaydolunduğu için aldınız.",
   },
   reset: {
     subject: "agentes.chat şifrenizi sıfırlayın",
@@ -31,7 +34,10 @@ export const words: EmailWords = {
     body: "Bu adresin şifresini sıfırlamak için bir istek aldık.",
     button: "Yeni şifre belirle",
     small: "Bağlantı bir saat geçerli. Bunu siz istemediniz mi? Bu e-postayı yok sayın.",
-    why: "Bu e-postayı, biri agentes.chat'te bu adresin şifresini sıfırlamak istediği için aldınız.",
+    why: (host) =>
+      host
+        ? ["Bu e-postayı, biri ", { nobr: host }, " sunucusunda bu adresin şifresini sıfırlamak istediği için aldınız."]
+        : "Bu e-postayı, biri agentes.chat'te bu adresin şifresini sıfırlamak istediği için aldınız.",
   },
   invitation: {
     subject: "agentes.chat'te bir çalışma alanına davet edildiniz",
@@ -147,6 +153,17 @@ export const words: EmailWords = {
       exhausted: "Yeni ay başlayana ya da siz limiti ajanın sayfasından artırana kadar yanıt vermeyecek.",
       why: () => "Bu e-postayı, bu ajan sizin olduğu için aldınız.",
     },
+  },
+  diskFull: {
+    subject: { warning: "Bir bilgisayarın diski %85 dolu", last: "Bir bilgisayarın diski neredeyse dolu" },
+    preheader: "Kimsenin artık kullanmadığı şeyleri silmesini bir ajandan isteyin.",
+    used: (used, size, computer, org) =>
+      `${computer} (${org}) üzerinde ${size} alanın ${used} kadarı kullanımda. Dolduğunda ajanlar hiçbir şey kaydedemez.`,
+    fills:
+      "Genelde onu dolduranlar: ajanların dosyaları ve projeleri, paket yöneticilerinin, tarayıcıların ve derleme araçlarının önbellekleri, node_modules klasörleri ve kapsayıcı imajları. Bir ajandan önbellekleri ve geçici dosyaları temizlemesini, kimsenin kullanmadığı şeyleri silmesini isteyin.",
+    bigger: (gb) => `Başka bir plan ${gb} disk ile gelir.`,
+    button: "Yer kaplayanları görün",
+    why: (org) => `Bu e-postayı ${org} çalışma alanının sahibi veya yöneticisi olduğunuz için aldınız.`,
   },
   digest: {
     subject: (n) =>

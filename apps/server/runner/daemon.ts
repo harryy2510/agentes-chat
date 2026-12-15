@@ -202,7 +202,7 @@ import {
   withShared,
 } from "./shared-folder";
 import { ackStandby, readStandby, refusesStandby, STANDBY_POLL_MS, standbyOn, watchStandby } from "./standby";
-import { prepareSystemStartPage } from "./start-page";
+import { prepareSystemStartPage, type StartPageData } from "./start-page";
 import { DataSockets, RELAYED_FILE, RelayCount } from "./streams";
 import {
   launchWorker,
@@ -602,6 +602,8 @@ export class RunnerDaemon implements RequestObserver {
   private lastExecutors = "";
   /** The browsers last reported to the app (JSON), so a status goes out only when they change. */
   private lastBrowsers = "[]";
+  /** The accounts made for one agent before were offered to all of them since this runner started (`widenAll`). */
+  private widened = false;
   /** The organization's logo cached in `<home>/org-logo.json` (app mode, refreshed on each `welcome`). */
   private logo: CachedLogo | null = null;
   private logoSync: Promise<void> | null = null;
@@ -799,7 +801,14 @@ export class RunnerDaemon implements RequestObserver {
       root: lent?.root ?? path.join(opts.home, "accounts"),
       // A sign-in on a computer with no copy of its CLI new enough: the runner fetches its own first.
       prepare: async (kind) => this.cliReady(kind),
-      ...(lent ? { lending: { chown: lent.chown } } : {}),
+      ...(lent
+        ? {
+            lending: {
+              chown: lent.chown,
+              uids: () => (this.stored?.managedBy === "host" ? this.stored.agentUidRange : undefined),
+            },
+          }
+        : {}),
       ...(lent?.grokRoot ? { grokRoot: lent.grokRoot } : {}),
       ...(lent && !opts.systemAccounts && process.platform === "linux"
         ? { grokSandbox: (dir: string) => grokSandboxFails(dir) }
@@ -1667,10 +1676,7 @@ export class RunnerDaemon implements RequestObserver {
       secret: (agent, name) => secretValue(secretsDir, agent, name),
       onChange: () => queueMicrotask(() => this.browsersChanged()),
       desktops: this.desktops,
-      startPageData: (agent) => ({
-        locale: this.agents.find((a) => a.id === agent.id)?.locale,
-        egress: this.egress.current,
-      }),
+      startPageData: (agent) => this.startPageData(agent.id),
       locale: (agent) => this.agents.find((a) => a.id === agent.id)?.locale,
       // System mode: the agents' workers serve the browser on the Chrome root installed, never a copy in root's home.
       ...(config.mode === "system" ? { chromeForTesting: false as const } : {}),
@@ -1763,10 +1769,7 @@ export class RunnerDaemon implements RequestObserver {
         denySchedulers(user.user);
         ensureBrowserBindPolicy({ ...user, ...effective }, this.self.command, policy);
         const known = this.agents.find((agent) => agent.id === user.id);
-        prepareSystemStartPage(user, known ?? { name: user.user, handle: user.user }, {
-          locale: known?.locale,
-          egress: this.egress.current,
-        });
+        prepareSystemStartPage(user, known ?? { name: user.user, handle: user.user }, this.startPageData(user.id));
         prepared.set(user.uid, networkKey(effective));
       };
       // All root children and the worker use one effective UID context, including while a desktop starts.
@@ -1774,11 +1777,7 @@ export class RunnerDaemon implements RequestObserver {
         const user = this.opts.workers?.user(agent) ?? users.ensure(agent);
         const effective = resolveNetwork(user);
         prepare(user, effective);
-        if (!this.opts.workers)
-          prepareSystemStartPage(user, agent, {
-            locale: this.agents.find((a) => a.id === agent.id)?.locale,
-            egress: this.egress.current,
-          });
+        if (!this.opts.workers) prepareSystemStartPage(user, agent, this.startPageData(agent.id));
         return { id: user.id, user: user.user, uid: user.uid, ...effective };
       };
       // Tests inject `workers`; a real guard (nft as root) belongs only to the real supervisor. On the
@@ -1826,8 +1825,8 @@ export class RunnerDaemon implements RequestObserver {
           : { stopContainers: (uid: number) => void stopContainers(uid) }),
         toolNotice: (agentId, notice) => accountBrains?.toolNotice(agentId, notice),
         taskStop: (agentId, taskId) => accountBrains?.stopTask(agentId, taskId),
-        lend: (kind, accountId, uid) => this.accounts.lendTo(kind, accountId, uid),
-        grant: (kind, accountId) => this.accounts.grant(kind, accountId),
+        lend: (kind, accountId, uid) => this.accounts.lendTurn(kind, accountId, uid),
+        grant: (kind, accountId, uid) => this.accounts.grant(kind, accountId, uid),
         usage: (kind, accountId, info) =>
           kind === "codex"
             ? this.accounts.noteCodexRateLimits(accountId, info)
@@ -2359,13 +2358,18 @@ export class RunnerDaemon implements RequestObserver {
     }
   }
 
+  private startPageData(agentId: string): StartPageData {
+    const { locale, look, accent } = this.agents.find((a) => a.id === agentId) ?? {};
+    return { locale, look, accent, egress: this.egress.current };
+  }
+
   private updateStartPages() {
     if (!this.session) return;
     try {
       if (this.session.agentUser && !this.opts.workers) {
         for (const user of readAgentUsers(this.opts.home)) {
           const agent = this.agents.find((a) => a.id === user.id);
-          if (agent) prepareSystemStartPage(user, agent, { locale: agent.locale, egress: this.egress.current });
+          if (agent) prepareSystemStartPage(user, agent, this.startPageData(agent.id));
         }
       } else this.session.browser.updateStartPages();
     } catch {
@@ -2696,13 +2700,20 @@ export class RunnerDaemon implements RequestObserver {
     if (this.stored?.mode === "system") {
       const users = readAgentUsers(this.opts.home);
       const uids = new Map(users.map((u) => [u.id, u.uid]));
-      const lent = new Map<string, number>();
+      const lent = new Map<string, Set<number>>();
       for (const a of list) {
         const uid = uids.get(a.id);
         if (!uid) continue;
-        for (const id of [a.account, ...(a.accounts ?? [])]) if (id) lent.set(id, uid);
+        for (const id of [a.account, ...(a.accounts ?? [])]) {
+          if (id) lent.set(id, (lent.get(id) ?? new Set()).add(uid));
+        }
       }
-      void this.accounts.keepLent(lent).catch(() => undefined);
+      const widen = !this.widened;
+      this.widened = true;
+      void this.accounts
+        .keepLent(lent)
+        .then(() => (widen ? this.accounts.widenAll() : undefined))
+        .catch(() => undefined);
       const here = new Set(list.map((a) => a.id));
       const gone = this.agents.filter((a) => !here.has(a.id)).map((a) => a.id);
       const deleted = new Set(Array.isArray(deletedIds) ? deletedIds : []);
@@ -3473,6 +3484,8 @@ export class RunnerDaemon implements RequestObserver {
         return { kind: "write", summary: `wrote ${p(req.path)}`, said: { key: "wrote", path: p(req.path) } };
       case "list":
         return { kind: "list", summary: `looked at ${p(req.path)}`, said: { key: "looked", path: p(req.path) } };
+      case "search":
+        return { kind: "list", summary: `searched ${p(req.path)}`, said: { key: "looked", path: p(req.path) } };
       case "push":
         return { kind: "push", summary: `sent ${p(req.path)}`, said: { key: "sent", path: p(req.path) } };
       case "exec": {

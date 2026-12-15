@@ -3210,6 +3210,32 @@
       }
     },
     /**
+     * Rule 8: a conversation header's glyph (a control among its glyphs, `.channel__acts`, that shows no words) is the
+     * 32 box every glyph there is. A mark with a chevron and an outline of its own, beside four glyphs on a phone, left
+     * the line under the name "Your r…".
+     */
+    headglyph(out) {
+      const side = parseFloat(style(document.documentElement).getPropertyValue("--control-h-sm")) || 32;
+      for (const el of document.querySelectorAll(".channel__acts > :is(button, a, [role=button])")) {
+        if (!seen(el)) continue;
+        let shows = false;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n && !shows; n = walker.nextNode())
+          shows = Boolean(n.textContent.trim()) && seen(n.parentElement);
+        if (shows) continue;
+        const r = el.getBoundingClientRect();
+        if (Math.abs(r.width - side) > 0.5 || Math.abs(r.height - side) > 0.5)
+          out.push({
+            rule: "headglyph",
+            node: el,
+            el: sig(el),
+            box: placeOf(el),
+            w: +r.width.toFixed(1),
+            h: +r.height.toFixed(1),
+          });
+      }
+    },
+    /**
      * A part made to reach a card's edges (`margin` or `inset` of `calc(-1 * var(--card-pad))`) only where a card or a
      * dialog's body sets `--card-pad`: anywhere else the reach is lost and the part sits off its box's padding.
      */
@@ -3249,6 +3275,15 @@
       for (const d of document.querySelectorAll("[role=dialog][aria-modal=true],[role=alertdialog]")) {
         if (!seen(d) || d.matches(".ac-dialog,.ac-details")) continue;
         out.push({ rule: "dialogshell", node: d, el: sig(d) });
+      }
+    },
+    /**
+     * A page's own empty state stands in the page's room (`EmptyState size="page"`): the dashed box is for a notice in a
+     * frame, and for an error (`ErrorState`, `.error-state`).
+     */
+    pagebox(out) {
+      for (const empty of document.querySelectorAll(".page > .ac-empty:not([class*='ac-empty--'], .error-state)")) {
+        if (seen(empty)) out.push({ rule: "pagebox", node: empty, el: sig(empty), box: sig(empty.parentElement) });
       }
     },
     /** A layout piece (`Stack`, `Row`) holds its children: none runs past its box. A row with no room wraps (`wrap`). */
@@ -3321,6 +3356,23 @@
               text: words(kid),
             });
         }
+      }
+    },
+    /**
+     * A size container (`container-type: inline-size`) takes no width from what it holds: in a box that sizes to its
+     * content (a flex item that doesn't grow, an inline-block) it shrinks to nothing, and its content spills out of it,
+     * a row of buttons one per line. What it holds stays within twice its width. Its own width can be 0, so `seen`
+     * (wider than a pixel) can't pick it.
+     */
+    collapse(out) {
+      for (const el of document.body.querySelectorAll("*")) {
+        const s = style(el);
+        if (!s.containerType.includes("size") || s.overflowX !== "visible" || s.display === "none") continue;
+        if (s.visibility === "hidden" || el.closest("[hidden],[inert]") || el.getBoundingClientRect().height <= 1)
+          continue;
+        const spill = el.scrollWidth - el.clientWidth;
+        if (spill > 1 && spill > el.clientWidth)
+          out.push({ rule: "collapse", node: el, el: sig(el), px: +el.clientWidth.toFixed(1), text: words(el) });
       }
     },
     /**

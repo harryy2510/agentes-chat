@@ -19,7 +19,10 @@ export const words: EmailWords = {
     body: "Nur noch ein Schritt: Bestätige, dass diese Adresse dir gehört.",
     button: "E-Mail-Adresse bestätigen",
     small: "Der Link gilt eine Stunde lang. Wenn du dich nicht registriert hast, kannst du diese E-Mail ignorieren.",
-    why: "Du erhältst diese E-Mail, weil mit dieser Adresse ein Konto bei agentes.chat erstellt wurde.",
+    why: (host) =>
+      host
+        ? ["Du erhältst diese E-Mail, weil mit dieser Adresse ein Konto auf ", { nobr: host }, " erstellt wurde."]
+        : "Du erhältst diese E-Mail, weil mit dieser Adresse ein Konto bei agentes.chat erstellt wurde.",
   },
   reset: {
     subject: "Setze dein Passwort für agentes.chat zurück",
@@ -28,7 +31,14 @@ export const words: EmailWords = {
     body: "Wir haben eine Anfrage erhalten, das Passwort für diese Adresse zurückzusetzen.",
     button: "Neues Passwort wählen",
     small: "Der Link gilt eine Stunde lang. Das warst nicht du? Ignoriere diese E-Mail.",
-    why: "Du erhältst diese E-Mail, weil jemand das Passwort für diese Adresse bei agentes.chat zurücksetzen wollte.",
+    why: (host) =>
+      host
+        ? [
+            "Du erhältst diese E-Mail, weil jemand das Passwort für diese Adresse auf ",
+            { nobr: host },
+            " zurücksetzen wollte.",
+          ]
+        : "Du erhältst diese E-Mail, weil jemand das Passwort für diese Adresse bei agentes.chat zurücksetzen wollte.",
   },
   invitation: {
     subject: "Du bist zu einem Workspace auf agentes.chat eingeladen",
@@ -147,6 +157,20 @@ export const words: EmailWords = {
         "Er antwortet nicht mehr, bis der neue Monat beginnt oder du das Limit auf der Seite des Agenten erhöhst.",
       why: () => "Du erhältst diese E-Mail, weil das einer deiner Agenten ist.",
     },
+  },
+  diskFull: {
+    subject: {
+      warning: "Die Festplatte eines Computers ist zu 85 % voll",
+      last: "Die Festplatte eines Computers ist fast voll",
+    },
+    preheader: "Bitte einen Agenten, zu löschen, was niemand mehr nutzt.",
+    used: (used, size, computer, org) =>
+      `${used} von ${size} belegt auf ${computer} (${org}). Ist sie voll, können Agenten nichts mehr speichern.`,
+    fills:
+      "Was sie meist füllt: Dateien und Projekte der Agenten, Caches von Paketmanagern, Browsern und Build-Tools, node_modules-Ordner und Container-Images. Bitte einen Agenten, Caches und temporäre Dateien zu leeren und zu löschen, was niemand mehr nutzt.",
+    bigger: (gb) => `Ein anderer Plan hat eine Festplatte mit ${gb}.`,
+    button: "Ansehen, was Platz braucht",
+    why: (org) => `Du bekommst diese E-Mail, weil du Inhaber oder Admin von ${org} bist.`,
   },
   digest: {
     subject: (n) =>

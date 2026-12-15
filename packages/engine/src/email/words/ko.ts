@@ -23,7 +23,10 @@ export const words: EmailWords = {
     body: "이제 한 단계만 남았어요. 이 주소가 본인의 것인지 확인해 주세요.",
     button: "이메일 인증",
     small: "링크는 1시간 동안 유효해요. 가입한 적이 없다면 이 메일은 무시하세요.",
-    why: "이 주소로 agentes.chat에 가입해서 이 메일을 보내 드렸어요.",
+    why: (host) =>
+      host
+        ? ["이 주소로 ", { nobr: host }, "에 가입해서 이 메일을 보내 드렸어요."]
+        : "이 주소로 agentes.chat에 가입해서 이 메일을 보내 드렸어요.",
   },
   reset: {
     subject: "agentes.chat 비밀번호를 재설정하세요",
@@ -32,7 +35,10 @@ export const words: EmailWords = {
     body: "이 주소의 비밀번호를 재설정해 달라는 요청을 받았어요.",
     button: "새 비밀번호 정하기",
     small: "링크는 1시간 동안 유효해요. 요청한 적이 없나요? 이 메일은 무시하세요.",
-    why: "누군가 agentes.chat에서 이 주소의 비밀번호 재설정을 요청해서 이 메일을 보내 드렸어요.",
+    why: (host) =>
+      host
+        ? ["누군가 ", { nobr: host }, "에서 이 주소의 비밀번호 재설정을 요청해서 이 메일을 보내 드렸어요."]
+        : "누군가 agentes.chat에서 이 주소의 비밀번호 재설정을 요청해서 이 메일을 보내 드렸어요.",
   },
   invitation: {
     subject: "agentes.chat 워크스페이스에 초대받았어요",
@@ -141,6 +147,17 @@ export const words: EmailWords = {
       exhausted: "다음 달이 되거나 에이전트 페이지에서 한도를 올릴 때까지 답하지 않아요.",
       why: () => "이 에이전트가 내 에이전트여서 이 메일을 보내 드렸어요.",
     },
+  },
+  diskFull: {
+    subject: { warning: "컴퓨터 디스크가 85% 찼어요", last: "컴퓨터 디스크가 거의 다 찼어요" },
+    preheader: "아무도 쓰지 않는 것을 지워 달라고 에이전트에게 부탁하세요.",
+    used: (used, size, computer, org) =>
+      `${computer}(${org})에서 ${size} 중 ${used}를 쓰고 있어요. 다 차면 에이전트가 아무것도 저장할 수 없어요.`,
+    fills:
+      "주로 공간을 차지하는 것: 에이전트의 파일과 프로젝트, 패키지 관리자·브라우저·빌드 도구의 캐시, node_modules 폴더, 컨테이너 이미지. 캐시와 임시 파일을 비우고 아무도 쓰지 않는 것을 지워 달라고 에이전트에게 부탁하세요.",
+    bigger: (gb) => `다른 요금제에는 ${gb} 디스크가 있어요.`,
+    button: "공간을 차지하는 것 보기",
+    why: (org) => `${org}의 소유자 또는 관리자라서 이 이메일을 받았어요.`,
   },
   digest: {
     subject: (n) => (n === 1 ? "승인을 기다리는 요청이 있어요" : `승인을 기다리는 요청이 ${n}개 있어요`),

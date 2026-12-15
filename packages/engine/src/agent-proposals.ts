@@ -630,11 +630,12 @@ export async function suggestAgentAi(
           eq(machineAccounts.createdBy, userId),
           eq(machineAccounts.status, "active"),
           inArray(machineAccounts.kind, ["claude_code", "codex", "cursor", "opencode", "grok", "antigravity", "devin"]),
+          isNull(machineAccounts.providerHold),
           // Room for one more agent, as "Criar agente" counts it: a sign-in made for all its owner's agents, or idle.
           or(eq(machineAccounts.shared, true), notInArray(machineAccounts.id, used)),
         ),
       )
-      .orderBy(asc(machineAccounts.createdAt))
+      .orderBy(asc(inArray(machineAccounts.id, used)), asc(machineAccounts.createdAt))
       .limit(1);
     if (free) {
       return {
@@ -1083,7 +1084,7 @@ async function makeRoutine(
 /**
  * The new agent's apps at their levels, in one save through the access API's own rule (giving access: an admin). An
  * app the lines don't name starts at "Ler e escrever", as every agent got it when it was connected
- * (`grantToEveryAgent`); a custom server's account starts with none, as on the new-agent page (`presetLevels`).
+ * (`grantInitialAccess`); a custom server's account starts with none, as on the new-agent page (`presetLevels`).
  */
 export async function giveApps(
   db: Database,

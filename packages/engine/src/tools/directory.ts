@@ -376,8 +376,8 @@ export function toolGroupKey(tool: Pick<ToolDefinition, "scope" | "connectionId"
 
 /**
  * Groups every run gets as they are: the conversation, memory and skills
- * (the prompt points at them), and reading the wiki (its index is in the
- * prompt). Everything else is loaded when the run needs it.
+ * (the prompt points at them), and reading and searching wiki pages. The
+ * prompt carries the visible index, so browsing more titles loads on demand.
  */
 export const CORE_GROUPS: ReadonlySet<string> = new Set(["", "context", "memory", "skills"]);
 /** `vault_list` too (ADR 0144): an agent looks in the Vault before it asks a person for a password, a key or an address. */
@@ -477,7 +477,7 @@ const GROUP_LABELS: Record<string, string> = {
   issues: "Issues",
   calendar: "Calendar",
   schedule: "Schedule, reminders and routines",
-  wiki: "Organization wiki (writing)",
+  wiki: "Organization wiki",
   sandbox: "Computer and code",
   browser: "Browser",
   setup:
@@ -851,6 +851,10 @@ export const HAND_OVER_STEP = handOverStep();
 export function turnMeans(names: ReadonlySet<string>, teammates: string[] = [], personal = false): string[] {
   const out: string[] = [];
   if (names.has("web_search")) out.push("the web: `web_search` to search it, `web_fetch` to read any public page");
+  if (names.has("personal_browser"))
+    out.push(
+      "the person's own signed-in browser (personal_browser), only when they ask to use it or a tab they shared",
+    );
   if (names.has("browser_open") || names.has("browser_do"))
     out.push(
       "your browser (`browser_*`): any website or web app, search engines included, used as a person would, signed in to their account with their help (a service with no connector but a web version)",

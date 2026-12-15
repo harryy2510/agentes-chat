@@ -4,7 +4,6 @@ import {
   browserSiteUrl,
   useAgentDetail,
   useBrowserHandoffMutations,
-  useComputerSetup,
   useDesktopPicture,
   useRoutines,
   useUsage,
@@ -25,6 +24,7 @@ import { formatPercent, formatUsd, relativeTime } from "@agenteschat/client/lib/
 import { usageShown } from "@agenteschat/client/lib/plan-usage";
 import { agentFaceWord, agentStatusShort, isOutOfOffice } from "@agenteschat/client/lib/presence";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
+import { hasFired } from "@agenteschat/client/lib/routine-view";
 import { siteHost } from "@agenteschat/client/lib/secret-requests";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { Button, type ComputerKind, ComputerPortrait, cx, Meter, Switch } from "@agenteschat/ui";
@@ -50,7 +50,7 @@ import { agentLine, useAgentPresence } from "@/hooks/usePresence";
 import { useWindowActive } from "@/hooks/useWindowActive";
 import { isOneColour } from "@/lib/one-colour";
 import { useToast } from "@/lib/toast";
-import { hasFired, isDoneOnce, routineTitle, useRoutineControls, useWhen } from "@/pages/RoutinesPage";
+import { isDoneOnce, routineTitle, useRoutineControls, useWhen } from "@/pages/RoutinesPage";
 import { useStreams } from "@/realtime/context";
 import "./agent-sidebar.css";
 
@@ -165,11 +165,10 @@ function Sections({
   children: ReactNode;
 }) {
   const { org } = useOrg();
-  const computer = useAgentComputer(agent);
-  const setup = useComputerSetup(org.id);
+  // ComputerSection already reserves its fixed-height placeholder while its remote runner RPC runs, so the faster
+  // sections (routines, files, usage) never have to stay invisible waiting for `desktop?peek=1`.
   const reads = [useRoutines(org.id), useAgentDetail(org.id, agent.id), useUsage(org.id)];
-  const computerKnown = computer.ready || computer.desktopQ.isError || setup.isError;
-  const pending = filesPending || (seesDetails(agent) && (!computerKnown || reads.some((q) => q.isPending)));
+  const pending = filesPending || (seesDetails(agent) && reads.some((q) => q.isPending));
   return (
     <div className="dm-side__secs" data-pending={pending || undefined}>
       {children}
@@ -410,8 +409,14 @@ function ScreenPicture({ data }: { data: string }) {
       className="dm-side__shot"
       src={`data:image/jpeg;base64,${data}`}
       alt=""
+      decoding="async"
       data-blank={blank || undefined}
-      onLoad={(e) => setBlank(isOneColour(e.currentTarget))}
+      onLoad={(e) => {
+        const img = e.currentTarget;
+        const check = () => setBlank(isOneColour(img));
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(check);
+        else check();
+      }}
     />
   );
 }

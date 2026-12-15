@@ -18,7 +18,10 @@ export const words: EmailWords = {
     body: "Tinggal satu langkah: konfirmasi bahwa alamat ini milikmu.",
     button: "Konfirmasi email",
     small: "Tautannya berlaku satu jam. Kalau kamu tidak mendaftar, abaikan saja email ini.",
-    why: "Kamu menerima email ini karena alamat ini dipakai untuk mendaftar di agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Kamu menerima email ini karena alamat ini dipakai untuk mendaftar", "di", host)
+        : "Kamu menerima email ini karena alamat ini dipakai untuk mendaftar di agentes.chat.",
   },
   reset: {
     subject: "Atur ulang kata sandi agentes.chat kamu",
@@ -27,7 +30,10 @@ export const words: EmailWords = {
     body: "Kami menerima permintaan untuk mengatur ulang kata sandi alamat ini.",
     button: "Pilih kata sandi baru",
     small: "Tautannya berlaku satu jam. Tidak merasa meminta ini? Abaikan email ini.",
-    why: "Kamu menerima email ini karena seseorang meminta pengaturan ulang kata sandi alamat ini di agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Kamu menerima email ini karena seseorang meminta pengaturan ulang kata sandi alamat ini", "di", host)
+        : "Kamu menerima email ini karena seseorang meminta pengaturan ulang kata sandi alamat ini di agentes.chat.",
   },
   invitation: {
     subject: "Kamu diundang ke ruang kerja di agentes.chat",
@@ -139,6 +145,17 @@ export const words: EmailWords = {
         "Agen ini tidak akan menjawab sampai bulan berganti, atau sampai kamu menaikkan batasnya di halaman agen.",
       why: () => "Kamu menerima email ini karena agen ini milikmu.",
     },
+  },
+  diskFull: {
+    subject: { warning: "Disk sebuah komputer sudah 85% penuh", last: "Disk sebuah komputer hampir penuh" },
+    preheader: "Minta agen menghapus yang sudah tidak dipakai siapa pun.",
+    used: (used, size, computer, org) =>
+      `${used} dari ${size} terpakai di ${computer} (${org}). Kalau penuh, agen tidak bisa menyimpan apa pun.`,
+    fills:
+      "Yang biasanya memenuhinya: file dan proyek agen, cache dari pengelola paket, browser dan alat build, folder node_modules, dan image kontainer. Minta agen mengosongkan cache dan file sementara serta menghapus yang sudah tidak dipakai siapa pun.",
+    bigger: (gb) => `Paket lain punya disk ${gb}.`,
+    button: "Lihat yang memakai ruang",
+    why: (org) => `Anda menerima email ini karena Anda pemilik atau admin ${org}.`,
   },
   digest: {
     subject: (n) => (n === 1 ? "Ada permintaan yang menunggu persetujuanmu" : `${n} permintaan menunggu persetujuanmu`),

@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 112;
+export const MACHINE_PROTOCOL_VERSION = 114;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -69,6 +69,13 @@ export const sharedLoginRefused = (code: string, message: string) =>
   code === "unsupported" && message.startsWith(SHARED_LOGIN_REFUSED);
 export const sharedLoginStarting = (code: string, message: string) =>
   code === "unsupported" && message === SHARED_LOGIN_STARTING;
+/**
+ * The runner's refusal of a turn on an account made for one agent before protocol 114, while that agent still works in
+ * its folder: it is everyone's as soon as that work ends, so the server tries the turn again instead of failing it.
+ */
+export const ACCOUNT_BUSY =
+  "Another agent is still finishing work on this account. It will be free for every agent right after.";
+export const accountBusy = (code: string, message: string) => code === "unsupported" && message === ACCOUNT_BUSY;
 /**
  * From this protocol on, the runner runs conversational brain turns
  * (`brain.turn`, ADR 0032): Claude Code thinks for an agent on the machine,
@@ -1042,8 +1049,23 @@ export const CLI_MODEL_LISTS_PROTOCOL = 111;
  * way"); the server asks no older runner, and tells a person signing in again on one to update it.
  */
 export const CLAUDE_RELOGIN_TOKEN_PROTOCOL = 112;
+/**
+ * From this protocol on: `search` looks for a pattern in the files under a path, on the computer, with `read`'s checks
+ * on every file it reaches. The server asks no computer below it.
+ */
+export const SEARCH_PROTOCOL = 113;
+/** `search`: the most matching lines one call answers, and the most lines of context around each. */
+export const SEARCH_LIMITS = { maxResults: 200, contextLines: 5 } as const;
 /** `browser.picture`: its width, its JPEG quality, and the most bytes it takes (a larger one isn't sent). */
 export const BROWSER_PICTURE = { width: 640, quality: 50, maxBytes: 64 * 1024 } as const;
+/**
+ * From this protocol on, where each agent is its own OS user, every account thinks for all of its owner's agents:
+ * Cursor's and Devin's sign-ins and a Cursor key too (root hands each turn Cursor's access token or key, or a copy of
+ * Devin's sign-in), and a login made for one agent before its kind could be shared, taken over with no new sign-in.
+ * Only a Claude login made for one agent stays so, until its owner signs in again. An older runner lends a Cursor or
+ * Devin account's folder to one agent, so the server reads it as one login per agent there.
+ */
+export const SHARED_ANY_PROTOCOL = 114;
 /** Most servers a computer reports, most Vault keys one server takes, and most tools reported or hidden per server. */
 export const LOCAL_MCP_LIMITS = { servers: 40, keys: 10, needs: 20, tools: 200 } as const;
 /** A server's name as `claude mcp add` takes it, and a variable's name. */
@@ -3699,6 +3721,8 @@ export interface MachineAgent {
   handle: string;
   name: string;
   look?: { color?: string; eyes?: string; accessory?: string };
+  /** The workspace's accent "#rrggbb" (ADR 0193), the color of an agent with none of its own. Absent: the default blue. */
+  accent?: string;
   /** Protocol 33: language of the responsible person; absent falls back to English. */
   locale?: string;
   /** Protocol 20: the account on this machine it thinks with (system mode lends its folder to the agent's user). */
@@ -3863,6 +3887,14 @@ export interface RunnerHolds {
   ended: { id: string; reason: HoldEnd }[];
 }
 
+/** A line `search` found (`context`: one shown around a match). `path` as `list` gives it. */
+export interface FileMatch {
+  path: string;
+  line: number;
+  text: string;
+  context?: true;
+}
+
 export interface FileEntry {
   /** Relative to the workspace. */
   path: string;
@@ -3941,6 +3973,17 @@ export type MachineRequest = (
   /** `internal`: the platform's own file (the script run_code writes before running it), kept out of the Activity. */
   | { op: "write"; path: string; base64: string; internal?: boolean }
   | { op: "list"; path: string; depth: number }
+  /** `SEARCH_PROTOCOL`: `pattern` as written, or a JavaScript regular expression with `regex`; `glob` on file names. */
+  | {
+      op: "search";
+      path: string;
+      pattern: string;
+      regex?: boolean;
+      glob?: string;
+      caseInsensitive?: boolean;
+      maxResults: number;
+      contextLines: number;
+    }
   | ({ op: "secret" } & SecretRequest)
   /** Protocol 13: sign-ins and accounts of the computer brains (ADR 0041). Not per agent. */
   | ({ op: "account" } & AccountRequest)
@@ -4200,6 +4243,7 @@ export const MACHINE_OPS: readonly MachineOp[] = [
   "read",
   "write",
   "list",
+  "search",
   "push",
   "pull",
   "secret",
@@ -4294,6 +4338,8 @@ export interface MachineReplies {
   read: { base64: string | null; size: number };
   write: { size: number };
   list: { entries: FileEntry[] };
+  /** Matching lines and the context around them, in file order; `truncated`: more were left out (the cap, or time). */
+  search: { hits: FileMatch[]; truncated: boolean };
   /** What was sent: the uploaded name (`report.pdf`, or `folder.zip`), bytes and SHA-256 (hex). */
   push: { name: string; size: number; sha256: string; contentType: string };
   /** What landed at the path: its bytes and SHA-256 (hex). */

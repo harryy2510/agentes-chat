@@ -161,8 +161,11 @@ export const keys = {
   brainMachines: (orgId: string) => ["org", orgId, "machines", "brains"] as const,
   /** What a new agent starts thinking with (ADR 0094). */
   newAgentSetup: (orgId: string) => ["org", orgId, "agent-setup"] as const,
-  /** What a setup would do to each agent (`sig`: the setup and the agents, as JSON). */
-  setupPreview: (orgId: string, sig: string) => ["org", orgId, "setup-preview", sig] as const,
+  /**
+   * What a setup would do to each agent (`sig`: the setup and the agents, as JSON). Under `aiAccounts`: signing in again
+   * keeps the account's id, and changes which agents can take it.
+   */
+  setupPreview: (orgId: string, sig: string) => ["org", orgId, "ai-accounts", "setup-preview", sig] as const,
   /** The server's own computer here (under `machines`: a machines refetch refreshes it too). */
   hostComputer: (orgId: string) => ["org", orgId, "machines", "host"] as const,
   /** Offline computers agents wait for (under `machines`: a machines refetch refreshes it too). */
@@ -327,8 +330,6 @@ export const keys = {
   /** My home board ("My Home", the Home mural). */
   dashboardHome: (orgId: string) => ["org", orgId, "dashboards", "home"] as const,
   widget: (orgId: string, widgetId: string) => ["org", orgId, "dashboards", "widget", widgetId] as const,
-  widgetCost: (orgId: string, agentId: string, schedule: string) =>
-    ["org", orgId, "dashboards", "cost", agentId, schedule] as const,
   widgetSuggestions: (orgId: string, agentId: string) => ["org", orgId, "dashboards", "suggestions", agentId] as const,
   widgetPinnable: (orgId: string) => ["org", orgId, "dashboards", "pinnable"] as const,
 };

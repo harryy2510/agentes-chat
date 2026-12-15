@@ -188,11 +188,6 @@ export function liveAgentCount() {
   return agents.size;
 }
 
-/** The current gaze point (client coordinates), if a page set one. */
-export function getGaze() {
-  return gaze;
-}
-
 /** Where avatars inside `[data-gaze]` look (client coordinates), or null to let them wander. */
 export function setGaze(point: { x: number; y: number } | null) {
   gaze = point;
@@ -555,7 +550,8 @@ export function addLiveAgent(agent: LiveAgent): () => void {
         const box = entry.target as HTMLElement;
         const group = boxes.get(box);
         if (!group) continue;
-        group.size = box.clientWidth;
+        const w = entry.contentRect?.width;
+        group.size = typeof w === "number" && w > 0 ? Math.round(w) : box.clientWidth;
         resized.push(group);
       }
       for (const group of resized) for (const a of group.agents) drawLive(a, t);

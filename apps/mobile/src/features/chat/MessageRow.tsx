@@ -120,6 +120,8 @@ import { StretchCard } from "../ai/StretchCard";
 import { UsagePauseCard, UsageWaitCancel } from "../ai/UsagePauseCard";
 import { HandoffCard } from "../browser/HandoffCard";
 import { TrailCard } from "../browser/TrailCard";
+import { callRecapOf } from "../calls/logic";
+import { RecapCard } from "../calls/RecapCard";
 import { CodeSuggestionCard } from "../coding/SuggestionCard";
 import { iconUri } from "../connectors/logic";
 import { DeviceWait } from "../devices/DeviceWait";
@@ -227,6 +229,10 @@ import { HandedWorkLines, MessageWorkLine, RoutineRunLines } from "./WorkLine";
 const TRAIL_RECENT_MS = 12 * 60 * 60_000;
 /** Only messages containing an `https://` address can produce link preview cards (`previewLinks`). */
 const HTTPS_LINK_RE = /https:\/\//i;
+
+// The iOS menu lifts the painted bubble, leaving the row's transparent margins out of its shadow.
+// Read by the LinkPreviewNativeView patch, like the nested controls' own-hold marker.
+const MENU_BUBBLE = Platform.OS === "ios" ? "message-bubble" : undefined;
 
 /**
  * One message: the face and name (dropped when grouped), a pin mark when
@@ -737,6 +743,7 @@ function RowBody({
       <View style={styles.meFiles}>{choiceReply}</View>
     ) : body ? (
       <View
+        testID={MENU_BUBBLE}
         style={[
           bubbled ? lookRows.bubble : styles.bubble,
           styles.bubbleEnd,
@@ -1188,6 +1195,7 @@ function RowBody({
                           {pinLine}
                           {reportOpened}
                           <View
+                            testID={MENU_BUBBLE}
                             onLayout={(e) => {
                               lane.onBubble?.(e);
                               bubbleCap.onBubble(e);
@@ -1333,6 +1341,7 @@ function RowBody({
                   {isAgent && messageProposalCards(meta).length > 0 ? <InstructionProposals message={m} /> : null}
                   {isAgent && settingsCard ? <SettingsProposals message={m} /> : null}
                   {isAgent && teamWeekCardOf(meta) ? <TeamWeek message={m} /> : null}
+                  {isAgent && callRecapOf(meta) ? <RecapCard message={m} /> : null}
                   {approvalId ? <ApprovalInline approvalId={approvalId} messageId={m.id} /> : null}
                   {handoff ? <HandoffCard handoff={handoff} /> : null}
                   {question?.kind === "location" ? (

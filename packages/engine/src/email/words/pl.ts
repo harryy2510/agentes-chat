@@ -20,7 +20,10 @@ export const words: EmailWords = {
     body: "Został jeden krok: potwierdź, że ten adres należy do ciebie.",
     button: "Potwierdź e-mail",
     small: "Link działa przez godzinę. Jeśli to nie ty zakładasz konto, możesz zignorować tę wiadomość.",
-    why: "Otrzymujesz tę wiadomość, ponieważ ten adres został użyty do założenia konta w agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Otrzymujesz tę wiadomość, ponieważ ten adres został użyty do założenia konta", "na", host)
+        : "Otrzymujesz tę wiadomość, ponieważ ten adres został użyty do założenia konta w agentes.chat.",
   },
   reset: {
     subject: "Zresetuj hasło do agentes.chat",
@@ -29,7 +32,10 @@ export const words: EmailWords = {
     body: "Otrzymaliśmy prośbę o zresetowanie hasła dla tego adresu.",
     button: "Ustaw nowe hasło",
     small: "Link działa przez godzinę. To nie ty? Zignoruj tę wiadomość.",
-    why: "Otrzymujesz tę wiadomość, ponieważ ktoś poprosił o zresetowanie hasła dla tego adresu w agentes.chat.",
+    why: (host) =>
+      host
+        ? atHost("Otrzymujesz tę wiadomość, ponieważ ktoś poprosił o zresetowanie hasła dla tego adresu", "na", host)
+        : "Otrzymujesz tę wiadomość, ponieważ ktoś poprosił o zresetowanie hasła dla tego adresu w agentes.chat.",
   },
   invitation: {
     subject: "Masz zaproszenie do przestrzeni roboczej w agentes.chat",
@@ -162,6 +168,17 @@ export const words: EmailWords = {
       exhausted: "Nie odpowie do początku nowego miesiąca albo do czasu, aż podniesiesz limit na stronie agenta.",
       why: () => "Otrzymujesz tę wiadomość, ponieważ to twój agent.",
     },
+  },
+  diskFull: {
+    subject: { warning: "Dysk komputera jest zapełniony w 85%", last: "Dysk komputera jest prawie pełny" },
+    preheader: "Poproś agenta, by usunął to, czego nikt już nie używa.",
+    used: (used, size, computer, org) =>
+      `${used} z ${size} zajęte na ${computer} (${org}). Gdy się zapełni, agenci nie zapiszą już niczego.`,
+    fills:
+      "Zwykle zapełniają go: pliki i projekty agentów, pamięć podręczna menedżerów pakietów, przeglądarek i narzędzi do budowania, foldery node_modules i obrazy kontenerów. Poproś agenta, by wyczyścił pamięć podręczną i pliki tymczasowe oraz usunął to, czego nikt już nie używa.",
+    bigger: (gb) => `Inny plan ma dysk ${gb}.`,
+    button: "Zobacz, co zajmuje miejsce",
+    why: (org) => `Dostajesz ten e-mail, bo jesteś właścicielem lub administratorem ${org}.`,
   },
   digest: {
     subject: (n) =>

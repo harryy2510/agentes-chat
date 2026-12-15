@@ -14,12 +14,12 @@ follows them. Upstream's 0375_live_activity_channels was dated before them, so d
 production: its journal date moves to 1 ms after 0377_multi_bot_connections. Patches 05, 13 and 14's 0397-0399 are
 safe to run again over these, so production takes them too. Generated after upstream 0396_task_after.
 ---
- .../db/migrations/0375_slack_messages.sql     |  19 +++
+ .../db/migrations/0375_slack_messages.sql     |  19 ++
  .../migrations/0376_routine_event_channel.sql |   1 +
  .../migrations/0377_multi_bot_connections.sql |   4 +
- packages/db/migrations/meta/_journal.json     | 161 ++++++++++--------
+ packages/db/migrations/meta/_journal.json     | 173 ++++++++++--------
  packages/db/test/fork-history.test.ts         |  56 ++++++
- 5 files changed, 171 insertions(+), 70 deletions(-)
+ 5 files changed, 177 insertions(+), 76 deletions(-)
  create mode 100644 packages/db/migrations/0375_slack_messages.sql
  create mode 100644 packages/db/migrations/0376_routine_event_channel.sql
  create mode 100644 packages/db/migrations/0377_multi_bot_connections.sql
@@ -71,10 +71,10 @@ index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index aa720e431b6ef1a466f95b4182a8b4074fb82bc7..3857738d88743600aec00cac0bd557bfd5f65c3f 100644
+index 8eeb99283f38f44e2a5ef13c208ce3f709c7f42a..37fd8e177319e17616681df305b667f7f16bd173 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2595,485 +2595,506 @@
+@@ -2595,527 +2595,548 @@
      {
        "idx": 372,
        "version": "7",
@@ -646,6 +646,54 @@ index aa720e431b6ef1a466f95b4182a8b4074fb82bc7..3857738d88743600aec00cac0bd557bf
        "version": "7",
        "when": 1797203491284,
        "tag": "0440_add_conversation_hot_indexes",
+       "breakpoints": true
+     },
+     {
+-      "idx": 441,
++      "idx": 444,
+       "version": "7",
+       "when": 1797214930959,
+       "tag": "0441_memory_links",
+       "breakpoints": true
+     },
+     {
+-      "idx": 442,
++      "idx": 445,
+       "version": "7",
+       "when": 1797218762818,
+       "tag": "0442_progress_notes",
+       "breakpoints": true
+     },
+     {
+-      "idx": 443,
++      "idx": 446,
+       "version": "7",
+       "when": 1797252655400,
+       "tag": "0443_search_fold_tsv",
+       "breakpoints": true
+     },
+     {
+-      "idx": 444,
++      "idx": 447,
+       "version": "7",
+       "when": 1797273397373,
+       "tag": "0444_server_process_external",
+       "breakpoints": true
+     },
+     {
+-      "idx": 445,
++      "idx": 448,
+       "version": "7",
+       "when": 1797281774113,
+       "tag": "0445_process_hellos_busy",
+       "breakpoints": true
+     },
+     {
+-      "idx": 448,
++      "idx": 449,
+       "version": "7",
+       "when": 1797290353331,
+       "tag": "0448_revoke_public_drive_collections",
        "breakpoints": true
      }
    ]

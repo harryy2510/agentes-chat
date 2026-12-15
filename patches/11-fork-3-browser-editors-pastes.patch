@@ -7,12 +7,13 @@ Source: harryy2510/agentes-chat#3 at 80a0bd8207; refreshed on upstream eb7250b94
 ---
  apps/mobile/src/features/browser/logic.ts     |   2 +
  .../src/components/browser/BrowserCard.tsx    |   2 +
+ bun.lock                                      |  22 ++--
  docs/adr/0054-fast-browser.md                 |  12 ++
  packages/engine/src/browser/surface.ts        | 116 ++++++++++++++++-
  packages/engine/src/browser/tools.ts          |  68 ++++++++--
  packages/engine/src/browser/types.ts          |   2 +
  packages/engine/src/desktop/surface.ts        |   2 +
- packages/engine/src/screen/plan.ts            |  21 ++-
+ packages/engine/src/screen/plan.ts            |  24 +++-
  packages/engine/test/browser-tools.test.ts    | 120 +++++++++++++++++-
  packages/engine/test/screen-desktop.test.ts   |   2 -
  packages/i18n/src/en.ts                       |   6 +
@@ -41,10 +42,10 @@ Source: harryy2510/agentes-chat#3 at 80a0bd8207; refreshed on upstream eb7250b94
  packages/i18n/src/locales/zh-Hans.json        |   6 +
  packages/i18n/src/locales/zh-Hans.source.json |  12 ++
  packages/i18n/src/pt-BR.ts                    |   6 +
- 36 files changed, 551 insertions(+), 24 deletions(-)
+ 37 files changed, 566 insertions(+), 34 deletions(-)
 
 diff --git a/apps/mobile/src/features/browser/logic.ts b/apps/mobile/src/features/browser/logic.ts
-index 927867825619890893dfc7b8cddc0b31a39f0352..240db3429f6f0d83bafd3f4714d7fe2d8d402152 100644
+index 10a75882342df289d68b1093b0853527730d2620..d6aa998fd6f381d1d0e2cb06a264aef7b5436068 100644
 --- a/apps/mobile/src/features/browser/logic.ts
 +++ b/apps/mobile/src/features/browser/logic.ts
 @@ -54,6 +54,8 @@ const STEP_ICON: Record<string, IconName> = {
@@ -57,10 +58,10 @@ index 927867825619890893dfc7b8cddc0b31a39f0352..240db3429f6f0d83bafd3f4714d7fe2d
    browser_check: "check",
    browser_press: "right",
 diff --git a/apps/web/src/components/browser/BrowserCard.tsx b/apps/web/src/components/browser/BrowserCard.tsx
-index af22c3118fcc123c04cc77b505f30680f0aa7b23..50f971f899dff3bee1998a6b1d744320bb009299 100644
+index 49c7cb8f9e84e731ccc6ecf33f0fc184a158ecff..dbbaf7ace728c073b123f89fc21caf9005a74596 100644
 --- a/apps/web/src/components/browser/BrowserCard.tsx
 +++ b/apps/web/src/components/browser/BrowserCard.tsx
-@@ -140,6 +140,8 @@ const STEP_ICON = {
+@@ -142,6 +142,8 @@ const STEP_ICON = {
    browser_read: "document",
    browser_click: "arrowRight",
    browser_fill: "edit",
@@ -69,11 +70,103 @@ index af22c3118fcc123c04cc77b505f30680f0aa7b23..50f971f899dff3bee1998a6b1d744320
    browser_select: "list",
    browser_check: "check",
    browser_press: "arrowRight",
+diff --git a/bun.lock b/bun.lock
+index ce17d1cb2fd936a5eb1eddd15f6243d518a7cc73..973660522da745530b3b34c8df8df022c01c70aa 100644
+--- a/bun.lock
++++ b/bun.lock
+@@ -35,7 +35,7 @@
+     },
+     "apps/desktop": {
+       "name": "@agenteschat/desktop",
+-      "version": "0.9.12",
++      "version": "0.9.13",
+       "dependencies": {
+         "@agenteschat/adapters": "workspace:*",
+         "@agenteschat/client": "workspace:*",
+@@ -864,6 +864,8 @@
+ 
+     "@expo/ui": ["@expo/ui@58.0.29", "", { "dependencies": { "sf-symbols-typescript": "^2.1.0" }, "peerDependencies": { "@babel/core": "*", "expo": "*", "react": "*", "react-dom": "*", "react-native": "*", "react-native-worklets": "*" }, "optionalPeers": ["@babel/core", "react-dom", "react-native-worklets"] }, "sha512-+zeaoDU1zS1rKe1afVsH8sh7+b+HNZyq93ZL0BRJ03RtrxZyYxKljqOcl78Q9NkX1oOO8CdQxzhFa8Dl6o52ug=="],
+ 
++    "@expo/ws-tunnel": ["@expo/ws-tunnel@2.0.1", "", { "peerDependencies": { "ws": "^8.0.0" } }, "sha512-mljsRffbOHzmSimYQbQu9h9NR3alwCCwEEouRGFL4QRTt8dNvsNtKEPa/5jHmtDLDtsh4xXsWKwzjN9BTpeXHQ=="],
++
+     "@expo/xcpretty": ["@expo/xcpretty@4.4.7", "", { "dependencies": { "@babel/code-frame": "^7.20.0", "chalk": "^4.1.0", "js-yaml": "^4.1.0" }, "bin": { "excpretty": "build/cli.js" } }, "sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg=="],
+ 
+     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
+@@ -2854,7 +2856,7 @@
+ 
+     "wrappy": ["wrappy@1.0.2", "", {}, "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ=="],
+ 
+-    "ws": ["ws@7.5.13", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA=="],
++    "ws": ["ws@8.22.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg=="],
+ 
+     "xcode": ["xcode@3.0.1", "", { "dependencies": { "simple-plist": "^1.1.0", "uuid": "^7.0.3" } }, "sha512-kCz5k7J7XbJtjABOvkc5lJmkiDh8VhjVCGNiqdKCscmVpdVUpEAyXv1xmCLkQJ5dsHqx3IPO4XW+NTDhU/fatA=="],
+ 
+@@ -2902,14 +2904,10 @@
+ 
+     "@expo/cli/@expo/image-utils": ["@expo/image-utils@0.12.5", "", { "dependencies": { "@expo/require-utils": "^58.0.4", "@expo/spawn-async": "^1.8.0", "chalk": "^4.0.0", "getenv": "^2.0.0", "jimp-compact": "0.16.1", "parse-png": "^2.1.0", "semver": "^7.7.4" } }, "sha512-nsFYd7GfDdwZa+S+p+EkVCkh7UKKNf0kfUXDQ53HbyMmNFD3psb5JYwU/2N+uZG5wOEfKGfQ5u7pk/wn2gMlBA=="],
+ 
+-    "@expo/cli/@expo/ws-tunnel": ["@expo/ws-tunnel@2.0.1", "", { "peerDependencies": { "ws": "^8.0.0" } }, "sha512-mljsRffbOHzmSimYQbQu9h9NR3alwCCwEEouRGFL4QRTt8dNvsNtKEPa/5jHmtDLDtsh4xXsWKwzjN9BTpeXHQ=="],
+-
+     "@expo/cli/accepts": ["accepts@1.3.8", "", { "dependencies": { "mime-types": "~2.1.34", "negotiator": "0.6.3" } }, "sha512-PYAthTa2m2VKxuvSD3DPC/Gy+U+sOA1LAuT8mkmRuvw+NACSaeXEQ+NHcVF7rONl6qcaxV3Uuemwawk+7+SJLw=="],
+ 
+     "@expo/cli/send": ["send@0.19.2", "", { "dependencies": { "debug": "2.6.9", "depd": "2.0.0", "destroy": "1.2.0", "encodeurl": "~2.0.0", "escape-html": "~1.0.3", "etag": "~1.8.1", "fresh": "~0.5.2", "http-errors": "~2.0.1", "mime": "1.6.0", "ms": "2.1.3", "on-finished": "~2.4.1", "range-parser": "~1.2.1", "statuses": "~2.0.2" } }, "sha512-VMbMxbDeehAxpOtWJXlcUS5E8iXh6QmN+BkRX1GARS3wRaXEEgzCcB10gTQazO42tpNIya8xIyNx8fll1OFPrg=="],
+ 
+-    "@expo/cli/ws": ["ws@8.22.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg=="],
+-
+     "@expo/cli/zod": ["zod@3.25.76", "", {}, "sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ=="],
+ 
+     "@expo/devcert/debug": ["debug@3.2.7", "", { "dependencies": { "ms": "^2.1.1" } }, "sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ=="],
+@@ -2928,6 +2926,8 @@
+ 
+     "@react-native/dev-middleware/serve-static": ["serve-static@1.16.3", "", { "dependencies": { "encodeurl": "~2.0.0", "escape-html": "~1.0.3", "parseurl": "~1.3.3", "send": "~0.19.1" } }, "sha512-x0RTqQel6g5SY7Lg6ZreMmsOzncHFU7nhnRWkKgWuMTu5NN0DR5oruckMqRvacAN9d5w6ARnRBXl9xhDCgfMeA=="],
+ 
++    "@react-native/dev-middleware/ws": ["ws@7.5.13", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA=="],
++
+     "@scalar/types/nanoid": ["nanoid@5.1.16", "", { "bin": { "nanoid": "bin/nanoid.js" } }, "sha512-kVrnsrJqMR8+oLJnGEmSWw9BivK5mt7H3FZatVRjrc5wGqFYuBxX1yG7+A7Gi5AefkX6t/oCkizcQgpu0cY1dQ=="],
+ 
+     "@scalar/types/type-fest": ["type-fest@5.10.0", "", { "dependencies": { "tagged-tag": "^1.0.0" } }, "sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA=="],
+@@ -2994,8 +2994,6 @@
+ 
+     "happy-dom/@types/node": ["@types/node@26.6.5", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg=="],
+ 
+-    "happy-dom/ws": ["ws@8.22.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg=="],
+-
+     "hosted-git-info/lru-cache": ["lru-cache@10.4.3", "", {}, "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ=="],
+ 
+     "imapflow/iconv-lite": ["iconv-lite@0.7.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ=="],
+@@ -3018,14 +3016,14 @@
+ 
+     "metro/flow-parser": ["flow-parser@0.331.0", "", { "dependencies": { "flow-estree": "0.331.0" } }, "sha512-vEZcHIlnKeN8JSVtYFczj8sWJfHIJOkz+YG00O/oul/Bete+t1ZhTi+O6JRRLFYvGW+yJkZ0YgL16iStnbkUqQ=="],
+ 
++    "metro/ws": ["ws@7.5.13", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA=="],
++
+     "metro-babel-transformer/flow-parser": ["flow-parser@0.331.0", "", { "dependencies": { "flow-estree": "0.331.0" } }, "sha512-vEZcHIlnKeN8JSVtYFczj8sWJfHIJOkz+YG00O/oul/Bete+t1ZhTi+O6JRRLFYvGW+yJkZ0YgL16iStnbkUqQ=="],
+ 
+     "micromatch/picomatch": ["picomatch@2.3.2", "", {}, "sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA=="],
+ 
+     "negotiator/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
+ 
+-    "openai/ws": ["ws@8.22.0", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg=="],
+-
+     "ora/chalk": ["chalk@2.4.2", "", { "dependencies": { "ansi-styles": "^3.2.1", "escape-string-regexp": "^1.0.5", "supports-color": "^5.3.0" } }, "sha512-Mti+f9lpJNcwF4tWV8/OrTTtF1gZi+f8FqlyAdouralcFWFQWF2+NgCHShjkCb+IFBLq9buZwE1xckQU4peSuQ=="],
+ 
+     "path-scurry/lru-cache": ["lru-cache@11.5.3", "", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
+@@ -3034,6 +3032,10 @@
+ 
+     "raw-body/iconv-lite": ["iconv-lite@0.7.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ=="],
+ 
++    "react-devtools-core/ws": ["ws@7.5.13", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA=="],
++
++    "react-native/ws": ["ws@7.5.13", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA=="],
++
+     "react-reconciler/scheduler": ["scheduler@0.25.0", "", {}, "sha512-xFVuu11jh+xcO7JOAGJNOXld8/TcEHK/4CituBUeUb5hqxJLj9YuemAEuvm9gQ/+pgXYfbQuqAkiYu+u7YEsNA=="],
+ 
+     "simple-plist/bplist-parser": ["bplist-parser@0.3.1", "", { "dependencies": { "big-integer": "1.6.x" } }, "sha512-PyJxiNtA5T2PlLIeBot4lbp7rj4OadzjnMZD/G5zuBNt8ei/yCU7+wW0h2bag9vr8c+/WuRWmSxbqAl9hL1rBA=="],
 diff --git a/docs/adr/0054-fast-browser.md b/docs/adr/0054-fast-browser.md
-index c1564a13c7cfe5231b8ce20910f207d2bec4df6d..2ce89afb49ebf8e0901d3c6c673d5c4a64c90465 100644
+index 387502744a241170ad28c88f3f08c9e7f9a47659..d895911eb6e217003d8042bc6712180b447bb2b0 100644
 --- a/docs/adr/0054-fast-browser.md
 +++ b/docs/adr/0054-fast-browser.md
-@@ -217,3 +217,15 @@ Also worth trying, each when measured:
+@@ -219,3 +219,15 @@ Also worth trying, each when measured:
  - Vision depends on a preview feature of Jev. It is off when the runner is older or Jev isn't configured, and everything else works without it.
  - Runner protocol 17: the Mac app needs a release for the one-round-trip path and images.
  - The same layer is the base for desktop computer use.
@@ -90,7 +183,7 @@ index c1564a13c7cfe5231b8ce20910f207d2bec4df6d..2ce89afb49ebf8e0901d3c6c673d5c4a
 +split the text at a Unicode character boundary to fit the existing runner's per-command limit.
 +The 10,000-character limits on `fill` and text-based waits are unchanged.
 diff --git a/packages/engine/src/browser/surface.ts b/packages/engine/src/browser/surface.ts
-index 2b828f35c0fba210e711b986916e960d9f8f10a9..9cded9328e2838ef084f173df0486ae6cb8a8460 100644
+index 9e8210f08b5b89fbd32392e952bfc68fc7e6ee93..47da7e15fc199ac1ffefb237da457b0b6c6a2a8c 100644
 --- a/packages/engine/src/browser/surface.ts
 +++ b/packages/engine/src/browser/surface.ts
 @@ -1,4 +1,4 @@
@@ -99,7 +192,7 @@ index 2b828f35c0fba210e711b986916e960d9f8f10a9..9cded9328e2838ef084f173df0486ae6
  import {
    type ActTarget,
    observeSnapshot,
-@@ -89,7 +89,7 @@ const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
+@@ -115,7 +115,7 @@ const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
  const px = (n: number) => String(Math.max(0, Math.round(n)));
  
  /** A point on the page, clicked like a person: move there, press, release. */
@@ -108,7 +201,7 @@ index 2b828f35c0fba210e711b986916e960d9f8f10a9..9cded9328e2838ef084f173df0486ae6
    { command: "mouse", args: ["move", px(at.x), px(at.y)], timeoutSeconds: COMMAND_SECONDS },
    { command: "mouse", args: ["down", "left"], timeoutSeconds: COMMAND_SECONDS },
    { command: "mouse", args: ["up", "left"], timeoutSeconds: COMMAND_SECONDS },
-@@ -103,8 +103,101 @@ const WHEEL: Record<"up" | "down" | "left" | "right", [number, number]> = {
+@@ -129,8 +129,101 @@ const WHEEL: Record<"up" | "down" | "left" | "right", [number, number]> = {
    right: [0, 1],
  };
  
@@ -212,7 +305,7 @@ index 2b828f35c0fba210e711b986916e960d9f8f10a9..9cded9328e2838ef084f173df0486ae6
  
  /**
   * The commands for one action (`secretSite`: where a `type_secret`'s secret may be typed). A Vault login isn't one
-@@ -147,13 +240,22 @@ export function actionCommands(
+@@ -173,13 +266,22 @@ export function actionCommands(
        if (isPoint(action.at)) throw new Error("a box is ticked by its element, not by a point on the page");
        return [c(action.kind, ref(action.at))];
      case "fill":
@@ -239,10 +332,10 @@ index 2b828f35c0fba210e711b986916e960d9f8f10a9..9cded9328e2838ef084f173df0486ae6
        if (isPoint(action.at)) throw new Error("a list is picked by its element, not a point on the page");
        return [c("select", ref(action.at), action.value)];
 diff --git a/packages/engine/src/browser/tools.ts b/packages/engine/src/browser/tools.ts
-index 21954254a1e49db68d4e889962de5e1bac28f0ff..7839a105f1f26e00489e6d23572c9f98d179a3ec 100644
+index d53bb8e3e885b2f60957741e893fcacb6fd3779a..3cb5d42ad1f1d6a6ae43a9e92c2ee53bca4acf25 100644
 --- a/packages/engine/src/browser/tools.ts
 +++ b/packages/engine/src/browser/tools.ts
-@@ -122,6 +122,7 @@ import {
+@@ -121,6 +121,7 @@ import {
  } from "./profiles";
  import { type AgentBrowserStatus, agentBrowserStatus, browserUnavailableText } from "./status";
  import {
@@ -336,7 +429,7 @@ index 21954254a1e49db68d4e889962de5e1bac28f0ff..7839a105f1f26e00489e6d23572c9f98
      secret: {
        type: "string",
        description: "`type_secret`: the secret's name, asked with request_secret for this site.",
-@@ -1211,6 +1230,15 @@ export function createBrowserToolSource(
+@@ -1213,6 +1232,15 @@ export function createBrowserToolSource(
      options: { trail?: boolean; made?: boolean; onReport?: (report: PlanReport) => void } = {},
    ): Promise<ToolOutput> {
      for (const s of steps) {
@@ -352,7 +445,7 @@ index 21954254a1e49db68d4e889962de5e1bac28f0ff..7839a105f1f26e00489e6d23572c9f98
        const refused = s.do === "open" && s.url ? await outboundRefusal(ctx, s.url) : null;
        if (refused) return refused;
      }
-@@ -1743,6 +1771,20 @@ export function createBrowserToolSource(
+@@ -1740,6 +1768,20 @@ export function createBrowserToolSource(
        targetSchema({ text: { type: "string", maxLength: 10_000 } }, ["text"]),
        (input) => ({ do: "fill", target: str(input.target), text: str(input.text) }),
      ),
@@ -373,7 +466,7 @@ index 21954254a1e49db68d4e889962de5e1bac28f0ff..7839a105f1f26e00489e6d23572c9f98
      step(
        "browser_select",
        `${BROWSER_TOOL_INFO.browser_select.description} ${changes}`,
-@@ -1763,7 +1805,11 @@ export function createBrowserToolSource(
+@@ -1760,7 +1802,11 @@ export function createBrowserToolSource(
        {
          type: "object",
          properties: {
@@ -387,10 +480,10 @@ index 21954254a1e49db68d4e889962de5e1bac28f0ff..7839a105f1f26e00489e6d23572c9f98
          required: ["key"],
          additionalProperties: false,
 diff --git a/packages/engine/src/browser/types.ts b/packages/engine/src/browser/types.ts
-index 685a0f50de2122d7c2591a08bfc7eeb84848bcfb..7e1bb93667036cefed49f429af3585882f789cb9 100644
+index a4f96c9b2fa0d7352a2795a6b5ddcaffa3c32e82..b0545a4ba64f6477e01c6150c6085d68b7dbe8da 100644
 --- a/packages/engine/src/browser/types.ts
 +++ b/packages/engine/src/browser/types.ts
-@@ -19,6 +19,7 @@ export const BROWSER_TOOLS = [
+@@ -21,6 +21,7 @@ export const BROWSER_TOOLS = [
    "browser_read",
    "browser_click",
    "browser_fill",
@@ -398,7 +491,7 @@ index 685a0f50de2122d7c2591a08bfc7eeb84848bcfb..7e1bb93667036cefed49f429af358588
    "browser_select",
    "browser_check",
    "browser_press",
-@@ -50,6 +51,7 @@ export const BROWSER_TOOL_INFO: Record<BrowserToolName, { label: string; descrip
+@@ -52,6 +53,7 @@ export const BROWSER_TOOL_INFO: Record<BrowserToolName, { label: string; descrip
    },
    browser_click: { label: "Click", description: "Clicks a button or link on the page." },
    browser_fill: { label: "Fill in a field", description: "Writes text into a field on the page." },
@@ -420,7 +513,7 @@ index 4b157c415b8ae32c869ade4c9ea55482c442ae7e..dfea771c0d71c3af2eece231deae24cb
        return "passwords aren't typed into desktop apps: a person signs in (desktop_ask_person)";
      case "select":
 diff --git a/packages/engine/src/screen/plan.ts b/packages/engine/src/screen/plan.ts
-index 770907070cf691ac7c000f50143133c6de79b2f5..9ee459f4686530b07084eb6afc4453e9b9e3cd73 100644
+index 18cfc6afde1f8c2e4e658bd7467d12312a558b43..936a45dd007516d2bc23b29a6c71f1b1df823e3b 100644
 --- a/packages/engine/src/screen/plan.ts
 +++ b/packages/engine/src/screen/plan.ts
 @@ -143,6 +143,7 @@ export type ScreenAction =
@@ -439,10 +532,10 @@ index 770907070cf691ac7c000f50143133c6de79b2f5..9ee459f4686530b07084eb6afc4453e9
 +  via?: "ref" | "exact" | "cache" | "judge" | "image" | "selector";
    /** Another element closed first (a banner in the way). */
    dismissed?: string;
-   /** The step's `expect`, as checked. */
-@@ -418,9 +419,23 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
+   /** What the screen cleared on its own after the step (`ScreenActOutcome.cleared`). */
+@@ -421,9 +422,26 @@ export async function runPlan(deps: PlanDeps, steps: ScreenStep[]): Promise<Plan
          if (!step.key?.trim()) throw new Stop("say which key");
-         await settleOn({ kind: "press", key: step.key.trim() });
+         await settleOn({ kind: "press", key: step.key.trim() }, report);
          return;
 +      case "focus":
 +      case "type": {
@@ -453,21 +546,24 @@ index 770907070cf691ac7c000f50143133c6de79b2f5..9ee459f4686530b07084eb6afc4453e9
 +          if (step.do === "type" && !step.text) throw new Stop("say what to type (`text`)");
 +          report.note = `CSS selector ${JSON.stringify(selector)}`;
 +          report.via = "selector";
-+          await settleOn({ kind: "focus_selector", selector, text: step.do === "type" ? step.text : undefined });
++          await settleOn(
++            { kind: "focus_selector", selector, text: step.do === "type" ? step.text : undefined },
++            report,
++          );
 +          return;
 +        }
 +        if (target || step.do === "focus") await targeted(step, report);
-+        else await settleOn(untargeted(step));
++        else await settleOn(untargeted(step), report);
 +        return;
 +      }
        case "scroll":
 -      case "type":
 -        // Over or into an element when one is named; else wherever the screen is.
          if (step.target?.trim()) await targeted(step, report);
-         else await settleOn(untargeted(step));
+         else await settleOn(untargeted(step), report);
          return;
 diff --git a/packages/engine/test/browser-tools.test.ts b/packages/engine/test/browser-tools.test.ts
-index 577d261e908accaf0b5a50bfe46f2ce1b2b40b7b..c2971beaec86aff6fef2c330bb8317cb838ff169 100644
+index d19b1c71009e096287a3adb59a6e3f2e0a32f87e..94dfcc1561a6d80df4b1c326b674161d608e97a5 100644
 --- a/packages/engine/test/browser-tools.test.ts
 +++ b/packages/engine/test/browser-tools.test.ts
 @@ -1,8 +1,10 @@
@@ -490,7 +586,7 @@ index 577d261e908accaf0b5a50bfe46f2ce1b2b40b7b..c2971beaec86aff6fef2c330bb8317cb
  import { addMember, type Fixture, setup } from "./fixtures";
  import { pairMachine, pushFromFolder } from "./machine-fixtures";
  import { runContext } from "./mail-fixtures";
-@@ -408,6 +410,122 @@ test("browser_do takes the fields a model guesses: `value` on a fill, `text` on
+@@ -420,6 +422,122 @@ test("browser_do takes the fields a model guesses: `value` on a fill, `text` on
    expect(empty.content).toContain("do");
  });
  
@@ -630,10 +726,10 @@ index 05b491be028ba4d122f4a8fa6d8b1a02fbe8b93f..ffdcf6d26fec3f12cad79954d3a557cd
      for (const action of desktopOnly) {
        const out = await surface.perform(action, { settle: true });
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index 449fb74fee021932f66ba502dc4de505cadfc831..3cd7651de4b349e39a857a00af705856310ca1df 100644
+index bf976260b63cee72b9433caf278d2a199d2eb72d..eba1d0d5041f575b8f69d724191f68f243662640 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -22747,6 +22747,10 @@ export const en = {
+@@ -23337,6 +23337,10 @@ export const en = {
        label: "Fill in a field",
        description: "Writes text into a field on the page.",
      },
@@ -644,7 +740,7 @@ index 449fb74fee021932f66ba502dc4de505cadfc831..3cd7651de4b349e39a857a00af705856
      browser_select: {
        label: "Choose an option",
        description: "Picks an option in a list on the page.",
-@@ -23165,6 +23169,8 @@ export const en = {
+@@ -23767,6 +23771,8 @@ export const en = {
          browser_read: "Read the page",
          browser_click: "Clicked",
          browser_fill: "Filled in a field",
@@ -654,10 +750,10 @@ index 449fb74fee021932f66ba502dc4de505cadfc831..3cd7651de4b349e39a857a00af705856
          browser_check: "Checked an option",
          browser_press: "Pressed a key",
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index bf63c7122d85e167d0c26c1ba9f6928ca8dd373f..4aad84e0ec35ece0e826d41574aa66df0e77014d 100644
+index 73058c0ba470b1d8ceffc283d6c3868bcb9892a2..85ffb62a394d938ea1f32906fb10deeb87cc82ae 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -21339,6 +21339,10 @@
+@@ -21734,6 +21734,10 @@
        "label": "Feld ausfüllen",
        "description": "Schreibt Text in ein Feld auf der Seite."
      },
@@ -668,7 +764,7 @@ index bf63c7122d85e167d0c26c1ba9f6928ca8dd373f..4aad84e0ec35ece0e826d41574aa66df
      "browser_select": {
        "label": "Option wählen",
        "description": "Wählt eine Option aus einer Liste auf der Seite."
-@@ -21735,6 +21739,8 @@
+@@ -22136,6 +22140,8 @@
          "browser_read": "Die Seite gelesen",
          "browser_click": "Geklickt",
          "browser_fill": "Ein Feld ausgefüllt",
@@ -678,10 +774,10 @@ index bf63c7122d85e167d0c26c1ba9f6928ca8dd373f..4aad84e0ec35ece0e826d41574aa66df
          "browser_check": "Eine Option angehakt",
          "browser_press": "Eine Taste gedrückt",
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -694,7 +790,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -708,10 +804,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index adb1b4a56e1049da7a50b25673615340502ac91b..6cff59b01ed9af1ec4204a5f06f88ee3f62e8aa3 100644
+index 48c3bc32101b76c86c9383a1e8bd5188e28f6b6e..8c508eaa5a569d3d5dd8301d74253b7732cf91f9 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -21903,6 +21903,10 @@
+@@ -22293,6 +22293,10 @@
        "label": "Completar un campo",
        "description": "Escribe texto en un campo de la página."
      },
@@ -722,7 +818,7 @@ index adb1b4a56e1049da7a50b25673615340502ac91b..6cff59b01ed9af1ec4204a5f06f88ee3
      "browser_select": {
        "label": "Elegir una opción",
        "description": "Elige una opción de una lista de la página."
-@@ -22303,6 +22307,8 @@
+@@ -22699,6 +22703,8 @@
          "browser_read": "Leyó la página",
          "browser_click": "Hizo clic",
          "browser_fill": "Completó un campo",
@@ -732,10 +828,10 @@ index adb1b4a56e1049da7a50b25673615340502ac91b..6cff59b01ed9af1ec4204a5f06f88ee3
          "browser_check": "Marcó una opción",
          "browser_press": "Presionó una tecla",
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -748,7 +844,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -762,10 +858,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 75e7f4c83a4a52a7aacb2ccbe54cab2aff65eb91..119176ba86fad3d17614115356e7f2051bfb9cd3 100644
+index 39086a0d1925d42d2ed94ca6aeaf389097d7e5ac..20a5f55932cad9a0cdd6f13e2d3ce787af502374 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -21995,6 +21995,10 @@
+@@ -22382,6 +22382,10 @@
        "label": "Remplir un champ",
        "description": "Écrit du texte dans un champ de la page."
      },
@@ -776,7 +872,7 @@ index 75e7f4c83a4a52a7aacb2ccbe54cab2aff65eb91..119176ba86fad3d17614115356e7f205
      "browser_select": {
        "label": "Choisir une option",
        "description": "Choisit une option dans une liste de la page."
-@@ -22442,6 +22446,8 @@
+@@ -22834,6 +22838,8 @@
          "browser_read": "A lu la page",
          "browser_click": "A cliqué",
          "browser_fill": "A rempli un champ",
@@ -786,10 +882,10 @@ index 75e7f4c83a4a52a7aacb2ccbe54cab2aff65eb91..119176ba86fad3d17614115356e7f205
          "browser_check": "A coché une option",
          "browser_press": "A appuyé sur une touche",
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -802,7 +898,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -816,10 +912,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index 1b75db4ed09cf967d7c2332165c18acc4112d87a..7faedbb9c682812ed704e9e9b8d25b7699021a76 100644
+index 79d3bfc799c51d036867468e400641ec7991b0f3..e25b83b3d6f9fb6684708cd770617744a424d108 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -20693,6 +20693,10 @@
+@@ -21099,6 +21099,10 @@
        "label": "Isi kolom",
        "description": "Menulis teks ke sebuah kolom di halaman."
      },
@@ -830,7 +926,7 @@ index 1b75db4ed09cf967d7c2332165c18acc4112d87a..7faedbb9c682812ed704e9e9b8d25b76
      "browser_select": {
        "label": "Pilih opsi",
        "description": "Memilih opsi dari daftar di halaman."
-@@ -21085,6 +21089,8 @@
+@@ -21497,6 +21501,8 @@
          "browser_read": "Membaca halaman",
          "browser_click": "Mengklik",
          "browser_fill": "Mengisi kolom",
@@ -840,10 +936,10 @@ index 1b75db4ed09cf967d7c2332165c18acc4112d87a..7faedbb9c682812ed704e9e9b8d25b76
          "browser_check": "Mencentang opsi",
          "browser_press": "Menekan tombol",
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -856,7 +952,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -870,10 +966,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 6a81ce5b065f922564bdee395fb7f983a5f9b734..7946aec17d0dee4912ceb4b54c8d3df86adf869f 100644
+index 3e6a0004f36e924e4bb81daefab8bbf9f9712719..6ba56d53168b75d21b15910dd805f83144758044 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -22010,6 +22010,10 @@
+@@ -22400,6 +22400,10 @@
        "label": "Compila un campo",
        "description": "Scrive del testo in un campo della pagina."
      },
@@ -884,7 +980,7 @@ index 6a81ce5b065f922564bdee395fb7f983a5f9b734..7946aec17d0dee4912ceb4b54c8d3df8
      "browser_select": {
        "label": "Scegli un'opzione",
        "description": "Sceglie un'opzione in un elenco della pagina."
-@@ -22457,6 +22461,8 @@
+@@ -22853,6 +22857,8 @@
          "browser_read": "Ha letto la pagina",
          "browser_click": "Ha fatto clic",
          "browser_fill": "Ha compilato un campo",
@@ -894,10 +990,10 @@ index 6a81ce5b065f922564bdee395fb7f983a5f9b734..7946aec17d0dee4912ceb4b54c8d3df8
          "browser_check": "Ha selezionato un'opzione",
          "browser_press": "Ha premuto un tasto",
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -910,7 +1006,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -924,10 +1020,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 8e3108cdd785393120473e69fc15c3bb5acfa192..b28cac4fcbbeff5b01111dd0098d2e1cba808cf2 100644
+index adc019ae93c26bed3e8f1d7d23fe1ea3d1f767ab..0584a52ac9fdf1411caa126080983c8b929a0621 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -20633,6 +20633,10 @@
+@@ -21042,6 +21042,10 @@
        "label": "入力欄に入力",
        "description": "ページ上の入力欄にテキストを書き込みます。"
      },
@@ -938,7 +1034,7 @@ index 8e3108cdd785393120473e69fc15c3bb5acfa192..b28cac4fcbbeff5b01111dd0098d2e1c
      "browser_select": {
        "label": "選択肢を選ぶ",
        "description": "ページ上のリストから選択肢を選びます。"
-@@ -21025,6 +21029,8 @@
+@@ -21440,6 +21444,8 @@
          "browser_read": "ページを読みました",
          "browser_click": "クリックしました",
          "browser_fill": "欄に入力しました",
@@ -948,10 +1044,10 @@ index 8e3108cdd785393120473e69fc15c3bb5acfa192..b28cac4fcbbeff5b01111dd0098d2e1c
          "browser_check": "項目にチェックしました",
          "browser_press": "キーを押しました",
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -964,7 +1060,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -978,10 +1074,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index aeb8f6391830bf220be9c8510f091053f8529bc9..30a5a896b05da96a53516d4156578f192d3dfaef 100644
+index 32d772b2903867e9997009853837ff68b9a6190b..54acf372bdb43e01849ef4d9dd77c75690dae627 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -20625,6 +20625,10 @@
+@@ -21034,6 +21034,10 @@
        "label": "필드 작성",
        "description": "페이지의 필드에 텍스트를 입력해요."
      },
@@ -992,7 +1088,7 @@ index aeb8f6391830bf220be9c8510f091053f8529bc9..30a5a896b05da96a53516d4156578f19
      "browser_select": {
        "label": "옵션 선택",
        "description": "페이지의 목록에서 옵션을 골라요."
-@@ -21017,6 +21021,8 @@
+@@ -21432,6 +21436,8 @@
          "browser_read": "페이지를 읽었어요",
          "browser_click": "클릭했어요",
          "browser_fill": "필드를 작성했어요",
@@ -1002,10 +1098,10 @@ index aeb8f6391830bf220be9c8510f091053f8529bc9..30a5a896b05da96a53516d4156578f19
          "browser_check": "옵션을 체크했어요",
          "browser_press": "키를 눌렀어요",
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -1018,7 +1114,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -1032,10 +1128,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 7695dd6a5eab6b4ec394805d6b954d897171f6e7..cca83e1d69aed447593a44a21e668bdc28c36d6f 100644
+index b76386f5bedab2fbbc37cfb9e96809ec19720367..ebffbd9d80e627fe1a8453e29d41f0ff628631b3 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -21411,6 +21411,10 @@
+@@ -21807,6 +21807,10 @@
        "label": "Veld invullen",
        "description": "Schrijft tekst in een veld op de pagina."
      },
@@ -1046,7 +1142,7 @@ index 7695dd6a5eab6b4ec394805d6b954d897171f6e7..cca83e1d69aed447593a44a21e668bdc
      "browser_select": {
        "label": "Optie kiezen",
        "description": "Kiest een optie uit een lijst op de pagina."
-@@ -21854,6 +21858,8 @@
+@@ -22255,6 +22259,8 @@
          "browser_read": "De pagina gelezen",
          "browser_click": "Geklikt",
          "browser_fill": "Een veld ingevuld",
@@ -1056,10 +1152,10 @@ index 7695dd6a5eab6b4ec394805d6b954d897171f6e7..cca83e1d69aed447593a44a21e668bdc
          "browser_check": "Een optie aangevinkt",
          "browser_press": "Een toets ingedrukt",
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -1072,7 +1168,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -1086,10 +1182,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 464a2c86027cc1fd460c4fb9e8ac4cdd7112bf02..d39cc24b87b2d3ca2535c23cae727b4a17b5be2c 100644
+index fac3a9221b16b51f25acc291018822aa0db2d727..402a49f4166310dd29f6dc02a51b9c34c3a8eb64 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -22657,6 +22657,10 @@
+@@ -23044,6 +23044,10 @@
        "label": "Wypełnij pole",
        "description": "Wpisuje tekst w pole na stronie."
      },
@@ -1100,7 +1196,7 @@ index 464a2c86027cc1fd460c4fb9e8ac4cdd7112bf02..d39cc24b87b2d3ca2535c23cae727b4a
      "browser_select": {
        "label": "Wybierz opcję",
        "description": "Wybiera opcję z listy na stronie."
-@@ -23107,6 +23111,8 @@
+@@ -23500,6 +23504,8 @@
          "browser_read": "Przeczytano stronę",
          "browser_click": "Kliknięto",
          "browser_fill": "Wypełniono pole",
@@ -1110,10 +1206,10 @@ index 464a2c86027cc1fd460c4fb9e8ac4cdd7112bf02..d39cc24b87b2d3ca2535c23cae727b4a
          "browser_check": "Zaznaczono opcję",
          "browser_press": "Naciśnięto klawisz",
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -1126,7 +1222,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -1140,10 +1236,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 6a53f6b0f64733889823c1994fecbb7a898054d7..8128968978c870ba99c235c4c7969f7b46d7bd0c 100644
+index 3e1a520644933a2b2b251c5b142ec50296d8f8ab..e3d28642d9bc52650cc5813c570a3dc795122450 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -22587,6 +22587,10 @@
+@@ -22968,6 +22968,10 @@
        "label": "Заполнить поле",
        "description": "Вписывает текст в поле на странице."
      },
@@ -1154,7 +1250,7 @@ index 6a53f6b0f64733889823c1994fecbb7a898054d7..8128968978c870ba99c235c4c7969f7b
      "browser_select": {
        "label": "Выбрать вариант",
        "description": "Выбирает вариант в списке на странице."
-@@ -22991,6 +22995,8 @@
+@@ -23378,6 +23382,8 @@
          "browser_read": "Прочитал страницу",
          "browser_click": "Нажал",
          "browser_fill": "Заполнил поле",
@@ -1164,10 +1260,10 @@ index 6a53f6b0f64733889823c1994fecbb7a898054d7..8128968978c870ba99c235c4c7969f7b
          "browser_check": "Отметил вариант",
          "browser_press": "Нажал клавишу",
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -1180,7 +1276,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -1194,10 +1290,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 9d631e2f71a3940c41d258baaf5fc610219a5601..71dcd635291c0040f187ef5e1e5811d823895046 100644
+index fd81938e0f31a9977317c21114334f7a2e6ab4b1..e84e0b287fc67508f9ddc4edfc58bad38a02160c 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -21253,6 +21253,10 @@
+@@ -21655,6 +21655,10 @@
        "label": "Alan doldur",
        "description": "Sayfadaki bir alana metin yazar."
      },
@@ -1208,7 +1304,7 @@ index 9d631e2f71a3940c41d258baaf5fc610219a5601..71dcd635291c0040f187ef5e1e5811d8
      "browser_select": {
        "label": "Seçenek seç",
        "description": "Sayfadaki bir listeden bir seçenek seçer."
-@@ -21649,6 +21653,8 @@
+@@ -22057,6 +22061,8 @@
          "browser_read": "Sayfayı okudu",
          "browser_click": "Tıkladı",
          "browser_fill": "Bir alanı doldurdu",
@@ -1218,10 +1314,10 @@ index 9d631e2f71a3940c41d258baaf5fc610219a5601..71dcd635291c0040f187ef5e1e5811d8
          "browser_check": "Bir seçeneği işaretledi",
          "browser_press": "Bir tuşa bastı",
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -1234,7 +1330,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -1248,10 +1344,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index c972697231bc1427f40a24504e040a93068da090..a9405fcaa70e1f40f131a43225f0e88680c8ee85 100644
+index 8a1164444b6e84267863af7d6e235734f8be3e09..c9cefc3d456ea5de73e942540869073acc8896bd 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -20709,6 +20709,10 @@
+@@ -21119,6 +21119,10 @@
        "label": "填写字段",
        "description": "在页面的字段中输入文本。"
      },
@@ -1262,7 +1358,7 @@ index c972697231bc1427f40a24504e040a93068da090..a9405fcaa70e1f40f131a43225f0e886
      "browser_select": {
        "label": "选择选项",
        "description": "在页面的列表中选择一个选项。"
-@@ -21148,6 +21152,8 @@
+@@ -21563,6 +21567,8 @@
          "browser_read": "阅读了页面",
          "browser_click": "点击了",
          "browser_fill": "填写了一个字段",
@@ -1272,10 +1368,10 @@ index c972697231bc1427f40a24504e040a93068da090..a9405fcaa70e1f40f131a43225f0e886
          "browser_check": "勾选了一个选项",
          "browser_press": "按下了一个键",
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8d3f381f6 100644
+index b7a27e51b5ce8cce9d86c48db5649177d9052efc..6cddee271ad874c200010c0b59590f7e64ce1b8f 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -52227,6 +52227,12 @@
+@@ -52927,6 +52927,12 @@
    "builtinTools.browser_fill.description": {
      "value": "Writes text into a field on the page."
    },
@@ -1288,7 +1384,7 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
    "builtinTools.browser_select.label": {
      "value": "Choose an option"
    },
-@@ -53227,6 +53233,12 @@
+@@ -53939,6 +53945,12 @@
    "browser.watch.step.browser_fill": {
      "value": "Filled in a field"
    },
@@ -1302,10 +1398,10 @@ index 4b44311b87a8277e92d521c50a9e93a720682396..6390be2aa52d65875e0ebdfee459b8f8
      "value": "Picked an option"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index ba3e326e68f4fcadadcc53409139681100c213f0..cb851cdd7b62a32fd76e51c67682eaf7deed21a9 100644
+index dc36e18205a73d30d6f2f804ae36cdb7ccf464ba..fcfac9d3a73263da6e8073ab2d282184e89fe954 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -22372,6 +22372,10 @@ export const ptBR = {
+@@ -22791,6 +22791,10 @@ export const ptBR = {
        label: "Preencher um campo",
        description: "Escreve um texto num campo da página.",
      },
@@ -1316,7 +1412,7 @@ index ba3e326e68f4fcadadcc53409139681100c213f0..cb851cdd7b62a32fd76e51c67682eaf7
      browser_select: {
        label: "Escolher uma opção",
        description: "Escolhe uma opção numa lista da página.",
-@@ -22833,6 +22837,8 @@ export const ptBR = {
+@@ -23258,6 +23262,8 @@ export const ptBR = {
          browser_read: "Leu a página",
          browser_click: "Clicou",
          browser_fill: "Preencheu um campo",

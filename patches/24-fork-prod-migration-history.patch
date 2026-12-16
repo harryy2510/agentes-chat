@@ -71,10 +71,10 @@ index 0000000000000000000000000000000000000000..8e76b8cac3f87356d7e071123d8a088c
 +CREATE UNIQUE INDEX "connector_connections_one_active" ON "connector_connections" USING btree ("org_id","connector",coalesce("owner_user_id", '')) WHERE "connector_connections"."revoked_at" is null and "connector_connections"."connector" not in ('telegram', 'slack-app');
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index 8eeb99283f38f44e2a5ef13c208ce3f709c7f42a..37fd8e177319e17616681df305b667f7f16bd173 100644
+index 5fd3f8f643683ed5872c832e51929164f94b14a1..353a233ff7aaefa0103de1343ad8c552e30fc5ab 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
-@@ -2595,527 +2595,548 @@
+@@ -2595,523 +2595,544 @@
      {
        "idx": 372,
        "version": "7",
@@ -694,6 +694,7 @@ index 8eeb99283f38f44e2a5ef13c208ce3f709c7f42a..37fd8e177319e17616681df305b667f7
        "version": "7",
        "when": 1797290353331,
        "tag": "0448_revoke_public_drive_collections",
+@@ -3139,4 +3160,4 @@
        "breakpoints": true
      }
    ]

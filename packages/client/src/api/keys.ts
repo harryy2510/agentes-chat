@@ -117,7 +117,8 @@ export const keys = {
   /** The usage views; an agent's sits under it, so one invalidation refreshes both. */
   planUsage: (orgId: string) => ["org", orgId, "plan-usage"] as const,
   agentPlanUsage: (orgId: string, agentId: string) => ["org", orgId, "plan-usage", "agent", agentId] as const,
-  usageOverview: (orgId: string, period: string) => ["org", orgId, "plan-usage", "overview", period] as const,
+  usageOverview: (orgId: string, period: string, account: string | null = null) =>
+    ["org", orgId, "plan-usage", "overview", period, account ?? ""] as const,
   agentPerformance: (orgId: string, agentId: string) => ["org", orgId, "agent-performance", agentId] as const,
   /** Uso › Pessoas and a person's month (ADR 0141); one invalidation refreshes both. */
   peopleUsage: (orgId: string, period: object = {}) => ["org", orgId, "people-usage", period] as const,
@@ -161,11 +162,8 @@ export const keys = {
   brainMachines: (orgId: string) => ["org", orgId, "machines", "brains"] as const,
   /** What a new agent starts thinking with (ADR 0094). */
   newAgentSetup: (orgId: string) => ["org", orgId, "agent-setup"] as const,
-  /**
-   * What a setup would do to each agent (`sig`: the setup and the agents, as JSON). Under `aiAccounts`: signing in again
-   * keeps the account's id, and changes which agents can take it.
-   */
-  setupPreview: (orgId: string, sig: string) => ["org", orgId, "ai-accounts", "setup-preview", sig] as const,
+  /** What a setup would do to each agent (`sig`: the setup and the agents, as JSON). */
+  setupPreview: (orgId: string, sig: string) => ["org", orgId, "setup-preview", sig] as const,
   /** The server's own computer here (under `machines`: a machines refetch refreshes it too). */
   hostComputer: (orgId: string) => ["org", orgId, "machines", "host"] as const,
   /** Offline computers agents wait for (under `machines`: a machines refetch refreshes it too). */

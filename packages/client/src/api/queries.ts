@@ -1273,6 +1273,23 @@ export const formerAgentsQuery = (api: ApiClient, orgId: string) =>
 /** Agents no longer in the team: the directories name their old messages with these (fresh with `useAgents`). */
 export const useFormerAgents = (orgId: string) => useQuery(formerAgentsQuery(useApi(), orgId));
 
+/**
+ * "Arquivar agente" from its right click or long press: out of the team's lists at once; a refusal puts it back. The
+ * caller's Desfazer is `useUnarchiveAgent`.
+ */
+export function useArchiveAgent(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (agentId: string) => api.agents.archive(orgId, agentId),
+    ...optimistic(qc, (agentId: string) => [edit<Agent[]>(keys.agents(orgId), without<Agent>(agentId))]),
+    onSuccess: () => {
+      for (const key of [keys.agents(orgId), keys.formerAgents(orgId), keys.team(orgId)])
+        void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
 /** Restaurar on an archived agent (Equipe, the phone's Agentes): back in the team and its lists. */
 export function useUnarchiveAgent(orgId: string) {
   const api = useApi();
@@ -2986,8 +3003,18 @@ function postBody({ body, clientId, threadId, meta, steer }: PostInput) {
   };
 }
 
-/** The server's copy of a message I sent, in place of its local one. */
-function cacheSent(qc: QueryClient, orgId: string, message: Message, { clientId, threadId, meta }: PostInput) {
+/**
+ * The server's copy of a message I sent, in place of its local one. `postedIn` is the conversation it was posted to:
+ * a first reply under a message of one picture, video, PDF or page lands in that file's comments instead (ADR 0199),
+ * so its local copy leaves the conversation it was written in, or it would stay "sending…" there.
+ */
+function cacheSent(
+  qc: QueryClient,
+  orgId: string,
+  postedIn: string,
+  message: Message,
+  { clientId, threadId, meta }: PostInput,
+) {
   // Written in the thread panel: it stays out of the channel while the thread list catches up
   // (the realtime event may come later, or not at all).
   const opened = Boolean(threadId) && meta?.[OPEN_THREAD] === true;
@@ -2997,6 +3024,11 @@ function cacheSent(qc: QueryClient, orgId: string, message: Message, { clientId,
     ...(opened ? { meta: { ...message.meta, [OPEN_THREAD]: true } } : {}),
   };
   cacheMessage(qc, orgId, echoed);
+  if (message.channelId !== postedIn) {
+    qc.setQueryData<Message[]>(keys.messages(orgId, postedIn), (list) =>
+      list?.filter((m) => !(m.local && m.clientId === echoed.clientId)),
+    );
+  }
   if (opened) {
     void qc.invalidateQueries({ queryKey: keys.threads(orgId), predicate: (q) => q.queryKey[3] !== "one" });
   }
@@ -3084,7 +3116,7 @@ export function postMessageMutation(
     },
     onSuccess: (message, input, ctx) => {
       outbox.remove(input.clientId);
-      const echoed = cacheSent(qc, orgId, message, input);
+      const echoed = cacheSent(qc, orgId, channelId, message, input);
       if (ctx?.local) options.onSent?.(echoed, ctx.local);
     },
     onError: (error, { clientId }, ctx) => {
@@ -3362,7 +3394,8 @@ export function flushOutbox(
         const message = await answerWithin(api.chat.post(orgId, local.channelId, postBody(input)), SEND_ANSWER_MS);
         outbox.remove(clientId);
         // A conversation the cache let go meanwhile reads it from the server when it opens.
-        if (qc.getQueryData(keys.messages(orgId, local.channelId))) cacheSent(qc, orgId, message, input);
+        if (qc.getQueryData(keys.messages(orgId, local.channelId)))
+          cacheSent(qc, orgId, local.channelId, message, input);
       } catch (error) {
         if (sendWaits(error)) return true;
         outbox.remove(clientId);
@@ -4849,13 +4882,20 @@ export const usePlanUsage = (orgId: string) => {
   return useQuery({ queryKey: keys.planUsage(orgId), queryFn: () => api.orgs.planUsage(orgId) });
 };
 
-/** Configurações › IA e uso › Uso (ADR 0296): will the AI last until it renews, and a period's use. */
-export const useUsageOverview = (orgId: string, period: UsageOverviewPeriod = "month") => {
+/**
+ * Configurações › IA e uso › Uso (ADR 0296): will the AI last until it renews, and a period's use; `account` (a
+ * `sources` key) narrows it to one account, null is every one.
+ */
+export const useUsageOverview = (
+  orgId: string,
+  period: UsageOverviewPeriod = "month",
+  account: string | null = null,
+) => {
   const api = useApi();
   return useQuery({
-    queryKey: keys.usageOverview(orgId, period),
-    queryFn: () => api.orgs.usageOverview(orgId, period),
-    // Another period keeps the last one's numbers on screen until its own come.
+    queryKey: keys.usageOverview(orgId, period, account),
+    queryFn: () => api.orgs.usageOverview(orgId, period, account),
+    // Another period or account keeps the last one's numbers on screen until its own come.
     placeholderData: (previous) => previous,
   });
 };
@@ -7581,7 +7621,7 @@ export const useSetupPreview = (orgId: string, setup: AgentSetup | null, agentId
     // Another model or account keeps the last preview on screen until the new one comes (`isPlaceholderData`, shown
     // dimmed): the list never unmounts and the dialog never shrinks under the pointer.
     placeholderData: (prev) => prev,
-    // Each run walks every agent through its rules: once per opening, and when an account changes, is enough.
+    // Each run walks every agent through its rules: once per opening is enough.
     refetchOnWindowFocus: false,
   });
 };

@@ -47,12 +47,12 @@ index 81ff43e5967972dd58f86008c1af118bdfdd8674..72e9c4f87614f38d11d21258ccc79780
  
  /** `orgAiStatus(…).any`, stopping at the first agent that has an AI (it runs before routing every message). */
 diff --git a/packages/engine/src/consultations.ts b/packages/engine/src/consultations.ts
-index 2ae436de04d4b83b2eb1237ae4a8c662d7a7eb5a..f8789f7c900b07caa2a2213fb4adb0bb314366a5 100644
+index c307cba3e8a6909f74b8063d75627ba5e1d67b09..851f12023d32addc92a6db174af8595e032c4a17 100644
 --- a/packages/engine/src/consultations.ts
 +++ b/packages/engine/src/consultations.ts
-@@ -204,7 +204,9 @@ async function reachableAgent(ctx: ToolContext, input: unknown, ai?: AiCheck, pu
-       },
-     };
+@@ -247,7 +247,9 @@ async function reachableAgent(ctx: ToolContext, input: unknown, ai?: AiCheck, pu
+     const plan = await handleAndOwner(db, ctx.orgId, target.id, behind);
+     if (plan && !plan.answers) return { refused: refuse(planNotSharedText(handle, plan.owner)) };
    }
 -  if (ai && (await agentAiState({ ...ai, db }, target)).state === "no_ai") {
 +  // The right hand's AI is each person's own (ADR 0137 §11): judge it for the person behind this call,
@@ -62,10 +62,10 @@ index 2ae436de04d4b83b2eb1237ae4a8c662d7a7eb5a..f8789f7c900b07caa2a2213fb4adb0bb
        refused: refuse(`@${handle} has no AI connected yet, so it can't answer. An owner can connect one on its page.`),
      };
 diff --git a/packages/engine/src/context.ts b/packages/engine/src/context.ts
-index f138080b937003d970b59a4a56e1d2a096a5a1bf..be6c4ac8d5ce537beaa5c1eac77fbc62f70f95ee 100644
+index d5a29da7704b8aecca7f7d03d14058a393848ef0..5d5619b171137467ba27a456a270075e8c8a0ed8 100644
 --- a/packages/engine/src/context.ts
 +++ b/packages/engine/src/context.ts
-@@ -752,10 +752,11 @@ export async function teammatesNowAgain(
+@@ -785,10 +785,11 @@ export async function teammatesNowAgain(
    deps: Omit<AiStatusDeps, "db"> & { db: Database },
    orgId: string,
    system: ContextBlock[],
@@ -78,7 +78,7 @@ index f138080b937003d970b59a4a56e1d2a096a5a1bf..be6c4ac8d5ce537beaa5c1eac77fbc62
    return text ? system.map((b) => (b === block ? { ...b, text } : b)) : system.filter((b) => b !== block);
  }
  
-@@ -1319,9 +1320,11 @@ export async function buildRunContext(
+@@ -1386,9 +1387,11 @@ export async function buildRunContext(
      ...others.map((m) => ({ id: m.agentId as string, handle: m.agentHandle as string })),
      ...(named.length > TEAM_IN_PROMPT ? [] : named.map((a) => ({ id: a.id, handle: a.handle }))),
    ];
@@ -92,10 +92,10 @@ index f138080b937003d970b59a4a56e1d2a096a5a1bf..be6c4ac8d5ce537beaa5c1eac77fbc62
    const otherAgents = others
      .map((m) => {
 diff --git a/packages/engine/src/executor.ts b/packages/engine/src/executor.ts
-index 57e67341ff5c95213886f969a6c62a6c825aaa7f..bdebf1ba46bac29a843b9e80112f25991856a1a7 100644
+index f179dc5dcc2b7b6403abdc60081e8af19724c8ec..2a4b4773a4f22d436f571ee1d7be92999b9aa65e 100644
 --- a/packages/engine/src/executor.ts
 +++ b/packages/engine/src/executor.ts
-@@ -2879,7 +2879,8 @@ async function executeRunInner(
+@@ -3051,7 +3051,8 @@ async function executeRunInner(
    // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
    if (transcript) {
      const ai = { db, gateway: deps.gateway, machines: deps.machines };
@@ -106,10 +106,10 @@ index 57e67341ff5c95213886f969a6c62a6c825aaa7f..bdebf1ba46bac29a843b9e80112f2599
    if (!transcript) {
      const contextDeps = deps.context;
 diff --git a/packages/engine/src/team.ts b/packages/engine/src/team.ts
-index 85fb162d784df6d0fa4e75cd8f79ce1421801166..b082350126f29349479f76dafceb1ae53044e861 100644
+index f50a5bef8eea23a727e8cb2bd84a648e44daa04d..3547ea913b1ad1e349a77e2eac7207728835303a 100644
 --- a/packages/engine/src/team.ts
 +++ b/packages/engine/src/team.ts
-@@ -555,11 +555,12 @@ export async function teammatesNowPrompt(
+@@ -627,11 +627,12 @@ export async function teammatesNowPrompt(
    deps: Omit<AiStatusDeps, "db"> & { db: Database },
    orgId: string,
    listed: { id: string; handle: string }[],
@@ -124,11 +124,11 @@ index 85fb162d784df6d0fa4e75cd8f79ce1421801166..b082350126f29349479f76dafceb1ae5
      isPersonalWorkspace(deps.db, orgId),
    ]);
 diff --git a/packages/engine/test/consultations.test.ts b/packages/engine/test/consultations.test.ts
-index 51314cef61b127e6166e0d9c7292a5efcc8c49c6..28f75849c77ba0172d79aa43c2e54285ba4b592b 100644
+index 0cf16d4a92cb41dd92cc4840251ccc128c9d238f..99735b1a2e631e3d0966855684d0ffbfb44f35dc 100644
 --- a/packages/engine/test/consultations.test.ts
 +++ b/packages/engine/test/consultations.test.ts
-@@ -827,6 +827,62 @@ describe("ask_agent", () => {
-     ]);
+@@ -1095,6 +1095,62 @@ describe("ask_agent", () => {
+     expect(await consultations()).toMatchObject([{ targetAgentId: infra.id }]);
    });
  
 +  test("the right hand's AI is the person's own: a colleague asks it when that person's AI can think for it", async () => {

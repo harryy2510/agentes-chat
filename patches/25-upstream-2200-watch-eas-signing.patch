@@ -1,31 +1,89 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Hariom Sharma <hariom.s2510@gmail.com>
 Date: Tue, 8 Dec 2026 23:12:17 +0100
-Subject: [PATCH] fix(mobile): EAS signs the Apple Watch app and its
- complications
+Subject: [PATCH] fix(mobile): EAS signs the Apple Watch app, its complications
+ and the notification service extension
 
 An EAS build signs only the targets listed in
 extra.eas.build.experimental.ios.appExtensions, each with a profile made
 for its bundle id. The watch plugin added two targets but never listed
 them, so the archive failed at ValidateEmbeddedBinary: "Embedded binary
-is not signed with the same certificate as the parent app".
+is not signed with the same certificate as the parent app". The
+notification service extension wasn't listed either, so Xcode signed it
+with the wildcard team profile, which can't carry its app group.
 
-The plugin now lists AgentesWatch (under the iPhone app) and
-AgentesWatchWidgets (under the watch app) there, next to expo-widgets'
-and the share extension's entries.
+The watch plugin now lists AgentesWatch (under the iPhone app) and
+AgentesWatchWidgets (under the watch app), and the notification service
+plugin lists NotificationService with its app group, next to
+expo-widgets' and the share extension's entries.
 
-Source: agentes-chat/agentes-chat#2200 at 7d321a60f7, as is
+Source: agentes-chat/agentes-chat#2200 at 23f0f4cefa, as is
 ---
- apps/mobile/plugins/with-watch-app.js | 37 +++++++++++++++++--
- apps/mobile/test/watch-eas.test.ts    | 52 +++++++++++++++++++++++++++
- 2 files changed, 87 insertions(+), 2 deletions(-)
+ .../plugins/with-notification-service.js      | 31 +++++++-
+ apps/mobile/plugins/with-watch-app.js         | 37 ++++++++-
+ apps/mobile/test/watch-eas.test.ts            | 79 +++++++++++++++++++
+ 3 files changed, 144 insertions(+), 3 deletions(-)
  create mode 100644 apps/mobile/test/watch-eas.test.ts
 
+diff --git a/apps/mobile/plugins/with-notification-service.js b/apps/mobile/plugins/with-notification-service.js
+index 9cd28550fc6e0df362a4b3a32311b9fe1427f489..50ef5c6040074451f5c7f5e5d0027b39d2847a04 100644
+--- a/apps/mobile/plugins/with-notification-service.js
++++ b/apps/mobile/plugins/with-notification-service.js
+@@ -14,6 +14,8 @@ const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject
+  * (`group.<bundle id>`, the Live Activity's too): both name it in their Info.plist (`AgentesAppGroup`). The app gets
+  * the Communication Notifications entitlement and declares the intent it presents (`INSendMessageIntent`, which
+  * plugins/with-share-suggestions.js declares as well). Signing is the app's: automatic, with the team from APPLE_TEAM_ID.
++ * EAS signs with its own profiles instead, one per target it is told about, so the extension is listed for it too
++ * (`withNotificationServiceEas`).
+  */
+ const TARGET = "NotificationService";
+ /** Where the extension's source is, seen from ios/. */
+@@ -314,8 +316,34 @@ const withExtensionTarget = (config) =>
+     return cfg;
+   });
+ 
++/**
++ * The extension in EAS's list of app extensions (`extra.eas.build.experimental.ios.appExtensions`), where expo-widgets,
++ * the share extension and the watch targets list theirs. An EAS build makes a profile only for the targets on that list;
++ * one left off is signed with Xcode's wildcard team profile, which can't carry the app group, and the archive fails
++ * ("doesn't support the group.<bundle id> App Group"). Its entitlements go with it, so EAS turns the app group on for its
++ * App ID.
++ */
++function withNotificationServiceEas(config) {
++  const bundle = bundleOf(config);
++  config.extra ??= {};
++  config.extra.eas ??= {};
++  config.extra.eas.build ??= {};
++  config.extra.eas.build.experimental ??= {};
++  config.extra.eas.build.experimental.ios ??= {};
++  config.extra.eas.build.experimental.ios.appExtensions ??= [];
++  const list = config.extra.eas.build.experimental.ios.appExtensions;
++  if (!list.some((e) => e.targetName === TARGET)) {
++    list.push({
++      targetName: TARGET,
++      bundleIdentifier: `${bundle}.${TARGET}`,
++      entitlements: extensionEntitlements(bundle),
++    });
++  }
++  return config;
++}
++
+ module.exports = function withNotificationService(config) {
+-  const withEntitlements = withEntitlementsPlist(config, (mod) => {
++  const withEntitlements = withEntitlementsPlist(withNotificationServiceEas(config), (mod) => {
+     mod.modResults = withCommunication(mod.modResults, bundleOf(mod));
+     return mod;
+   });
+@@ -331,3 +359,4 @@ module.exports.extensionEntitlements = extensionEntitlements;
+ module.exports.withCommunication = withCommunication;
+ module.exports.withAppGroupKey = withAppGroupKey;
+ module.exports.targetSettings = targetSettings;
++module.exports.withNotificationServiceEas = withNotificationServiceEas;
 diff --git a/apps/mobile/plugins/with-watch-app.js b/apps/mobile/plugins/with-watch-app.js
-index 63233a48f74a833c73e89b2fc46e21dea956351a..3aad787391839cec587fa82758c04984cb0820f9 100644
+index 1033fec3b29257d3f1098800e2e1248a7abb96dd..dba5afb3275d87e1b895f6eade8c209a2ee53a8e 100644
 --- a/apps/mobile/plugins/with-watch-app.js
 +++ b/apps/mobile/plugins/with-watch-app.js
-@@ -14,7 +14,8 @@ const { withDangerousMod, withXcodeProject } = require("expo/config-plugins");
+@@ -15,7 +15,8 @@ const { withDangerousMod, withXcodeProject } = require("expo/config-plugins");
   * Their Info.plist and entitlements are written here, from the app's version, build number and bundle id, so a store
   * build and a preview build each carry their own. The two share a keychain group (`<bundle id>.watch`): the session the
   * iPhone hands over (WatchConnectivity, modules/watch-link) and the last snapshot, which the complications draw.
@@ -35,7 +93,7 @@ index 63233a48f74a833c73e89b2fc46e21dea956351a..3aad787391839cec587fa82758c04984
   */
  const APP = "AgentesWatch";
  const WIDGETS = "AgentesWatchWidgets";
-@@ -407,4 +408,36 @@ const withWatchTargets = (config) =>
+@@ -410,4 +411,36 @@ const withWatchTargets = (config) =>
      return cfg;
    });
  
@@ -75,10 +133,10 @@ index 63233a48f74a833c73e89b2fc46e21dea956351a..3aad787391839cec587fa82758c04984
 +module.exports.withWatchEas = withWatchEas;
 diff --git a/apps/mobile/test/watch-eas.test.ts b/apps/mobile/test/watch-eas.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..bfacbefb39f579e6e95132b74d4ce52652c896a0
+index 0000000000000000000000000000000000000000..de89d6871a40dfa3c9a1de42239acfdf8d67dec6
 --- /dev/null
 +++ b/apps/mobile/test/watch-eas.test.ts
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,79 @@
 +import { describe, expect, test } from "bun:test";
 +
 +interface AppExtension {
@@ -94,6 +152,9 @@ index 0000000000000000000000000000000000000000..bfacbefb39f579e6e95132b74d4ce526
 +
 +// The config plugin is plain CommonJS (expo prebuild loads it); its pure parts are tested here.
 +const { withWatchEas } = require("../plugins/with-watch-app") as { withWatchEas: (config: Config) => Config };
++const { withNotificationServiceEas } = require("../plugins/with-notification-service") as {
++  withNotificationServiceEas: (config: Config) => Config;
++};
 +
 +const extensionsOf = (config: Config) => config.extra?.eas?.build?.experimental?.ios?.appExtensions ?? [];
 +
@@ -128,6 +189,30 @@ index 0000000000000000000000000000000000000000..bfacbefb39f579e6e95132b74d4ce526
 +      "ShareExtension",
 +      "AgentesWatch",
 +      "AgentesWatchWidgets",
++    ]);
++  });
++});
++
++describe("the notification service extension in EAS's app extensions", () => {
++  test("lists it under the app with the app group, so EAS signs it with a profile of its own", () => {
++    const config = withNotificationServiceEas({ ios: { bundleIdentifier: "co.example.app.preview" } });
++    expect(extensionsOf(config)).toEqual([
++      {
++        targetName: "NotificationService",
++        bundleIdentifier: "co.example.app.preview.NotificationService",
++        entitlements: { "com.apple.security.application-groups": ["group.co.example.app.preview"] },
++      },
++    ]);
++  });
++
++  test("sits next to the watch targets and is added once", () => {
++    const config = withNotificationServiceEas(
++      withNotificationServiceEas(withWatchEas({ ios: { bundleIdentifier: "chat.agentes.app" } })),
++    );
++    expect(extensionsOf(config).map((e) => e.targetName)).toEqual([
++      "AgentesWatch",
++      "AgentesWatchWidgets",
++      "NotificationService",
 +    ]);
 +  });
 +});

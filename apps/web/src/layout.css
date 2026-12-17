@@ -12621,7 +12621,7 @@ html:not([data-pointer]) .sidebar__find:focus-visible {
  * (14 plus the block's own 2px gap).
  */
 .sidebar:not([data-rail="true"])
-:is(.sidebar__agents-plain, .sidebar__agents-plain ~ .sidebar__block .sidebar__section-body) {
+  :is(.sidebar__agents-plain, .sidebar__agents-plain ~ .sidebar__block .sidebar__section-body) {
   gap: 4px;
 }
 .sidebar:not([data-rail="true"]) .sidebar__agents-plain ~ .sidebar__block {

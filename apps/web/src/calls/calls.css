@@ -656,7 +656,7 @@
 
 /* The channel row hovered or open, or the tree itself hovered: the lines a step stronger, so they read as its own. */
 :is(.sidebar__item:is(:hover, [data-status="active"]), .sidebar__row:is(:hover, :has(> [data-status="active"])))
-+ .voice-roster,
+  + .voice-roster,
 .voice-roster:hover {
   --tree-lift: 20%;
 }

@@ -16,10 +16,10 @@ Source: agentes-chat/agentes-chat#1107 at 03e650562c, as is
  2 files changed, 8 insertions(+), 2 deletions(-)
 
 diff --git a/apps/mobile/README.md b/apps/mobile/README.md
-index f69f53a8508473378e8818f2f2702681507c5f94..150eb742a0ccdaf213a38982ed3aff39cede1870 100644
+index d706905c87969c651fea9287259fbf82b67fc23e..a978d11a41ebefa4a2c8628c930044e048dcafa9 100644
 --- a/apps/mobile/README.md
 +++ b/apps/mobile/README.md
-@@ -109,6 +109,7 @@ on expo.dev (EAS environment variables) for EAS:
+@@ -133,6 +133,7 @@ Set in the build's environment (the Android and iOS workflows):
  | `APPLE_TEAM_ID` | The Apple team that signs the iOS app and its share extension (the iOS workflow's secret). | none |
  | `IOS_BUILD_NUMBER` | The build's number on iOS (the iOS workflow's run). | from the config |
  | `APP_VARIANT` | `development` / `preview` / `production`: name and bundle id suffix, so all three install side by side. | `production` |
@@ -28,7 +28,7 @@ index f69f53a8508473378e8818f2f2702681507c5f94..150eb742a0ccdaf213a38982ed3aff39
  Why the API URL must equal the public URL: React Native's WebSocket adds an `Origin` derived from the URL
  (`wss://host` → `https://host`). The server accepts a request without `Origin` that carries
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index e2c127be57badf08c82ad09f80b8d3eb3d4289ea..0e8bdd045b1dceaa563140934fe2bc1083339592 100644
+index fb0aedfd0555ab71ddc0bd890e35fb9022ceeed9..4b0bd44e2cbe3564606003bd317ed353195a7cf8 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -12,6 +12,10 @@ import versions from "./versions.json";
@@ -50,7 +50,7 @@ index e2c127be57badf08c82ad09f80b8d3eb3d4289ea..0e8bdd045b1dceaa563140934fe2bc10
  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "https://app.agentes.chat";
  // Links to this host open the app (universal links / App Links); the server publishes the matching /.well-known
  // files (apps/server/src/app-links.ts).
-@@ -123,7 +128,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
+@@ -118,7 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
    icon: `${ICONS}/peekNight/ios.png`,
    userInterfaceStyle: "automatic",
    ios: {
@@ -59,7 +59,7 @@ index e2c127be57badf08c82ad09f80b8d3eb3d4289ea..0e8bdd045b1dceaa563140934fe2bc10
      ...(process.env.APPLE_TEAM_ID ? { appleTeamId: process.env.APPLE_TEAM_ID } : {}),
      ...(process.env.IOS_BUILD_NUMBER ? { buildNumber: process.env.IOS_BUILD_NUMBER } : {}),
      // Light, dark and tinted (iOS 18).
-@@ -140,7 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
+@@ -135,7 +140,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
      config: { usesNonExemptEncryption: false },
    },
    android: {

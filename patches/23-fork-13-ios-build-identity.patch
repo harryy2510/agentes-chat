@@ -45,7 +45,7 @@ index 9b2a9f0ea59c86bfdd19b2b7fd79cb727d0c5dde..05bbc9c2619889beadb0569706549583
            bunx expo prebuild --platform ios --clean --no-install
            cd ios
 diff --git a/apps/mobile/README.md b/apps/mobile/README.md
-index 19dec61c1b295fc3d19032df5bc09102d614dfa0..7e7b128f7d7fd18f7597a186ab93ac063fc2b49b 100644
+index a978d11a41ebefa4a2c8628c930044e048dcafa9..e5726303378c039a03ccd32ac59359abd45d5137 100644
 --- a/apps/mobile/README.md
 +++ b/apps/mobile/README.md
 @@ -78,7 +78,10 @@ One time:
@@ -69,7 +69,7 @@ index 19dec61c1b295fc3d19032df5bc09102d614dfa0..7e7b128f7d7fd18f7597a186ab93ac06
  | `GOOGLE_SERVICES_JSON` | Path to Firebase's `google-services.json` (the Android workflow writes it from a secret): push on Android (FCM). | none |
  | `ANDROID_VERSION_CODE` | The build's version code (the Android workflow's run). | from the config |
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index c992ac8651f0fe6d293eb464548f152408aa636c..e176d1f9440278804ffcd241c4896e545001144a 100644
+index 4b0bd44e2cbe3564606003bd317ed353195a7cf8..52f6509d6386495a3f3b7029b0a58c45cd8dc26f 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -5,6 +5,7 @@ import versions from "./versions.json";
@@ -89,7 +89,7 @@ index c992ac8651f0fe6d293eb464548f152408aa636c..e176d1f9440278804ffcd241c4896e54
  /**
   * The app's version in each store, raised on its own by that store's build workflow (ios.yml, android.yml: `release` =
   * fix/feature/major, as the desktop app's), so a release of one never moves the other's.
-@@ -116,7 +119,7 @@ export const LEGACY_REDIRECTS = [
+@@ -111,7 +114,7 @@ export const LEGACY_REDIRECTS = [{ source: "/threads", destination: "/conversati
  
  export default ({ config }: ConfigContext): ExpoConfig => ({
    ...config,

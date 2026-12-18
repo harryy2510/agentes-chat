@@ -51,13 +51,7 @@ const ASK_CHARS = 2000;
 const MAX_PARTICIPANTS = 8;
 
 export type TriageOutcome =
-  | "closed"
-  | "run"
-  | "unsure"
-  | "skipped_quiet"
-  | "skipped_busy"
-  | "skipped_rule"
-  | "judge_error";
+  "closed" | "run" | "unsure" | "skipped_quiet" | "skipped_busy" | "skipped_rule" | "judge_error";
 export type CloseReason = "solved" | "withdrawn" | "task_canceled";
 
 /** Someone who acted in the conversation since the pause: a `who` option (`key`). */

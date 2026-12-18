@@ -6,14 +6,7 @@
  */
 
 export type EmojiCategoryId =
-  | "smileys"
-  | "people"
-  | "nature"
-  | "food"
-  | "activities"
-  | "travel"
-  | "objects"
-  | "symbols";
+  "smileys" | "people" | "nature" | "food" | "activities" | "travel" | "objects" | "symbols";
 
 export interface EmojiEntry {
   emoji: string;

@@ -63,13 +63,7 @@ export {
 } from "./shared";
 
 export type ImportSource =
-  | "openbotrun"
-  | "openmausbot"
-  | "hermes"
-  | "openclaw"
-  | "paperclip"
-  | "openbot"
-  | "agenteschat";
+  "openbotrun" | "openmausbot" | "hermes" | "openclaw" | "paperclip" | "openbot" | "agenteschat";
 /** Every app the parsers read. */
 export const IMPORT_SOURCES: ImportSource[] = [
   "openbotrun",

@@ -77,12 +77,10 @@ const { machineTasks } = schema;
  */
 export type McpCallFrame = Extract<RunnerFrame, { type: "mcp.call" }>;
 export type McpOutcome =
-  | { ok: true; text: string; images?: ToolImage[] }
-  | { ok: false; error: { code: string; message: string } };
+  { ok: true; text: string; images?: ToolImage[] } | { ok: false; error: { code: string; message: string } };
 export type McpListFrame = Extract<RunnerFrame, { type: "mcp.list" }>;
 export type McpListOutcome =
-  | { ok: true; tools: McpToolInfo[] }
-  | { ok: false; error: { code: string; message: string } };
+  { ok: true; tools: McpToolInfo[] } | { ok: false; error: { code: string; message: string } };
 
 const refuse = (code: string, message: string): McpOutcome => ({ ok: false, error: { code, message } });
 const str = (v: unknown) => (typeof v === "string" ? v : "");

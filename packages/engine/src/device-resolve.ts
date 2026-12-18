@@ -179,8 +179,7 @@ export function targetRule(t: DeviceTarget): DeviceRule {
 export const ACCESS_REQUEST_MS = 24 * 3600_000;
 
 export type UseCheck =
-  | { ok: true; requester: string | null }
-  | { ok: false; requester: string | null; message: string; requestId?: string };
+  { ok: true; requester: string | null } | { ok: false; requester: string | null; message: string; requestId?: string };
 
 /**
  * Whether the run's agent may use this device for its requester: always on its own computer (its home), else the

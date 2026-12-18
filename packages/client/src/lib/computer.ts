@@ -245,10 +245,7 @@ export function setupLines<A extends { handle: string }>(view: SetupView, team: 
 
 /** The time left as the preparing screens say it (`computerSetup.eta.*`). */
 export type EtaView =
-  | { kind: "minutes"; count: number }
-  | { kind: "underMinute" }
-  | { kind: "almost" }
-  | { kind: "late" };
+  { kind: "minutes"; count: number } | { kind: "underMinute" } | { kind: "almost" } | { kind: "late" };
 
 /**
  * The time left now: the server's `secondsLeft` less the seconds since its answer came. Run out, it says a little

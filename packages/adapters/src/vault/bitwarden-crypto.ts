@@ -168,8 +168,7 @@ export function symmetricKeyFrom(bytes: Uint8Array): SymmetricKey {
 }
 
 type ParsedEncString =
-  | { type: 2; iv: Uint8Array; data: Uint8Array; mac: Uint8Array }
-  | { type: 0; iv: Uint8Array; data: Uint8Array };
+  { type: 2; iv: Uint8Array; data: Uint8Array; mac: Uint8Array } | { type: 0; iv: Uint8Array; data: Uint8Array };
 
 /** `2.iv|data|mac` (or the legacy `0.iv|data`, only ever for a user key) with every part's size checked. */
 export function parseEncString(text: string): ParsedEncString {

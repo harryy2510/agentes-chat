@@ -7,13 +7,7 @@ import { type RunRef, toolMachineId } from "../right-hand-seats";
 
 /** Why the agent can't use its desktop, as a code (for the app) and a sentence (for the agent). */
 export type DesktopUseUnavailable =
-  | "no_machine"
-  | "machine_removed"
-  | "outdated"
-  | "switched_off"
-  | "commands_off"
-  | "not_ready"
-  | "not_reported";
+  "no_machine" | "machine_removed" | "outdated" | "switched_off" | "commands_off" | "not_ready" | "not_reported";
 
 export type AgentDesktopUseStatus =
   | { available: true; machineId: string; machineName: string; online: boolean }

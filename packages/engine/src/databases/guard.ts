@@ -22,8 +22,7 @@ export interface SqlRules {
 }
 
 export type GuardResult =
-  | { ok: true; kind: "select" | "explain"; body: string; relations: RelationName[] }
-  | { ok: false; reason: string };
+  { ok: true; kind: "select" | "explain"; body: string; relations: RelationName[] } | { ok: false; reason: string };
 
 const BLOCKED_FUNCTIONS = new Set([
   "pg_sleep",

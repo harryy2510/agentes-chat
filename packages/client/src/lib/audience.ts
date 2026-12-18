@@ -428,9 +428,7 @@ export function setupPlanOpens(
 
 /** One line of "Quem pode falar": the whole workspace (its `everyone` role's mark), a role, or a person. */
 export type AudienceLine<P> =
-  | { kind: "everyone"; role?: OrgRole }
-  | { kind: "role"; role: OrgRole }
-  | { kind: "person"; person: P };
+  { kind: "everyone"; role?: OrgRole } | { kind: "role"; role: OrgRole } | { kind: "person"; person: P };
 
 /**
  * Who it answers, one line each: everyone; only its owner (a person, or the role that answers for it, ADR 0085,

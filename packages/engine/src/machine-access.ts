@@ -529,8 +529,7 @@ export function fullMachinePath(raw: string) {
 }
 
 export type FolderRequestResult =
-  | { status: "granted"; requestId: string; path: string }
-  | { status: "pending"; requestId: string; path: string };
+  { status: "granted"; requestId: string; path: string } | { status: "pending"; requestId: string; path: string };
 
 /**
  * `request_folder_access`: records the request (with the conversation to

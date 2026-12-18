@@ -133,14 +133,7 @@ export type CallRecordingCard = {
 
 /** Why a recording stopped or failed, as the apps' toasts say it. */
 export type CallRecordingReason =
-  | "person"
-  | "call_ended"
-  | "max_length"
-  | "no_start"
-  | "recorder"
-  | "upload"
-  | "disk"
-  | "storage";
+  "person" | "call_ended" | "max_length" | "no_start" | "recorder" | "upload" | "disk" | "storage";
 
 /** To each person in the call (`call.recording` on their own topic): the toast, the sound and the mark. */
 export type CallRecordingEvent = {

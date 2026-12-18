@@ -1049,8 +1049,7 @@ export async function handleMcpMessage(
 
 /** What Claude Code's `--permission-prompt-tool` must answer. */
 export type PermissionAnswer =
-  | { behavior: "allow"; updatedInput: Record<string, unknown> }
-  | { behavior: "deny"; message: string };
+  { behavior: "allow"; updatedInput: Record<string, unknown> } | { behavior: "deny"; message: string };
 
 /** Whose prompts the tool answers, besides where they run (`AGENTES_MCP_BRANCHES`, `AGENTES_MCP_TASK`). */
 export interface PromptContext {

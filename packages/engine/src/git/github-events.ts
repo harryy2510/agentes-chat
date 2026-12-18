@@ -117,13 +117,7 @@ export async function recordGitHubItem(ctx: ToolContext, item: GitHubItemRef) {
  * nobody named the app), which only the code session working on that branch keeps (ADR 0215).
  */
 export type GitHubEventAction =
-  | "comment"
-  | "review"
-  | "review_requested"
-  | "opened"
-  | "merged"
-  | "closed"
-  | "pr_opened";
+  "comment" | "review" | "review_requested" | "opened" | "merged" | "closed" | "pr_opened";
 
 /** One GitHub event on an item as its job reads it: the item, who did it, and their text (cut). */
 export interface GitHubItemEvent {

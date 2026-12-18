@@ -65,9 +65,7 @@ export const AUTONOMY_NOISE = [
 export const AUTONOMY_UNTRIED = ["untriedNudged", "untriedResolved"] as const;
 
 export type AutonomyMetric =
-  | (typeof AUTONOMY_STALLS)[number]
-  | (typeof AUTONOMY_NOISE)[number]
-  | (typeof AUTONOMY_UNTRIED)[number];
+  (typeof AUTONOMY_STALLS)[number] | (typeof AUTONOMY_NOISE)[number] | (typeof AUTONOMY_UNTRIED)[number];
 /** Every count, plus `stalls`: the stall counts added up, each stall once (`promiseIgnored` is part of `promiseUnkept`). */
 export type AutonomyCounts = Record<AutonomyMetric | "stalls", number>;
 export interface AutonomyRow extends AutonomyCounts {

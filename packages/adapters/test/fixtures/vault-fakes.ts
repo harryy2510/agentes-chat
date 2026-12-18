@@ -313,13 +313,7 @@ export interface FakeOpItem {
 }
 
 export type FakeOpMethod =
-  | "createClient"
-  | "vaults.list"
-  | "items.list"
-  | "items.get"
-  | "items.getAll"
-  | "items.create"
-  | "items.put";
+  "createClient" | "vaults.list" | "items.list" | "items.get" | "items.getAll" | "items.create" | "items.put";
 
 export function createFakeOnePassword(
   options: { token?: string; vaults?: OnePasswordVault[]; items?: FakeOpItem[] } = {},

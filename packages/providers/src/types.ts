@@ -327,14 +327,7 @@ export class ProviderError extends Error {
 
 /** What a provider's failure comes down to, for the words and the way out people get. */
 export type ProviderCause =
-  | "no_credit"
-  | "invalid_key"
-  | "no_access"
-  | "model_unavailable"
-  | "rate_limit"
-  | "down"
-  | "timeout"
-  | "unreachable";
+  "no_credit" | "invalid_key" | "no_access" | "model_unavailable" | "rate_limit" | "down" | "timeout" | "unreachable";
 
 const NO_CREDIT =
   /no prepaid credit|insufficient[ _](?:credits?|quota|balance|funds)|credit balance|requires more credits|exceeded your current quota|key limit exceeded|quota used up|api usage limits|billing (?:hard )?limit/i;

@@ -220,8 +220,7 @@ export function growSheets(doc: Y.Doc, needs: SheetNeeds): boolean {
 }
 
 export type TypedFormula =
-  | { ok: true; f: string; needs?: Needs; needsSheets?: Record<string, Needs> }
-  | { ok: false; error: FormulaProblem };
+  { ok: true; f: string; needs?: Needs; needsSheets?: Record<string, Needs> } | { ok: false; error: FormulaProblem };
 
 /**
  * A formula as typed ("=SOMA(B2:B9;C1)") in its canonical form, refused past the length limits. `needs` (and

@@ -6,18 +6,7 @@
  */
 
 export type WidgetKind =
-  | "kpi"
-  | "goal"
-  | "bars"
-  | "line"
-  | "list"
-  | "text"
-  | "stats"
-  | "rank"
-  | "days"
-  | "status"
-  | "funnel"
-  | "share";
+  "kpi" | "goal" | "bars" | "line" | "list" | "text" | "stats" | "rank" | "days" | "status" | "funnel" | "share";
 /** What a person asks for: a kind, or `auto` (the agent picks). */
 export type WidgetFormat = "auto" | WidgetKind;
 /** Every 30 min (the floor), every hour, every day at 08:00, every Monday at 08:00, or only when asked. */

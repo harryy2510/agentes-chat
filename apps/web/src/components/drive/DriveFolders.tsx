@@ -245,9 +245,7 @@ interface Deleting {
 }
 
 type Naming =
-  | { kind: "new"; parentId: string | null }
-  | { kind: "folder"; folder: DriveFolder }
-  | { kind: "file"; file: Artifact };
+  { kind: "new"; parentId: string | null } | { kind: "folder"; folder: DriveFolder } | { kind: "file"; file: Artifact };
 
 /**
  * Everything the Drive does with folders: make, rename, move (dialog or drop), delete with what's inside, and rename

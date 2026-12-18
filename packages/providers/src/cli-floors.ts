@@ -44,8 +44,7 @@ export const CLI_UPDATE_COMMAND: Readonly<Partial<Record<FloorCli, string>>> = {
 
 /** Why a reported version gets no turn: older than the floor, or a blocked one. */
 export type CliVersionProblem =
-  | { kind: "too_old"; version: string; min: string }
-  | { kind: "blocked"; version: string };
+  { kind: "too_old"; version: string; min: string } | { kind: "blocked"; version: string };
 
 const dotted = (v: readonly number[]) => v.join(".");
 

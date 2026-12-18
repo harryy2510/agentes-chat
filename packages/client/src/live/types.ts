@@ -135,9 +135,7 @@ export interface ImageRequestResult {
  * Word document as clean HTML, drawn only in an isolated frame.
  */
 export type OfficePreview =
-  | { kind: "workbook"; workbook: WorkbookData }
-  | { kind: "deck"; deck: DeckData }
-  | { kind: "document"; html: string };
+  { kind: "workbook"; workbook: WorkbookData } | { kind: "deck"; deck: DeckData } | { kind: "document"; html: string };
 
 /**
  * What a person had selected in a file when they wrote, as they see it ("Planilha 1!B2:E9", "slide 3", "2 imagens"):

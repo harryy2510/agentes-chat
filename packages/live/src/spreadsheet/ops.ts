@@ -637,16 +637,7 @@ function restyle(
 }
 
 export type BorderPreset =
-  | "all"
-  | "outer"
-  | "inner"
-  | "horizontal"
-  | "vertical"
-  | "top"
-  | "bottom"
-  | "left"
-  | "right"
-  | "none";
+  "all" | "outer" | "inner" | "horizontal" | "vertical" | "top" | "bottom" | "left" | "right" | "none";
 
 /**
  * Draws or removes borders on a range: `all` every edge, `outer` the range's outline, `inner` the edges between its

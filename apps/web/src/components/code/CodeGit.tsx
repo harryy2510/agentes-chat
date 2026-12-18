@@ -18,9 +18,7 @@ import { CodeRowsLoading } from "./CodeRowsLoading";
 
 /** What the Git tab opened: one change not committed, one commit, or the whole branch since its base. */
 export type GitOpened =
-  | { kind: "change"; change: CodeChange }
-  | { kind: "commit"; commit: CodeCommit }
-  | { kind: "all" };
+  { kind: "change"; change: CodeChange } | { kind: "commit"; commit: CodeCommit } | { kind: "all" };
 
 /** The letter `git status` gives each kind of change ("U": new, not tracked yet), in its color. */
 const LETTER: Record<CodeChangeStatus, string> = {

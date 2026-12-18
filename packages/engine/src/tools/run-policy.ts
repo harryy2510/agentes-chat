@@ -90,16 +90,7 @@ export type ToolKind =
   | { kind: "unknown" };
 
 export type InternalArea =
-  | "issues"
-  | "memory"
-  | "drive"
-  | "wiki"
-  | "code"
-  | "browser"
-  | "desktop"
-  | "dashboards"
-  | "vault"
-  | "skills";
+  "issues" | "memory" | "drive" | "wiki" | "code" | "browser" | "desktop" | "dashboards" | "vault" | "skills";
 
 /** How much an agent asks before acting (`agents.approvals_level`, ADR 0173). */
 export const APPROVALS_LEVELS = ["always", "risky", "never"] as const;

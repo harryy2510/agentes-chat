@@ -27,14 +27,7 @@ const RETRY_MS = [300, 1500];
 const STREAM_TIMEOUT_MS = 10 * 60_000;
 
 export type StorageErrorCode =
-  | "auth"
-  | "bucket_missing"
-  | "region"
-  | "permission"
-  | "network"
-  | "not_found"
-  | "invalid_endpoint"
-  | "other";
+  "auth" | "bucket_missing" | "region" | "permission" | "network" | "not_found" | "invalid_endpoint" | "other";
 
 /** A storage failure with a code the app can explain ("The key was not accepted"…). */
 export class StorageError extends Error {

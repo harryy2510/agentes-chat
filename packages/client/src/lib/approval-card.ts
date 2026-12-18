@@ -286,16 +286,7 @@ export function digestRows(
  * refused or expired after that.
  */
 export type ApprovalPhase =
-  | "waiting"
-  | "queued"
-  | "running"
-  | "scheduled"
-  | "done"
-  | "failed"
-  | "notRun"
-  | "refused"
-  | "expired"
-  | "canceled";
+  "waiting" | "queued" | "running" | "scheduled" | "done" | "failed" | "notRun" | "refused" | "expired" | "canceled";
 
 /** `place`: where it stands on its card (`approvalLine`); without it, an approved one runs from its decision. */
 export function approvalPhase(a: Approval, now = Date.now(), place?: LinePlace): ApprovalPhase {

@@ -925,8 +925,7 @@ export async function workOfRun(db: Executor, runId: string): Promise<WorkRow | 
 
 /** `quiet`: nothing to post, and nothing wrong either (the agent reads it as a plain answer, not a refusal). */
 export type UpdateOutcome =
-  | { ok: true; message: Message; work: WorkRow }
-  | { ok: false; reason: string; quiet?: boolean; planned?: WorkRow };
+  { ok: true; message: Message; work: WorkRow } | { ok: false; reason: string; quiet?: boolean; planned?: WorkRow };
 
 /**
  * `post_update` (§3): one plain line in the work's thread, at least 5 min after the last unless `important` (then a

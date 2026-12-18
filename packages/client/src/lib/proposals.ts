@@ -79,8 +79,7 @@ export function firstChange(lines: ChangedLine[] | undefined): ChangedLine | und
 }
 
 export type ProposalSection =
-  | { kind: "text"; lines: ChangedLine[]; rows: Proposal[] }
-  | { kind: "role" | "access" | "settings"; rows: Proposal[] };
+  { kind: "text"; lines: ChangedLine[]; rows: Proposal[] } | { kind: "role" | "access" | "settings"; rows: Proposal[] };
 
 /**
  * A card's rows by what they change, so each change shows once: text rows (instructions, the org context) that

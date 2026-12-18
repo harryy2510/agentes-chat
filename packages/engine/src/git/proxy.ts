@@ -121,9 +121,7 @@ export function gitAccess(keys: Set<string>, connectionId: string, host: GitHost
  * (`request_branch_push`).
  */
 export type RefVerdict =
-  | { ok: true }
-  | { grant: string }
-  | { refused: string; kind: "tag" | "delete" | "ref" | "create" };
+  { ok: true } | { grant: string } | { refused: string; kind: "tag" | "delete" | "ref" | "create" };
 
 export function refRule(
   cmd: RefCommand,

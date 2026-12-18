@@ -202,8 +202,7 @@ const handedWhy = (t: TFunction, w: Pick<WorkView, "errorCode">) =>
  * newest, its dialog offers each. One that failed or was stopped keeps its own line.
  */
 export type HandedRow =
-  | { kind: "one"; work: WorkView; earlier?: WorkView[] }
-  | { kind: "failed"; works: WorkView[]; text: string };
+  { kind: "one"; work: WorkView; earlier?: WorkView[] } | { kind: "failed"; works: WorkView[]; text: string };
 
 export function handedRows(t: TFunction, works: readonly WorkView[]): HandedRow[] {
   const failed = new Map<string, WorkView[]>();

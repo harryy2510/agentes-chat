@@ -51,8 +51,7 @@ export interface PullRequestInput {
 }
 
 export type PullRequestResult =
-  | { ok: true; number: number; url: string | null }
-  | { ok: false; status: number; message: string };
+  { ok: true; number: number; url: string | null } | { ok: false; status: number; message: string };
 
 export interface GitHost {
   id: GitHostId;

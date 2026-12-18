@@ -162,8 +162,7 @@ export async function parseSchedule(
 
 /** `code` is stable (the app or the model can say it in the person's language); `error` is English. */
 export type WhenParse =
-  | { ok: true; at: Date; timezone: string; description: string }
-  | { ok: false; error: string; code: string };
+  { ok: true; at: Date; timezone: string; description: string } | { ok: false; error: string; code: string };
 
 const addDays = (y: number, mo: number, d: number, n: number) => {
   const t = new Date(Date.UTC(y, mo - 1, d + n));

@@ -445,8 +445,7 @@ export type ConversationActions = ReturnType<typeof useConversationActions>;
 
 /** A conversation's options (`openOptions`, iOS's "…" menu): a thread's or a mission's, else its channel's or DM's. */
 export type ConversationOptionsOf =
-  | ({ kind: "thread" } & ThreadOptionsOf)
-  | ({ kind: "conversation" } & ChannelOptionsOf);
+  ({ kind: "thread" } & ThreadOptionsOf) | ({ kind: "conversation" } & ChannelOptionsOf);
 
 /**
  * The conversation's options (`ChannelOptions`), with how the person of a DM appears under its name (`person`), read

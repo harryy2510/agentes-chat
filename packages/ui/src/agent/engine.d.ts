@@ -131,17 +131,7 @@ export function drawAgent(ctx: Ctx2D, x: number, y: number, s: number, opts?: Dr
 export function spriteGrid(n?: number, style?: EyeStyle | string): string[];
 
 export type AccessoryName =
-  | "hat"
-  | "cap"
-  | "headphones"
-  | "bow"
-  | "crown"
-  | "antenna"
-  | "headset"
-  | "beanie"
-  | "party"
-  | "flower"
-  | "scarf";
+  "hat" | "cap" | "headphones" | "bow" | "crown" | "antenna" | "headset" | "beanie" | "party" | "flower" | "scarf";
 export const ACCESSORY_PALETTE: Record<string, string>;
 /** An accessory letter's color, on a light ground or a dark one. */
 export function accessoryInk(ch: string, dark?: boolean): string;

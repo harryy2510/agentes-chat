@@ -6,7 +6,6 @@ setupDom();
 
 import { type CallView, createRecorderClient, type RecorderSession } from "@agenteschat/client";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
-// @ts-expect-error @babel/core ships no types
 import { transformSync } from "@babel/core";
 import { act, cleanup, render } from "@testing-library/react";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
@@ -111,13 +110,15 @@ const members: CallMember[] = [
 /** A recorder file as the production build compiles it (vite.config.ts): TSX parsed as written, then the React Compiler. */
 function built(file: string): string {
   const path = new URL(`../src/recorder/${file}`, import.meta.url).pathname;
-  return transformSync(readFileSync(path, "utf8"), {
+  const code = transformSync(readFileSync(path, "utf8"), {
     filename: path,
     babelrc: false,
     configFile: false,
     parserOpts: { plugins: ["typescript", "jsx"] },
     presets: [reactCompilerPreset().preset],
   })?.code;
+  if (!code) throw new Error(`babel compiled nothing for ${file}`);
+  return code;
 }
 
 describe("the recording view", () => {

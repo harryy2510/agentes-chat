@@ -9,16 +9,7 @@ export const isPluginId = (v: unknown): v is PluginId => PLUGIN_IDS.some((id) =>
 
 /** A step of the flow: a person's (`keys`, `file`, `token`, `scan`, `signIn`, `ask`, `device`) or the server's. */
 export type PluginStep =
-  | "keys"
-  | "file"
-  | "token"
-  | "program"
-  | "configure"
-  | "scan"
-  | "signIn"
-  | "ask"
-  | "device"
-  | "check";
+  "keys" | "file" | "token" | "program" | "configure" | "scan" | "signIn" | "ask" | "device" | "check";
 
 /** What a person fills in: `text` (an id, shown back), `secret` (never shown again), `file` (a key file's text). */
 export interface PluginField {

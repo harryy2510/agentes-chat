@@ -552,8 +552,7 @@ const MCP_CUT_OFF =
   "This call was cut off before it finished (the server restarted or lost the connection): it may have run in part. Check before doing it again.";
 
 type McpOutcome =
-  | { ok: true; text: string; images?: ToolImage[] }
-  | { ok: false; error: { code: string; message: string } };
+  { ok: true; text: string; images?: ToolImage[] } | { ok: false; error: { code: string; message: string } };
 
 /** What an agent reads where its computer's app is too old to hand it a picture or a PDF the tool returned. */
 export const MCP_IMAGES_TOO_OLD =

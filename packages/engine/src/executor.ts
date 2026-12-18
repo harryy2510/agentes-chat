@@ -1860,8 +1860,12 @@ async function executeRunInner(
         addRunStep(db, run, "error", { reason: "stand_in_line", message: String(error) }),
       );
     }
-    if (status === "done" && deps.calls && !run.background) {
-      if (await spokenRunEnded(db, run).catch(() => false)) deps.calls.wake?.();
+    // Work asked out loud in a call: its answer is spoken there, and a run that stopped short or waits on a person (a
+    // card, never a park on its computer, its plan or an outage: it is still at its work) says so there.
+    const onPerson = status === "waiting_approval" || (status === "waiting_input" && !outage && !computer && !usage);
+    if ((status !== "waiting_input" || onPerson) && deps.calls && !run.background) {
+      const pause = onPerson ? transcript?.pending?.calls[0]?.toolUseId : undefined;
+      if (await spokenRunEnded(db, run, status, pause).catch(() => false)) deps.calls.wake?.();
     }
     // Done in a thread of its own with nothing waiting there: the thread closes itself, after its last line.
     if (status === "done" && run.replyInThread) await closeDoneTurnThread(db, deps.pubsub, run.id).catch(() => null);
@@ -3815,7 +3819,8 @@ async function executeRunInner(
     if (t.stuck?.endAt === undefined) delete t.stuck;
     if (!run.background && !t.steeredBy) {
       const authority = await runAuthority(db, { ...run, transcript: t as unknown as Record<string, unknown> });
-      if (authority.kind === "unattended") {
+      // Their DM copy of a held answer (`answerOnly`) is theirs to act in too once they write into it.
+      if (authority.kind === "unattended" || (authority.kind === "person" && authority.answerOnly)) {
         t.steeredBy = person.userId;
         if (!person.typed) t.steeredRelayed = true;
       }
@@ -6637,6 +6642,17 @@ async function executeRunInner(
               };
               later(() => addRunStep(db, run, "error", step));
             },
+            // Its CLI refused a call before it ran or reached the bridge: on the trail, or the run's records say nothing.
+            onRefused: ({ by, tool, label, why }) => {
+              const step = {
+                reason: "brain_refused",
+                code: by,
+                tool,
+                ...(label ? { label } : {}),
+                ...(why ? { why } : {}),
+              };
+              later(() => addRunStep(db, run, "error", step));
+            },
             onFile: (path) => {
               const machineId = turnPlan.session?.machineId;
               if (!machineId || !deps.shareFile || run.background) return;
@@ -8409,6 +8425,8 @@ async function thinkOnce(
     onSessionFresh?(): void;
     /** The computer stopped the brain's CLI for its silence (`stalled`): resumed there, or the turn ends. */
     onStalled?(stall: Extract<BrainEvent, { type: "stalled" }>): void;
+    /** Its CLI refused a call of its own before it ran (`refused`). */
+    onRefused?(refused: Extract<BrainEvent, { type: "refused" }>): void;
     /** A failed turn that is the plan's refusal, though the CLI didn't call it a limit. */
     refusedByPlan?(message: string): boolean;
     /** Every event as it comes, before it is read (`turnRecorder`). */
@@ -8462,6 +8480,7 @@ async function thinkOnce(
     else if (event.type === "tool_progress") hooks.onProgress?.(event);
     else if (event.type === "note") hooks.onNote?.(event.text);
     else if (event.type === "stalled") hooks.onStalled?.(event);
+    else if (event.type === "refused") hooks.onRefused?.(event);
     else if (event.type === "tool_call") {
       // Executed elsewhere (a computer brain through the runner bridge, which recorded its steps): shown only.
       if (event.executed) {

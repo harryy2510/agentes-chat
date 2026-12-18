@@ -1,4 +1,4 @@
-import type { PackageCard } from "@agenteschat/tokens/agent-package";
+import type { PackageCard, PackageChoices } from "@agenteschat/tokens/agent-package";
 import { DRIVE_LINK_DEFAULT_MINUTES, type DriveLinkMinutes } from "@agenteschat/tokens/files";
 import { BoundedMap } from "@agenteschat/ui/bounded-map";
 import {
@@ -1431,12 +1431,13 @@ export function usePackageReview(orgId: string, messageId: string, enabled: bool
   });
 }
 
+/** Install (with what the sender chose in the review, `package-choices.ts`) or dismiss a package's card. */
 export function useDecidePackage(orgId: string, messageId: string, digest: string) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (decision: "install" | "decline") =>
-      part(api, "agentPackages").decide(orgId, messageId, decision, digest),
+    mutationFn: ({ decision, choices }: { decision: "install" | "decline"; choices?: PackageChoices }) =>
+      part(api, "agentPackages").decide(orgId, messageId, decision, digest, choices),
     meta: { silent: true },
     onSuccess: ({ channelId, card }) => cacheActionCard(qc, orgId, { channelId, messageId }, card),
   });
@@ -1713,6 +1714,9 @@ function agentPatchOf(input: Partial<AgentInput>, agent: Agent): Partial<Agent> 
   if (input.mediaReplies !== undefined) patch.mediaReplies = input.mediaReplies;
   if (input.voiceId !== undefined) patch.voiceId = input.voiceId;
   if (input.callLook !== undefined) patch.callLook = input.callLook;
+  // Null goes back to the default room: which one that is, the answer says.
+  if (input.cameraScene) patch.cameraScene = input.cameraScene;
+  if (input.shareOffice !== undefined) patch.shareOffice = input.shareOffice;
   if (input.brakes !== undefined) patch.brakes = { ...BRAKES_DEFAULTS, ...agent.brakes, ...input.brakes };
   // Null follows the workspace's level again: which one that is, the answer says.
   if (input.approvalsLevel) {

@@ -378,6 +378,12 @@ export const en = {
       desc: "Open or private.",
       short: "create channels",
     },
+    /** Starting and stopping a call's recording; everyone in the call is told and the video lands in its conversation. */
+    record_calls: {
+      title: "Record calls",
+      desc: "Start and stop a call's recording. Everyone in the call is told, and the video is saved in its conversation.",
+      short: "record calls",
+    },
     /** `@everyone` is this language's word for the mention of everyone (packages/i18n/src/everyone.ts). */
     mention_everyone: {
       title: "Mention everyone",
@@ -589,7 +595,7 @@ export const en = {
     code: {
       ask: "Have a code?",
       title: "Type the code",
-      lead: "On a device where you're signed in, open Your account › Open on another device › Computer.",
+      lead: "On a device where you're signed in, click your name and choose Open on another device\u00a0›\u00a0Computer.",
       label: "Sign-in code",
       invalid: "This code expired or was already used. Make a new one on your other device.",
       tries_one: "Too many tries of a sign-in code. Try again in {{count}} minute.",
@@ -683,7 +689,7 @@ export const en = {
       noPassword: "This account signs in from the agentes.chat app.",
       /** Under "What's your email?" on a server the app runs, in a window on another computer: its owner's way in. */
       ownerElsewhere:
-        "Set up this server on your computer? Open agentes.chat there, go to Your account\u00a0›\u00a0Open on another device\u00a0›\u00a0Computer, and type the code here.",
+        "Set up this server on your computer? There, click your name and choose Open on another device\u00a0›\u00a0Computer, then type the code here.",
       /** An account with no password (made from an outside chat or by a provider), on a server that sends email. */
       noPasswordEmail: "This account has no password yet.",
       noPasswordEmailLead: "I'll email you a code to sign in.",
@@ -2111,6 +2117,7 @@ export const en = {
     routine_paused: "A routine was paused",
     browser_handoff: "An agent needs you in the browser",
     secret_request: "An agent needs a secret from you",
+    call_incoming: "Incoming call",
     waiting: "Something is waiting for you",
     /** Someone's agent uses a phone of the person's: the agent and the phone, then what it does for whom. */
     deviceInUse: "{{agent}} is using {{deviceName}}",
@@ -7369,6 +7376,127 @@ export const en = {
         calm: "Calm",
         natural: "Natural",
         expressive: "Expressive",
+      },
+    },
+    /** Settings › Camera: the room the agent's camera shows in calls, picked from live previews. */
+    camera: {
+      title: "Camera",
+      sub: "The room {{name}} shows on camera in calls.",
+      /** A switch: agents of one channel or team whose rooms are offices sit in one office on camera in calls. */
+      shareOffice: "Share an office with teammates",
+      shareOfficeSub:
+        "When the room is an office, {{name}} sits with teammates in offices too, and they see each other on camera.",
+      /** The rooms' groups in the picker. */
+      kinds: {
+        home: "Home",
+        offices: "Offices",
+        studios: "Studios",
+        cafes: "Cafés and books",
+        moving: "On the move",
+        outside: "Out there",
+        far: "Far away",
+        weather: "Weather and time",
+        "home-gear": "Home: screens and gear",
+        "home-bright": "Home: bright and minimal",
+        "home-cosy": "Home: cosy",
+        "home-small": "Home: small spaces",
+        "home-family": "Home: family and pets",
+        "home-craft": "Home: makers and artists",
+        "home-world": "Home: around the world",
+      },
+      /** Each room's name, under its live preview and in the tile's label. */
+      scenes: {
+        office: "Home office",
+        bedroom: "Bedroom desk at night",
+        lounge: "Lounge",
+        minimal: "Bright minimal room",
+        attic: "Attic in the rain",
+        retro: "Retro den",
+        "night-desk": "Desk by the city at night",
+        jungle: "Room full of plants",
+        gamer: "Gamer bedroom",
+        sunrise: "Bedroom at sunrise",
+        kitchen: "Kitchen table",
+        balcony: "Balcony at night",
+        garden: "Garden office",
+        "office-rain": "Home office, rainy morning",
+        open: "Open office",
+        cowork: "Coworking loft",
+        tidy: "Tidy office",
+        corner: "Corner office",
+        meeting: "Meeting room",
+        support: "Support desk",
+        servers: "Server room",
+        studio: "Studio",
+        design: "Design studio",
+        recording: "Recording studio",
+        painter: "Painter's loft",
+        garage: "Garage workshop",
+        lab: "Lab",
+        greenhouse: "Greenhouse",
+        cafe: "Café",
+        terrace: "Café terrace",
+        diner: "Night diner",
+        teahouse: "Tea house",
+        library: "Library",
+        bookshop: "Bookshop",
+        train: "Train window",
+        subway: "Subway car",
+        boat: "Boat cabin",
+        plane: "Plane window seat",
+        rooftop: "Rooftop at dusk",
+        cabin: "Cabin in the snow",
+        mountain: "Mountain cabin",
+        beach: "Beach hut",
+        treehouse: "Treehouse",
+        desert: "Desert camp at dusk",
+        ski: "Ski lodge",
+        lighthouse: "Lighthouse",
+        observatory: "Observatory",
+        cockpit: "Spaceship cockpit",
+        underwater: "Underwater base",
+        moon: "Moon base",
+        "garden-rain": "Garden office in the rain",
+        "terrace-night": "Café terrace at night",
+        "library-night": "Library at night",
+        "corner-night": "Corner office at night",
+        "train-night": "Train at night",
+        "beach-dawn": "Beach hut at sunrise",
+        "h-rgb": "Triple-monitor RGB rig",
+        "h-dark": "Coder's dark room",
+        "h-trader": "Trading desk at dawn",
+        "h-lab": "Homelab in the spare room",
+        "h-stream": "Streamer corner",
+        "h-ultra": "Ultrawide and split keyboard",
+        "h-scandi": "Scandinavian birch desk",
+        "h-stand": "Standing desk by the window",
+        "h-loft": "Concrete loft",
+        "h-white": "Laptop on a white table",
+        "h-sunlit": "Sunlit loft with skylight",
+        "h-nook": "Armchair reading nook",
+        "h-fire": "Living room with a fireplace",
+        "h-window": "Window seat in the rain",
+        "h-vintage": "Vintage study",
+        "h-cabin": "Cottage desk, aurora outside",
+        "h-student": "Cluttered student desk",
+        "h-studio": "Small-apartment corner",
+        "h-cloffice": "Desk in a closet",
+        "h-stairs": "Desk under the stairs",
+        "h-dorm": "Dorm room with a bunk bed",
+        "h-sofa": "Laptop on the sofa",
+        "h-parent": "Parent's desk with toys",
+        "h-dog": "Desk with the dog's bed",
+        "h-cat": "Cat on the desk",
+        "h-shed": "Shed at the bottom of the garden",
+        "h-music": "Musician's home studio",
+        "h-artist": "Artist's desk",
+        "h-maker": "Maker's bench",
+        "h-tatami": "Tatami room, low desk",
+        "h-riad": "Tiled room off a courtyard",
+        "h-greek": "Whitewashed room by the sea",
+        "h-veranda": "Veranda with a hammock",
+        "h-highrise": "High-rise flat at night",
+        "h-van": "Camper van desk",
       },
     },
     work: {
@@ -16068,6 +16196,13 @@ export const en = {
       appEvents: "The app is missing events",
       appLine: "This server's app",
       eventsLine: "Events",
+      /** The store's search (addendum of 2026-12-17): its suggestions, their groups, the last row, the results. */
+      suggestions: "Suggestions",
+      apps: "Apps",
+      seeResults_one: "See {{count}} result",
+      seeResults_other: "See all {{count}} results",
+      results_one: "{{count}} result for “{{q}}”",
+      results_other: "{{count}} results for “{{q}}”",
     },
     howShort: {
       oneClick: "One click",
@@ -18509,6 +18644,23 @@ export const en = {
         "Only this conversation's own agent joins its call. Call other agents from their own conversations.",
       agentNotMember:
         "{{agentName}} isn't in this channel, and only its owner or an admin can add it. Ask one of them to add it first.",
+      removeForbidden: "Only owners and admins can take someone out of a call.",
+      removeSelf: "To leave the call yourself, press Leave.",
+      muteForbidden: "Only owners and admins can turn off someone else's microphone.",
+      personNotHere: "Only the people in this conversation join its call. Call anyone else from a channel you share.",
+      personNotMember:
+        "{{personName}} isn't in this channel, and only its creator or an admin can add people. Ask one of them to add {{personName}} first.",
+      personSelf: "You're in this call already.",
+      notIn: "Join the call first to record it.",
+      /** Refusals of Record. */
+      recording: {
+        forbidden: "Your role can't record calls. An admin can allow it in Roles.",
+        busy: "Recording can't start right now: too many calls are recording. Try again in a few minutes.",
+        storageUnsupported:
+          "Recording needs file storage that takes direct uploads. An admin can change it in Settings, Storage.",
+        storageFull: "There's no room left in this workspace's files for a recording. Free some space in the Drive.",
+        off: "Call recording isn't turned on here.",
+      },
     },
     /** Linking an outside chat app (ADR 0187). The server's refusals carry no app name, so none is said. */
     surface: {
@@ -21096,7 +21248,7 @@ export const en = {
         messages: "Messages and alerts",
         ringing: "Ringing",
         calls: "Call start and end",
-        people: "Someone joins or leaves a call",
+        people: "Someone joins, leaves or raises their hand in a call",
         mic: "Mute and unmute",
       },
     },
@@ -22651,6 +22803,7 @@ export const en = {
         sendingDm: "Sent a direct message",
         settingStatus: "Updated its status",
         settingReplyStyle: "Adjusted how it replies",
+        settingVoice: "Changed its voice",
         settingCommitLine: "Adjusted the agents' line on commits",
         sendingFeedback: "Asked to send feedback",
         offeringFeedback: "Offered to report a problem",
@@ -22780,6 +22933,7 @@ export const en = {
       sendingDm: "sending a direct message",
       settingStatus: "updating its status",
       settingReplyStyle: "adjusting how it replies",
+      settingVoice: "changing its voice",
       settingCommitLine: "adjusting the agents' line on commits",
       sendingFeedback: "preparing feedback",
       offeringFeedback: "preparing a report",
@@ -22863,6 +23017,8 @@ export const en = {
         "Your messages in #{{channel}} got no answer today. They read as not needing an agent, so {{agent}} stayed quiet. Mention {{agent}} to get an answer.",
       /** The right hand's recap of a call with an agent (ADR 0298): the card under it holds the action items and summary. */
       call_recap: "Call recap: {{name}}",
+      /** The right hand's card for a call's recording (its video, when saved, is under it); also the video file's title. */
+      call_recording: "Call recording: {{name}}",
       /** The right hand, once per call, when the workspace used its voice time for the month (ADR 0298). */
       call_voice_capped:
         "Voice time for this month is used up. Agents in this call still listen, take notes and answer here in the chat. Voice comes back on {{date}}.",
@@ -25664,6 +25820,8 @@ export const en = {
     title: "Agent package",
     install: "Install package",
     review: "Review contents",
+    /** Under the review's title: what the person can do there before installing. */
+    reviewHint: "Uncheck what you don't want and edit the agents before installing.",
     decline: "Dismiss",
     installed: "{{name}} installed",
     declined: "Package dismissed. Nothing was installed.",
@@ -25682,6 +25840,24 @@ export const en = {
     conflict: "The name “{{name}}” is already in use. Nothing was installed.",
     changed: "The package changed. Send it to Lodi again.",
     closed: "This package was already confirmed or dismissed.",
+    /** The review's sections: the package's agents, then its skills, wiki, board, tasks and routines. */
+    agents: "Agents",
+    /** An item's box in the review: an agent, a skill, a page, the board, a task or a routine. */
+    bring: "Include {{name}}",
+    /** The arrow at the end of an item's line in the review: opens its whole text under it. */
+    showText: "Show the text of {{name}}",
+    edit: "Edit",
+    done: "Done",
+    name: "Name",
+    role: "Role",
+    instructions: "Instructions",
+    skillsOf: "Skills: {{names}}",
+    /** A task's line in the review while the board is left out. */
+    withBoard: "Comes with the board",
+    /** A task's line in the review when its agent is left out or it had none. */
+    nobody: "No one assigned",
+    /** A routine's line in the review when the agent it runs on is left out. */
+    onlyWith: "Only with {{name}}",
   },
   publicLink: {
     title: "Public link",
@@ -26207,8 +26383,8 @@ export const en = {
         left_other: "{{count}} things left.",
         /** Someone who doesn't own the workspace, their own first agent with no AI yet. `{{name}}`: the agent's name. */
         noAi: "{{name}} has no AI to think with yet. Connect one so its first delivery can start.",
-        /** `{{where}}`: the sidebar row's own words (`feedback.open`). Only where the server takes feedback. */
-        feedback: "Tell us what's missing in {{where}}, at the bottom of the sidebar.",
+        /** `{{where}}`: the account menu item's own words (`feedback.open`). Only where the server takes feedback. */
+        feedback: "Tell us what's missing in {{where}}, in the menu that opens from your name.",
         /** The first agent's first delivery, the list's first row (`useFirstDelivery`). */
         delivery: {
           done: "{{name}}'s first delivery is ready",
@@ -26265,15 +26441,13 @@ export const en = {
   },
   /** Chat with us: the support chat a server may offer (`AuthConfig.supportChat`). */
   supportChat: {
-    /** The row under the sidebar's list and its entry in the person's menu; also the chat panel's title. */
+    /** Its entry in the person's menu; also the chat panel's title. */
     open: "Chat with us",
     /** The chat's page or who the person is to it didn't load. Followed by "Try again". */
     failed: "The chat didn't open",
   },
-  /** The feedback form behind the Beta mark (ADR 0160): what the person writes goes by email. */
+  /** The feedback form, from the person's menu (ADR 0160): what the person writes goes by email. */
   feedback: {
-    /** The small label at the end of the Send feedback row. */
-    mark: "Beta",
     open: "Send feedback",
     ask: "What was missing, broke or got in your way?",
     goesCloud: "What you write goes by email to the agentes.chat team, who may use an AI assistant to look into it.",
@@ -28259,6 +28433,33 @@ export const en = {
   },
   /** Calls with agents (ADR 0297): voice channels, DM calls, the call stage and its controls. */
   call: {
+    /** The camera's background picker in a call (the person is cut out on their own device). */
+    background: {
+      button: "Background",
+      title: "Background",
+      cameraOff: "It shows when your camera is on.",
+      failed: "This browser can't change your background, so your camera stays as it is. An up-to-date browser can.",
+      choice: {
+        off: "None",
+        "blur-light": "Blur a little",
+        "blur-strong": "Blur a lot",
+        sky: "Day sky",
+        night: "Night sky",
+        dusk: "Dusk",
+        meadow: "Meadow",
+        agents: "Agents",
+        "agents-night": "Agents at night",
+      },
+    },
+    /** An agent's live file on the call's stage, everyone following its cursor, the people in a strip under it. */
+    work: {
+      /** The region's name for a screen reader: the file is "{{title}}", the agent "{{name}}". */
+      label: "{{name}} working in {{title}}",
+      open: "Open the file",
+      /** After Stop on the island: back to following the agent's cursor. */
+      follow: "Follow {{name}}",
+      people: "People in the call",
+    },
     /** The header button in a DM. */
     callName: "Call {{name}}",
     start: "Start a call",
@@ -28269,8 +28470,20 @@ export const en = {
     mute: "Mute",
     cameraOff: "Turn off camera",
     shareOn: "Share your screen",
-    invite: "Invite an agent",
-    inviteNone: "Every agent you can call is already here.",
+    /** The same, with an agent in the call: agents see a shared screen too. */
+    shareWithAgents: "Share your screen, agents in the call see it too",
+    /** The call bar's button: people and agents. */
+    invite: "Invite",
+    inviteTitle: "Invite to the call",
+    inviteNone: "Everyone you can call is already here.",
+    inviteSearch: "Search people and agents",
+    inviteEmpty: "No one matches “{{q}}”",
+    invitePeople: "People",
+    inviteAgents: "Agents",
+    /** Under a person who isn't in the channel: inviting them adds them to it. */
+    inviteJoins: "Not in this channel yet",
+    /** A person's tile while the call rings them. */
+    ringing: "Ringing",
     inProgress: "Call in progress",
     /** A voice channel's card with no call going on, above "Start a call". */
     nobody: "No one is in the call",
@@ -28291,6 +28504,50 @@ export const en = {
     /** An agent's state on its tile. */
     chip: {
       thinking: "Thinking",
+      /** A longer job the agent took on from the call is running. */
+      working: "Working",
+    },
+    /** The call's own page: its header's toggles, the column beside the tiles and who is in the call. */
+    page: {
+      people: "People",
+      chat: "Chat",
+      /** The column beside the call's tiles (its Chat or People). */
+      beside: "Beside the call",
+      fullScreen: "Full screen",
+      /** The sidebar's call panel, and the group of everyone in the call. */
+      inCall: "In the call",
+      hands: "Raised hands",
+      /** After an agent's name in the call's people. */
+      agent: "Agent",
+      /** The last tile on a phone-wide stage, standing for the rest. */
+      more_one: "{{count}} more in the call",
+      more_other: "{{count}} more in the call",
+    },
+    /** The call bar's hand toggle (pressed while raised). */
+    raiseHand: "Raise your hand",
+    /** The small window's button: the call in a window of its own, over other tabs and apps. */
+    popOut: "Pop out",
+    /** The desktop app's floating call window: the app's window back as it was. */
+    backToApp: "Back to the app",
+    /** The loader on my own caption line while my words are being written down. */
+    captionPending: "Writing down what you say",
+    /** The mark on an agent someone stopped from speaking. */
+    quiet: "Stopped from speaking. {{name}} still listens and answers in the chat.",
+    /** A tile's ⋯ and right click. */
+    tile: {
+      actions: "Actions for {{name}}",
+      handRaised: "{{name}} raised a hand",
+      /** The raised hand's mark, with its place in the line of raised hands. */
+      handPlace: "{{name}} raised a hand, number {{place}} in line",
+      lowerHand: "Lower your hand",
+      stopSpeaking: "Stop speaking",
+      letSpeak: "Let speak again",
+      muteForMe: "Mute for me",
+      unmuteForMe: "Unmute for me",
+      /** An owner's or admin's: turns that person's microphone off for everyone; they turn it back on themselves. */
+      muteForAll: "Mute for everyone",
+      mutedForYou: "Muted for you",
+      remove: "Remove from the call",
     },
     /** An agent waiting for its voice to start: never "full" or "unavailable". */
     joiningSoon: "{{name}} will join in a moment",
@@ -28299,9 +28556,16 @@ export const en = {
       "Voice time for this month is used up. {{name}} still listens, takes notes and answers in the chat. Voice comes back on {{date}}.",
     micOff: "Microphone off",
     sharing: "{{name}} is sharing the screen",
+    /** An agent tile's right-click: its camera (its room, drawn on every device) off or on for everyone. */
+    cameraOffFor: "Turn off {{name}}'s camera",
+    cameraOnFor: "Turn on {{name}}'s camera",
+    /** What an agent's camera shows, for screen readers. */
+    cameraOf: "{{name}}'s camera: {{scene}}",
     /** The small marks on someone in the sidebar's roster under a voice channel (their tooltips). */
     roster: {
       hand: "Hand raised",
+      /** A roster row's raised hand, with its place in the line of raised hands. */
+      handPlace: "Hand raised, number {{place}} in line",
       screen: "Sharing their screen",
       camera: "Camera on",
       silenced: "Muted for you",
@@ -28325,7 +28589,12 @@ export const en = {
       idle: "The call ended after 5 quiet minutes.",
       ended: "The call ended.",
       left: "You left the call.",
+      /** This device's seat went to the same person's newer device (one device per person in a call). */
+      moved: "You joined this call on another device.",
+      removed: "You were removed from the call.",
       again: "Call again",
+      /** After `moved`: takes the call back to this device. */
+      joinHere: "Join here",
     },
     problem: {
       micBlocked: "Your microphone is blocked for this site. Allow it in the browser's site settings, then try again.",
@@ -28354,6 +28623,58 @@ export const en = {
     },
     /** Two voices with the same word: "Warm 2". */
     voiceNumbered: "{{word}} {{n}}",
+    /** Said out loud in the call by an agent whose work, asked in the call, stopped on a person or failed. */
+    spoken: {
+      /** Its question to the person, as it wrote it, then where to answer. */
+      question: "{{question}} You can answer in the chat.",
+      approval: "I need your OK in the chat before I go on.",
+      /** A key, a location or a decision it waits on. */
+      input: "I need something from you in the chat before I go on.",
+      failed: "I couldn't finish that. Ask me again in a moment.",
+    },
+    /** The call bar's record button, and the same while it records. */
+    record: "Record",
+    stopRecording: "Stop recording",
+    /** The red mark on the call while it is recorded, for everyone in it. */
+    recording: "Recording",
+    /** Asked the first time a device records a call. */
+    recordConfirm: {
+      title: "Record this call?",
+      body: "Everyone in the call will be notified and see that it's recording. The video is saved in this conversation.",
+      record: "Record",
+    },
+    /** Told to everyone in the call when a recording starts or stops. `{{name}}`: who pressed Record or Stop. */
+    recordToast: {
+      youStarted: "You started recording",
+      started: "{{name}} started recording",
+      youStopped: "You stopped recording",
+      stopped: "{{name}} stopped recording",
+      callEnded: "Recording stopped: the call ended",
+      maxLength: "Recording stopped at the 3-hour limit",
+      /** The recorder never began: only the person who pressed Record hears it. */
+      noStart: "Recording didn't start. Try again in a minute.",
+      recorder: "Recording stopped: the recorder ran into a problem. Press Record to start a new one.",
+      disk: "Recording stopped: the recording server ran out of room. Try again in a few minutes.",
+      /** To someone who joins a call already being recorded. */
+      ongoing: "This call is being recorded",
+    },
+  },
+  /** A call's recording, its card in the conversation once it stops. */
+  callRecording: {
+    title: "Call recording",
+    /** The card's label for screen readers: the call's name. */
+    titleOf: "Recording of {{title}}",
+    saving: "Saving the recording",
+    download: "Download",
+    open: "Open",
+    /** Why it couldn't be saved. */
+    failed: {
+      recorder: "The recorder stopped before the video was saved.",
+      upload: "The video couldn't be uploaded to this workspace's files.",
+      disk: "The recording server ran out of room before the video was saved.",
+      storage: "This workspace's file storage refused the video.",
+      other: "The video couldn't be saved.",
+    },
   },
   /** The recap card posted when a call with an agent ends, and its panel. */
   callRecap: {
@@ -28376,6 +28697,16 @@ export const en = {
     writing: "Writing the recap",
     failed: "The recap couldn't be written",
     readTranscript: "Read the transcript",
+    /** The transcript tab's downloads: plain text, and a spreadsheet's CSV (time, speaker, words). */
+    downloadText: "Download text",
+    downloadCsv: "Download CSV",
+    /** The CSV's header row. */
+    csvTime: "Time",
+    csvSpeaker: "Speaker",
+    csvText: "Words",
+    /** A recording of the call, one row each, with Watch. */
+    recorded: "Recorded",
+    watch: "Watch",
   },
 };
 

@@ -20,10 +20,10 @@ Source: agentes-chat/agentes-chat#1668 at bf97a00650, refreshed onto main 0dc3ba
  create mode 100644 docs/adr/0263-workspace-creation-owner.md
 
 diff --git a/.env.example b/.env.example
-index 6050cc78c7c3443333c3dec4a51ce6ef9f286993..07b83ce6c5545dec58fe0b001a851c80ba3c6338 100644
+index 4ca1473cba91f836078c7abec642ae96212907cd..a5c907083c0d11823e4663622f8f8bf6d616f2d7 100644
 --- a/.env.example
 +++ b/.env.example
-@@ -144,6 +144,10 @@ AGENTES_SECRET=
+@@ -153,6 +153,10 @@ AGENTES_SECRET=
  # Optional.
  # SESSION_IDLE_DAYS=
  
@@ -35,10 +35,10 @@ index 6050cc78c7c3443333c3dec4a51ce6ef9f286993..07b83ce6c5545dec58fe0b001a851c80
  # Optional.
  # OWNER_CLAIM_SHA256=
 diff --git a/SELF_HOSTING.md b/SELF_HOSTING.md
-index 9e24c331b3b611ada8c6a4f7a4abbea24165bb07..11dcabcab7e0d2e94e42807c22e8feae137b141b 100644
+index 32ba2b0497b6b40536537039b6d2aa2a6bbefb64..8e30750c44eb5f3080300283a35174b2e61e9b0d 100644
 --- a/SELF_HOSTING.md
 +++ b/SELF_HOSTING.md
-@@ -943,6 +943,7 @@ ones a self-hosted instance usually touches:
+@@ -972,6 +972,7 @@ ones a self-hosted instance usually touches:
  | `TS_EXTRA_ARGS` | | More `tailscale up` flags. The setup puts `--advertise-tags` here for an OAuth client secret. |
  | `TAILSCALE_FUNNEL` | `false` | `true` opens the instance to the internet at the same address (What needs a public URL). Only `true` or `false`. |
  | `ALLOW_SIGNUP` | `false` | `true` lets anyone create an account. |
@@ -150,7 +150,7 @@ index 0000000000000000000000000000000000000000..48f3a969f75011673bc0496102980bd9
 +- `pinnedOwner` never passes to another account: once the owner deletes theirs, nobody makes new workspaces with `owner` until the setting goes back to `anyone`.
 +- An account that already made workspaces keeps them; the rule only refuses new ones.
 diff --git a/docs/adr/README.md b/docs/adr/README.md
-index 4b8f43ab0538956ad178cd71809a1e8a115d08c8..9bb8a06d5342431c78ef34e360611cb6be7afd01 100644
+index 4f47a01b8eb18abbaf015a63124d2507f1709f2e..f39c4f72309ce7cb6c4240d6b993562992da1025 100644
 --- a/docs/adr/README.md
 +++ b/docs/adr/README.md
 @@ -236,6 +236,7 @@ Short records of decisions that shape the backend. One file per decision, number
@@ -159,13 +159,13 @@ index 4b8f43ab0538956ad178cd71809a1e8a115d08c8..9bb8a06d5342431c78ef34e360611cb6
  | [0262](0262-proxies-for-agents.md) | Proxies for agents: one for the workspace and one per computer (its own wins there), HTTP, HTTPS or SOCKS5 with an optional sign-in, sealed and never returned; before a lent internet ("only" included) and the usual way, with no fallback; set in Settings, on a computer's page or from the chat (`offer_proxy`, the password hidden in every stored copy once saved); a test shows the exit address and country (accepted) |
 +| [0263](0263-workspace-creation-owner.md) | `WORKSPACE_CREATION=owner`: a self-hosted server keeps new workspaces to its pinned owner, others need early access's allowance (amends ADR 0078 §4) |
  | [0264](0264-first-agents-from-the-persons-own-ai.md) | First agents from the person's own AI: the onboarding's prompt asks the AI the person already uses for the three repetitive tasks that take most of their time, each as an agent like a job opening; it sends them through the MCP tool `propose_first_agents` (any access, and the one tool open while the workspace waits for its first plan, which now takes the app's sign-in and personal tokens) or the person pastes its JSON; kept per person (`first_agent_proposals`, normalized: free handles, apps by the catalog, the routine's cron read, a color each), nothing created until one is picked, which makes one agent through the right hand's team card as a template's (its channel or DM, routine, AI, Undo, plan-waiting emails, a checklist row per app to connect); the workspace's empty context becomes the AI's summary (proposed) |
- | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
+ | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps, with optional program installation also available in Folders and tools; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
  | [0268](0268-workspace-first-screen-in-one-read.md) | A workspace's first screen in one read (`GET …/boot`: each part through its own route, seeding the lists' own keys; a list kept from before waits for it on mounting), a return that reads only what shows (everything marked, the shared lists in one read, the open conversations, `me` and the inbox now), a conversation kept current reads only what is new (`after`), a page brings its files' details and approval cards, `/api/app` JSON gzipped, and an app's start step by step in its speed report (accepted) |
 diff --git a/packages/config/src/schema.ts b/packages/config/src/schema.ts
-index e18b03191ae631eee9188b0d64d07626df716dcf..9cd45a2b253e17f2401a6457f8637a265783f33c 100644
+index 5156edc3095f3a01c2061622cd642c971f13072a..1f58d10d21f789a5fd3c3a309e407bcf8f56e50d 100644
 --- a/packages/config/src/schema.ts
 +++ b/packages/config/src/schema.ts
-@@ -295,6 +295,12 @@ export const envVars = {
+@@ -318,6 +318,12 @@ export const envVars = {
        "Days a sign-in lasts without use (at most 400, the longest a browser keeps a cookie); each day it is used starts the count again. 0 = as long as a browser allows: only 400 days with no use at all end it (signing out, a new password, a block or deleting the account still end it at once). Unset: 0 on a self-hosted server, 90 on agentes.chat Cloud.",
      section: "Sign-in",
    },

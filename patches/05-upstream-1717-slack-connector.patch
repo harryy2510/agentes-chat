@@ -160,10 +160,10 @@ index a43b34a7095df2fa539a29580e2e544a05f314b1..2a3ef02a78251d9d3a2fba1a81919839
        });
        await announce(conn.id, input.again ? "reconnected" : "connected", landing);
 diff --git a/apps/mobile/src/features/routines/logic.ts b/apps/mobile/src/features/routines/logic.ts
-index 2494700aab6fd8032bf418250081cb8b4f401766..65b4911e521b1956a9a87de6027bd7cc73abc756 100644
+index c86dee01a57567a0c90c524cd9600e4c6f00c17a..72bc79b05712fb69ce8e53b8c7caef0b3fb6a9a2 100644
 --- a/apps/mobile/src/features/routines/logic.ts
 +++ b/apps/mobile/src/features/routines/logic.ts
-@@ -51,6 +51,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -54,6 +54,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "issue.created",
    "deploy.succeeded",
    "telegram.message",
@@ -264,7 +264,7 @@ index 411fe54da36df6d9e05a8e461d0550dbfbe47769..83f97d8dc5ec62dbab0040022745b731
      const provider = c.req.param("provider") as WebhookProvider;
      if (!WEBHOOK_PROVIDERS.includes(provider)) return c.json({ error: "unknown provider" }, 404);
 diff --git a/apps/server/src/workers.ts b/apps/server/src/workers.ts
-index 6e3b91e65f3f62564899c646981df0e3f668731d..758f7434a1433976ee400cd47eacf435e9af247a 100644
+index eb7bbefddca6c0550516414d742d08c8b92b1344..5b619de11aa61f84705096e42b03a2818bd8d7a8 100644
 --- a/apps/server/src/workers.ts
 +++ b/apps/server/src/workers.ts
 @@ -65,6 +65,7 @@ import {
@@ -275,7 +275,7 @@ index 6e3b91e65f3f62564899c646981df0e3f668731d..758f7434a1433976ee400cd47eacf435
    purgeTelegramUpdates,
    queueApprovalDigests,
    queueSurfaceNudges,
-@@ -654,6 +655,7 @@ export function startWorkers(deps: WorkerDeps) {
+@@ -660,6 +661,7 @@ export function startWorkers(deps: WorkerDeps) {
        bootDelay,
      );
    }
@@ -382,10 +382,10 @@ index 745212cfc89cb704e87cdbc31f7043941e7b365b..1acbdfe15947fc5aa680769251655e12
    );
    const ownFields =
 diff --git a/apps/web/src/pages/RoutinesPage.tsx b/apps/web/src/pages/RoutinesPage.tsx
-index ee17c72db7b29fb25c8e4f58689c9b22e137ab98..c366a77f4a228e97ad324c5cb3a0c55ea725c48f 100644
+index 9fd91b783605a3505ea43f07fae03c80837feb68..30202841fa127cff09a42c70d5b7f3e30486eccf 100644
 --- a/apps/web/src/pages/RoutinesPage.tsx
 +++ b/apps/web/src/pages/RoutinesPage.tsx
-@@ -208,6 +208,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
+@@ -209,6 +209,7 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
    "issue.created",
    "deploy.succeeded",
    "telegram.message",
@@ -394,10 +394,10 @@ index ee17c72db7b29fb25c8e4f58689c9b22e137ab98..c366a77f4a228e97ad324c5cb3a0c55e
  
  /** An email routine whose mailbox needs reconnecting (or whose watch fails, or that MillionSend refused). */
 diff --git a/apps/web/test/fake-api.ts b/apps/web/test/fake-api.ts
-index e855bb1ec63b1c936d94892fc42e17048ef2bd4c..1ae41a388b5d20330ae0d58e5b2669af2e145ddc 100644
+index 3d63b0d647c98e36a0a4eb33e5b6b6bd60dc4e49..b095e913a92f849227134b8648d5707c391cdb55 100644
 --- a/apps/web/test/fake-api.ts
 +++ b/apps/web/test/fake-api.ts
-@@ -4983,6 +4983,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
+@@ -4987,6 +4987,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
          log("connectors.completeOAuth", orgId, input);
          throw new Error("the web app finishes OAuth in the callback");
        },
@@ -445,22 +445,22 @@ index 0000000000000000000000000000000000000000..4b0f24289fa56118febb70a6a3164231
 +6. **Not built**: channel history beyond what mentions the bot, files, reactions, editing, Socket Mode, a Slack app
 +   installed through OAuth by the server (one-tap), the name of a sender (events carry only the user id).
 diff --git a/docs/adr/README.md b/docs/adr/README.md
-index d4561f87515e37b143c885fbdd571541519fea58..4c9ced2d71527a839e172fa7e730e9ff14db4fcf 100644
+index 19e1a5304a928350e222997d53db0e7309dad3b4..4f47a01b8eb18abbaf015a63124d2507f1709f2e 100644
 --- a/docs/adr/README.md
 +++ b/docs/adr/README.md
 @@ -239,6 +239,7 @@ Short records of decisions that shape the backend. One file per decision, number
  | [0264](0264-first-agents-from-the-persons-own-ai.md) | First agents from the person's own AI: the onboarding's prompt asks the AI the person already uses for the three repetitive tasks that take most of their time, each as an agent like a job opening; it sends them through the MCP tool `propose_first_agents` (any access, and the one tool open while the workspace waits for its first plan, which now takes the app's sign-in and personal tokens) or the person pastes its JSON; kept per person (`first_agent_proposals`, normalized: free handles, apps by the catalog, the routine's cron read, a color each), nothing created until one is picked, which makes one agent through the right hand's team card as a template's (its channel or DM, routine, AI, Undo, plan-waiting emails, a checklist row per app to connect); the workspace's empty context becomes the AI's summary (proposed) |
- | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
+ | [0265](0265-desktop-one-window.md) | The desktop app in one window: the welcome window, Preferences and the offer/permissions sheets become a local app layer in the main window (as the cover), `Cmd+,` opens This Mac's settings in every state; the first run signs in first; running here in three steps, with optional program installation also available in Folders and tools; the phone and the team reach it through the Tailscale the person installs (guided, HTTPS serve) or an address of their own (a tunnel here, checked by the server's `here-id`), nothing bundled; the computer that runs the server opens it at loopback; the essentials on by default and said when they fall; Local Network asked only with an Android (proposed, in progress) |
  | [0268](0268-workspace-first-screen-in-one-read.md) | A workspace's first screen in one read (`GET …/boot`: each part through its own route, seeding the lists' own keys; a list kept from before waits for it on mounting), a return that reads only what shows (everything marked, the shared lists in one read, the open conversations, `me` and the inbox now), a conversation kept current reads only what is new (`after`), a page brings its files' details and approval cards, `/api/app` JSON gzipped, and an app's start step by step in its speed report (accepted) |
 +| [0269](0269-slack-app-connector.md) | A Slack app of the workspace's own on Telegram's path: a `native` `slack-app` entry (bot token and signing secret), Events API calls to one signed address, direct messages and mentions kept in `slack_messages` and firing `slack.message` routines, tools to list channels, read what was kept and send (proposed) |
  | [0273](0273-requests-read-by-what-matters-to-decide.md) | Requests read by what matters to decide: an approval's title is its action with its object ("Update the description of PR #128"), then where it acts, the agent's why in three lines, the one true warning (production only from the action or an environment value), the text it will write, Approve and Refuse; the rest a step away ("See all", the inbox's own read, the phone's pushed request and details screens); a decided card shrinks; nothing counts down on any request (a row says when it came, its details "Valid until"); a secret's card is its title, the field and one line "Save to the Vault for <agent>"; in a conversation a request has one time, folds once decided and is its message's bubble in the bubbles look; one anatomy for every kind, an event proposal too: a quiet first line with its kind, the title, where and why, Details, and the decision side by side, the main action on the right in the agent's tone (accepted) |
  | [0274](0274-product-analytics.md) | Product analytics, apart from the usage report (`TELEMETRY`): one tracker of our own for the web and the phone (`@agenteschat/analytics`: views by route template, closed-list events, durations, visits coming back, identify), whose calls go to this server (`POST /api/app/t/<call>`), which checks them and alone forwards them, with the visitor's address and agent, to one collector (`ANALYTICS_API_URL`; the workspaces' own events from the outbox as a Segment-shaped batch); no analytics code of anyone else's in the apps; cookies on a parent domain shared with a website (`ANALYTICS_COOKIE_DOMAIN`); off unless the operator sets the collector; on by default for each person, said once in the onboarding's first step and switched in Settings › Your account (`users.product_analytics`, every device); `identify` carries the account id, e-mail and language from the session, never a name (accepted) |
  | [0276](0276-canvas-screens.md) | Screens on a canvas: `add_html` asks the agent's own browser for the layout (the runner's `browser.layout`, protocol 106: an isolated, offline context with the fonts and pictures sent, a page script reading back boxes, texts with the browser's line breaks and "…", pictures and SVGs) and places the canvas's own pieces in one group that keeps the markup (`CanvasScreen`, the source an asset never served) and each piece's element (`src`); `edit_html` changes the source by exact replacements and lays it out again in place, with people's words and colors written in first; `capture_page` puts the agent's tab on as a screen (`browser.snapshot`); `read_canvas` shows a screen as one line and `{screen}` its markup; moving or resizing a piece by hand ends the screen, moving it whole keeps it; the server's layout stays where there is no browser and gains ellipsis, line clamping and clipping (proposed) |
 diff --git a/packages/client/src/api/client.ts b/packages/client/src/api/client.ts
-index 681066f503f7fd0b6bdbcc6aa556e3e2000422db..cae28bd4ffb032ef29cbeef09999753a357a6a2c 100644
+index 202608e9e658967906d18d2b3c9e8b41f0853c2e..1eff73b8b1aae9611973a181452124153172c275 100644
 --- a/packages/client/src/api/client.ts
 +++ b/packages/client/src/api/client.ts
-@@ -1401,7 +1401,14 @@ export interface ApiClient {
+@@ -1407,7 +1407,14 @@ export interface ApiClient {
       */
      connectWithKey(
        orgId: string,
@@ -476,7 +476,7 @@ index 681066f503f7fd0b6bdbcc6aa556e3e2000422db..cae28bd4ffb032ef29cbeef09999753a
      ): Promise<Connection>;
      /**
       * Returns the provider URL to open; the server redirects back to `returnTo`. `personal`: the person's own.
-@@ -1423,6 +1430,8 @@ export interface ApiClient {
+@@ -1429,6 +1436,8 @@ export interface ApiClient {
      relayArm(orgId: string, pendingId: string): Promise<void>;
      /** The workspace's Composio calls this month and its cap (any member). */
      composioUsage(orgId: string): Promise<ComposioUsage>;
@@ -486,10 +486,10 @@ index 681066f503f7fd0b6bdbcc6aa556e3e2000422db..cae28bd4ffb032ef29cbeef09999753a
       * The phone app (`returnTo: APP_OAUTH_RETURN`) or the desktop app's window (`desktop:` + a path) finishes an
       * authorization it started with the `state` and `code` the callback handed back to it. `returnTo`: the path
 diff --git a/packages/client/src/api/http-client.ts b/packages/client/src/api/http-client.ts
-index 86b29527470fde24b965e63faa7fa56a72216e2a..dbed8339c852edf5d5fe42d579142863e26a8eb0 100644
+index 4d485854ea3909c355a730f74911fabb09740f70..95ee6a0c6f8679e6c3ca129c4ae7b890b59ddfcf 100644
 --- a/packages/client/src/api/http-client.ts
 +++ b/packages/client/src/api/http-client.ts
-@@ -1456,6 +1456,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
+@@ -1461,6 +1461,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
        relayArm: (orgId, pendingId) =>
          request<void>(`${org(orgId)}/connectors/oauth/relay-arm`, { json: { pendingId } }),
        composioUsage: (orgId) => request<ComposioUsage>(`${org(orgId)}/usage/composio`),
@@ -501,7 +501,7 @@ index 86b29527470fde24b965e63faa7fa56a72216e2a..dbed8339c852edf5d5fe42d579142863
          request<{ connectionId: string; connector: string; outcome?: ConnectOutcome; returnTo?: string }>(
            `${org(orgId)}/connectors/oauth/complete`,
 diff --git a/packages/client/src/api/keys.ts b/packages/client/src/api/keys.ts
-index 6b438736329708d0250cf216c17d5cde29b7b567..e4433f89bc00a5aaa3b20cd1e0fb2f11398770c8 100644
+index a7a6c370db2727e6eab11145cbffba3781b955b9..0042c3bd3088ccc08cca97c449b4edc6c56aff60 100644
 --- a/packages/client/src/api/keys.ts
 +++ b/packages/client/src/api/keys.ts
 @@ -116,6 +116,7 @@ export const keys = {
@@ -513,10 +513,10 @@ index 6b438736329708d0250cf216c17d5cde29b7b567..e4433f89bc00a5aaa3b20cd1e0fb2f11
    /** The usage views; an agent's sits under it, so one invalidation refreshes both. */
    planUsage: (orgId: string) => ["org", orgId, "plan-usage"] as const,
 diff --git a/packages/client/src/api/queries.ts b/packages/client/src/api/queries.ts
-index a0601cdd7964b2bdd4dddb9e122b758401b98889..39fc642803e8d8fa8a3e58e931af3be2300f9638 100644
+index e26ebb8b7e5bf23eafc69073730e49c4dbf4405c..6c29ce7aba520df5351a0c44337592eb313e87d2 100644
 --- a/packages/client/src/api/queries.ts
 +++ b/packages/client/src/api/queries.ts
-@@ -3901,6 +3901,7 @@ export function useConnectWithKey(orgId: string) {
+@@ -3905,6 +3905,7 @@ export function useConnectWithKey(orgId: string) {
        label?: string;
        personal?: boolean;
        serverUrl?: string;
@@ -524,7 +524,7 @@ index a0601cdd7964b2bdd4dddb9e122b758401b98889..39fc642803e8d8fa8a3e58e931af3be2
      }) => api.connectors.connectWithKey(orgId, input),
      // A new connection is every agent's: their access trees change too, and so do the repositories GitHub reaches.
      onSuccess: () =>
-@@ -5010,6 +5011,17 @@ export const useComposioUsage = (orgId: string, enabled = true) => {
+@@ -5014,6 +5015,17 @@ export const useComposioUsage = (orgId: string, enabled = true) => {
    });
  };
  
@@ -543,10 +543,10 @@ index a0601cdd7964b2bdd4dddb9e122b758401b98889..39fc642803e8d8fa8a3e58e931af3be2
  export function useAudit(orgId: string, query: AuditQuery, enabled = true) {
    const api = useApi();
 diff --git a/packages/client/src/api/types.ts b/packages/client/src/api/types.ts
-index 0a3e85cee82ec77228850439a3af58251eb73f61..745533d4528d274d24b59a061a19be364bbf03d5 100644
+index 14cd825ca1239615d6fee040912a9ac1f1e63ed8..6e9b77192518cd4bf8147ae238ec5cf554ea1768 100644
 --- a/packages/client/src/api/types.ts
 +++ b/packages/client/src/api/types.ts
-@@ -5278,7 +5278,8 @@ export type RoutineEvent =
+@@ -5299,7 +5299,8 @@ export type RoutineEvent =
    | "github.pr_closed"
    | "issue.created"
    | "deploy.succeeded"
@@ -584,7 +584,7 @@ index 0000000000000000000000000000000000000000..f1f7ae7a25b56e1029858e56a3361398
 +CREATE INDEX IF NOT EXISTS "slack_messages_received_at_index" ON "slack_messages" USING btree ("received_at");
 \ No newline at end of file
 diff --git a/packages/db/migrations/meta/_journal.json b/packages/db/migrations/meta/_journal.json
-index 439e8ec20335ed8258af2d7fa449c9cdf1f7feea..3a5610f6cbc5355a9358e3c1e782c67f73a218cb 100644
+index 99b67278a927627eea9b0df7c014285c7f2d9a63..7a9055882671c1ad9f92b41d6a832ad65b4b86f4 100644
 --- a/packages/db/migrations/meta/_journal.json
 +++ b/packages/db/migrations/meta/_journal.json
 @@ -2749,33 +2749,40 @@
@@ -708,7 +708,7 @@ index 8617abe109ce904f4fafff41ec812c6af0ab86e4..6ed609f3e1fc29f780234042110c9b00
  
  /** Our scope string for a connector scope, as stored in `agent_scopes`: `github:pr.merge`. */
 diff --git a/packages/engine/src/connectors/connections.ts b/packages/engine/src/connectors/connections.ts
-index 88fa0cd8b37dd0e618e911cac245cb6e031382cd..c9015339c13fb65ce64282fc2d250422fd3fdc3e 100644
+index 3f15018ca9416f9cc792ee88692bda51159b3954..11c7e58036cc1abc89e2e2e6c43d329c3e8a9627 100644
 --- a/packages/engine/src/connectors/connections.ts
 +++ b/packages/engine/src/connectors/connections.ts
 @@ -215,6 +215,8 @@ export interface ConnectionSecret {
@@ -720,7 +720,7 @@ index 88fa0cd8b37dd0e618e911cac245cb6e031382cd..c9015339c13fb65ce64282fc2d250422
  }
  
  export interface ConnectorDeps {
-@@ -468,14 +470,23 @@ export async function createApiKeyConnection(
+@@ -482,14 +484,23 @@ export async function createApiKeyConnection(
    deps: ConnectorDeps,
    actorId: string,
    orgId: string,
@@ -1364,10 +1364,10 @@ index 2e2369ae3ae42b57aae62975e1be9d05c681d58d..676e114128b57f62aa5b3d2916ba94ad
    threads: ["threads.com", "threads.net"],
    tiktok: ["tiktok.com"],
 diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
-index d7084357e1b9ab93b1b95a473c53a7fdf4ff3915..592142f4d6d99e111444ffbf57269041b33bfc73 100644
+index 8f00e1f5f4c93e4a6e1950c50debc196bb3d16fa..8ac6eb3bbe2a9d140f0ff188586f76b6f94e4bd2 100644
 --- a/packages/engine/src/index.ts
 +++ b/packages/engine/src/index.ts
-@@ -109,6 +109,7 @@ export * from "./connectors/listing";
+@@ -113,6 +113,7 @@ export * from "./connectors/listing";
  export * from "./connectors/mcp";
  export * from "./connectors/native";
  export * from "./connectors/native/media";
@@ -1388,10 +1388,10 @@ index 7ad74b39f79ac18f3b3e98d09a6cb38940cbf24f..7de779a6028b6c35553ec04fb70e0d31
  
  /** Whether outside text fed a routine's run (`RoutineBrief.inbound`). */
 diff --git a/packages/engine/src/routines.ts b/packages/engine/src/routines.ts
-index d9acda598c1f0764bf7f4cd0d9e0d20945a9ea16..e485f0fe9de3e91f075ff95999830f2e5f64a1d5 100644
+index 80b2a866b7ec58b8bd85e8bc1f19d9a2f2e82033..ea5ed34b0e923a85c0c8ac97f946d0d3ea6f06f6 100644
 --- a/packages/engine/src/routines.ts
 +++ b/packages/engine/src/routines.ts
-@@ -191,6 +191,8 @@ export const ROUTINE_EVENTS = [
+@@ -205,6 +205,8 @@ export const ROUTINE_EVENTS = [
    "webhook.received",
    /** A message to the workspace's Telegram bot: a private chat with it, or one that mentions or answers it (ADR 0170). */
    "telegram.message",
@@ -1413,10 +1413,10 @@ index 2b94c49e57ea6791441aee8a03e99b29ce74912e..6de12ee1711f77ad9f45a218b45fd951
  
  /** The zone a routine's times are read in (schedules and one-offs have their own). */
 diff --git a/packages/engine/src/workspace-reset.ts b/packages/engine/src/workspace-reset.ts
-index 3f96fde163d32ca6175420b397653bfb5959735c..118c8e2138435834c123b166ceee3e57b85d666a 100644
+index 1ab205a6e0ade57139a1c507c74bab657431cadd..6cb19416dec2f59e6d74e8cf0871f99038fd6431 100644
 --- a/packages/engine/src/workspace-reset.ts
 +++ b/packages/engine/src/workspace-reset.ts
-@@ -255,6 +255,7 @@ export const RESET_ERASES = [
+@@ -257,6 +257,7 @@ export const RESET_ERASES = [
    "skill_files",
    "skill_uses",
    "skills",
@@ -1671,10 +1671,10 @@ index 0000000000000000000000000000000000000000..9d8f027f0918f152cb075b1a570bc71c
 +  expect(m.features.agent_view.suggested_prompts.length).toBeLessThanOrEqual(4);
 +});
 diff --git a/packages/i18n/src/en.ts b/packages/i18n/src/en.ts
-index d0c6e417f7cfb140c0fc3b89d7ef37ddcb911774..795d83910d0aa93ceb818845f021cd98815b3a40 100644
+index 8a512eaa9c8d27b494f222f93505dc0606968ad6..35c7078c28c4b0c0d73776934158508968b1b456 100644
 --- a/packages/i18n/src/en.ts
 +++ b/packages/i18n/src/en.ts
-@@ -9994,6 +9994,14 @@ export const en = {
+@@ -10169,6 +10169,14 @@ export const en = {
        description:
          "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first.",
      },
@@ -1689,7 +1689,7 @@ index d0c6e417f7cfb140c0fc3b89d7ef37ddcb911774..795d83910d0aa93ceb818845f021cd98
      telegram_messages_read: {
        label: "Read messages",
        description: "List the bot's chats and read what people wrote to it or where it is.",
-@@ -10936,6 +10944,7 @@ export const en = {
+@@ -11111,6 +11119,7 @@ export const en = {
        "issue.created": "Task created in agentes",
        "deploy.succeeded": "Deploy finished",
        "telegram.message": "Message to the Telegram bot",
@@ -1697,7 +1697,7 @@ index d0c6e417f7cfb140c0fc3b89d7ef37ddcb911774..795d83910d0aa93ceb818845f021cd98
      },
      when: { event: "When: {{event}}" },
      /** A GitHub pull request routine's filters, under its event in the form. */
-@@ -16338,6 +16347,10 @@ export const en = {
+@@ -16658,6 +16667,10 @@ export const en = {
          ask: "Sending messages always asks for your approval",
        },
        database: { "1": "See the tables", "2": "Query the data to answer", "3": "Never changes anything" },
@@ -1708,7 +1708,7 @@ index d0c6e417f7cfb140c0fc3b89d7ef37ddcb911774..795d83910d0aa93ceb818845f021cd98
        telegram: {
          "1": "Read what people write to the bot",
          "2": "Send messages and files as the bot",
-@@ -16563,6 +16576,7 @@ export const en = {
+@@ -16883,6 +16896,7 @@ export const en = {
        pinterest: "Pinterest pins, boards and analytics.",
        reddit: "Reddit posts, comments and communities.",
        whatsapp: "WhatsApp Business messages and templates.",
@@ -1716,7 +1716,7 @@ index d0c6e417f7cfb140c0fc3b89d7ef37ddcb911774..795d83910d0aa93ceb818845f021cd98
        telegram: "A Telegram bot of yours: its chats, groups and channels.",
        x: "Posts on your X account: write, read mentions and search.",
        threads: "Posts and replies on your Threads account.",
-@@ -17919,6 +17933,14 @@ export const en = {
+@@ -18239,6 +18253,14 @@ export const en = {
        steps:
          "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project.",
      },
@@ -1732,10 +1732,10 @@ index d0c6e417f7cfb140c0fc3b89d7ef37ddcb911774..795d83910d0aa93ceb818845f021cd98
        token: "Bot token",
        steps:
 diff --git a/packages/i18n/src/locales/de.json b/packages/i18n/src/locales/de.json
-index f5c61ee5006a0c5323a22cfb3c7c28ff54fef525..0dcc93a338501fa9a1302c740cca7bea4733a07a 100644
+index 2e75539728a9146cf56a74eac32db0c878b80373..7eb18c762338a7f05cf40ba7b03726d419f21440 100644
 --- a/packages/i18n/src/locales/de.json
 +++ b/packages/i18n/src/locales/de.json
-@@ -8984,6 +8984,14 @@
+@@ -9142,6 +9142,14 @@
        "label": "Branches pushen (git push)",
        "description": "Commits auf Branches agentes/{agent}/… pushen: nie auf den Standard-Branch, kein Force-Push, keine Tags. Branches löschen und auf den Branch einer anderen Person pushen fragt zuerst nach Freigabe."
      },
@@ -1750,7 +1750,7 @@ index f5c61ee5006a0c5323a22cfb3c7c28ff54fef525..0dcc93a338501fa9a1302c740cca7bea
      "telegram_messages_read": {
        "label": "Nachrichten lesen",
        "description": "Die Chats des Bots auflisten und lesen, was Leute ihm oder dort geschrieben haben, wo er ist."
-@@ -9920,6 +9928,9 @@
+@@ -10078,6 +10086,9 @@
        },
        "telegram": {
          "message": "Nachricht an den Telegram-Bot"
@@ -1760,7 +1760,7 @@ index f5c61ee5006a0c5323a22cfb3c7c28ff54fef525..0dcc93a338501fa9a1302c740cca7bea
        }
      },
      "when": {
-@@ -15266,6 +15277,10 @@
+@@ -15538,6 +15549,10 @@
          "2": "Daten abfragen, um zu antworten",
          "3": "Ändert nie etwas"
        },
@@ -1771,7 +1771,7 @@ index f5c61ee5006a0c5323a22cfb3c7c28ff54fef525..0dcc93a338501fa9a1302c740cca7bea
        "telegram": {
          "1": "Lesen, was Leute dem Bot schreiben",
          "2": "Nachrichten und Dateien als Bot senden",
-@@ -15545,6 +15560,7 @@
+@@ -15817,6 +15832,7 @@
        "pinterest": "Pins, Pinnwände und Statistiken auf Pinterest.",
        "reddit": "Beiträge, Kommentare und Communitys auf Reddit.",
        "whatsapp": "Nachrichten und Vorlagen von WhatsApp Business.",
@@ -1779,7 +1779,7 @@ index f5c61ee5006a0c5323a22cfb3c7c28ff54fef525..0dcc93a338501fa9a1302c740cca7bea
        "telegram": "Ein eigener Telegram-Bot: seine Chats, Gruppen und Kanäle.",
        "x": "Beiträge auf deinem X-Konto: schreiben, Erwähnungen lesen und suchen.",
        "threads": "Beiträge und Antworten auf deinem Threads-Konto.",
-@@ -16824,6 +16840,13 @@
+@@ -17096,6 +17112,13 @@
        "token": "API-Token",
        "steps": "Öffne in Clarity dein Projekt, dann Settings › Data Export, und wähle Generate new API token. Kopiere das Token und füge es hier ein. Jedes Token liest ein Projekt. Clarity erlaubt 10 Abrufe pro Tag und Projekt."
      },
@@ -1794,10 +1794,10 @@ index f5c61ee5006a0c5323a22cfb3c7c28ff54fef525..0dcc93a338501fa9a1302c740cca7bea
        "token": "Bot-Token",
        "steps": "Öffne in Telegram @BotFather, sende /newbot, wähle einen Namen und einen Benutzernamen, der auf „bot“ endet, und füge hier das Token ein, das er dir gibt. Um eine Gruppe zu lesen, füge den Bot hinzu. Um in einem Kanal zu posten, mach ihn dort zum Admin."
 diff --git a/packages/i18n/src/locales/de.source.json b/packages/i18n/src/locales/de.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/de.source.json
 +++ b/packages/i18n/src/locales/de.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -1816,7 +1816,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -1826,7 +1826,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -1839,7 +1839,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -1849,7 +1849,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -1872,10 +1872,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/es.json b/packages/i18n/src/locales/es.json
-index 87b271c1e862cc82ec04151923fcdf00b243545a..e52ce5a456bdfa5faede32a746e6a95e09d6ae63 100644
+index db382c02ea42373e498befbc141318f4dbf39884..3fe8768ab602d0c8e0910cc3b52533a1d3ed69f1 100644
 --- a/packages/i18n/src/locales/es.json
 +++ b/packages/i18n/src/locales/es.json
-@@ -9248,6 +9248,14 @@
+@@ -9409,6 +9409,14 @@
        "label": "Hacer push de ramas (git push)",
        "description": "Hacer push de commits a ramas agentes/{agent}/…: nunca a la rama principal, sin force push, sin tags. Borrar ramas y hacer push a la rama de otra persona piden aprobación antes."
      },
@@ -1890,7 +1890,7 @@ index 87b271c1e862cc82ec04151923fcdf00b243545a..e52ce5a456bdfa5faede32a746e6a95e
      "telegram_messages_read": {
        "label": "Leer mensajes",
        "description": "Listar los chats del bot y leer lo que la gente le escribió o donde está."
-@@ -10208,6 +10216,9 @@
+@@ -10369,6 +10377,9 @@
        },
        "telegram": {
          "message": "Mensaje al bot de Telegram"
@@ -1900,7 +1900,7 @@ index 87b271c1e862cc82ec04151923fcdf00b243545a..e52ce5a456bdfa5faede32a746e6a95e
        }
      },
      "when": {
-@@ -15735,6 +15746,10 @@
+@@ -16012,6 +16023,10 @@
          "2": "Consultar los datos para responder",
          "3": "Nunca cambia nada"
        },
@@ -1911,7 +1911,7 @@ index 87b271c1e862cc82ec04151923fcdf00b243545a..e52ce5a456bdfa5faede32a746e6a95e
        "telegram": {
          "1": "Leer lo que la gente le escribe al bot",
          "2": "Enviar mensajes y archivos como el bot",
-@@ -16018,6 +16033,7 @@
+@@ -16295,6 +16310,7 @@
        "pinterest": "Pines, tableros y estadísticas de Pinterest.",
        "reddit": "Publicaciones, comentarios y comunidades de Reddit.",
        "whatsapp": "Mensajes y plantillas de WhatsApp Business.",
@@ -1919,7 +1919,7 @@ index 87b271c1e862cc82ec04151923fcdf00b243545a..e52ce5a456bdfa5faede32a746e6a95e
        "telegram": "Un bot tuyo de Telegram: sus chats, grupos y canales.",
        "x": "Publicaciones en tu cuenta de X: escribir, leer menciones y buscar.",
        "threads": "Publicaciones y respuestas en tu cuenta de Threads.",
-@@ -17317,6 +17333,13 @@
+@@ -17594,6 +17610,13 @@
        "token": "Token de API",
        "steps": "En Clarity, abre tu proyecto, ve a Settings › Data Export y elige Generate new API token. Copia el token y pégalo aquí. Cada token lee un proyecto. Clarity permite 10 lecturas al día por proyecto."
      },
@@ -1934,10 +1934,10 @@ index 87b271c1e862cc82ec04151923fcdf00b243545a..e52ce5a456bdfa5faede32a746e6a95e
        "token": "Token del bot",
        "steps": "En Telegram, abre @BotFather, envía /newbot, elige un nombre y un usuario que termine en «bot» y pega aquí el token que te dé. Para leer un grupo, añade el bot. Para publicar en un canal, hazlo admin allí."
 diff --git a/packages/i18n/src/locales/es.source.json b/packages/i18n/src/locales/es.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/es.source.json
 +++ b/packages/i18n/src/locales/es.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -1956,7 +1956,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -1966,7 +1966,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -1979,7 +1979,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -1989,7 +1989,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2012,10 +2012,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/fr.json b/packages/i18n/src/locales/fr.json
-index 1f3b513146e1c0da531abf027dfe3c479e7b1f3d..416056a03341d8f7337fed78820752538e57e63a 100644
+index c7af224bb9446abddfaf4dbda69b6f0192d23bda..ba77885354711401793caea62d88629c7fc020db 100644
 --- a/packages/i18n/src/locales/fr.json
 +++ b/packages/i18n/src/locales/fr.json
-@@ -9297,6 +9297,14 @@
+@@ -9458,6 +9458,14 @@
        "label": "Pousser des branches (git push)",
        "description": "Pousser des commits sur les branches agentes/{agent}/… : jamais sur la branche par défaut, pas de force push, pas de tags. Supprimer des branches et pousser sur la branche de quelqu'un d'autre demandent d'abord une approbation."
      },
@@ -2030,7 +2030,7 @@ index 1f3b513146e1c0da531abf027dfe3c479e7b1f3d..416056a03341d8f7337fed7882075253
      "telegram_messages_read": {
        "label": "Lire les messages",
        "description": "Lister les discussions du bot et lire ce qu'on lui a écrit ou là où il se trouve."
-@@ -10257,6 +10265,9 @@
+@@ -10418,6 +10426,9 @@
        },
        "telegram": {
          "message": "Message au bot Telegram"
@@ -2040,7 +2040,7 @@ index 1f3b513146e1c0da531abf027dfe3c479e7b1f3d..416056a03341d8f7337fed7882075253
        }
      },
      "when": {
-@@ -15810,6 +15821,10 @@
+@@ -16087,6 +16098,10 @@
          "2": "Interroger les données pour répondre",
          "3": "Ne modifie jamais rien"
        },
@@ -2051,7 +2051,7 @@ index 1f3b513146e1c0da531abf027dfe3c479e7b1f3d..416056a03341d8f7337fed7882075253
        "telegram": {
          "1": "Lire ce qu'on écrit au bot",
          "2": "Envoyer des messages et des fichiers en tant que bot",
-@@ -16093,6 +16108,7 @@
+@@ -16370,6 +16385,7 @@
        "pinterest": "Épingles, tableaux et statistiques Pinterest.",
        "reddit": "Publications, commentaires et communautés Reddit.",
        "whatsapp": "Messages et modèles WhatsApp Business.",
@@ -2059,7 +2059,7 @@ index 1f3b513146e1c0da531abf027dfe3c479e7b1f3d..416056a03341d8f7337fed7882075253
        "telegram": "Un bot Telegram à vous : ses discussions, groupes et canaux.",
        "x": "Les posts de votre compte X : écrire, lire les mentions et chercher.",
        "threads": "Les posts et réponses de votre compte Threads.",
-@@ -17392,6 +17408,13 @@
+@@ -17669,6 +17685,13 @@
        "token": "Jeton d’API",
        "steps": "Dans Clarity, ouvrez votre projet, puis Settings › Data Export, et choisissez Generate new API token. Copiez le jeton et collez-le ici. Chaque jeton lit un projet. Clarity autorise 10 lectures par jour et par projet."
      },
@@ -2074,10 +2074,10 @@ index 1f3b513146e1c0da531abf027dfe3c479e7b1f3d..416056a03341d8f7337fed7882075253
        "token": "Jeton du bot",
        "steps": "Dans Telegram, ouvrez @BotFather, envoyez /newbot, choisissez un nom et un identifiant qui finit par « bot », puis collez ici le jeton qu'il vous donne. Pour lire un groupe, ajoutez-y le bot. Pour publier dans un canal, faites-en un admin."
 diff --git a/packages/i18n/src/locales/fr.source.json b/packages/i18n/src/locales/fr.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/fr.source.json
 +++ b/packages/i18n/src/locales/fr.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2096,7 +2096,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2106,7 +2106,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2119,7 +2119,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2129,7 +2129,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2152,10 +2152,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/id.json b/packages/i18n/src/locales/id.json
-index a526b839f6a99bba43690fe7e996cc6514b27c62..b0645ac6f37a650a5ebbce5ae0652a1367c24d2e 100644
+index e5c0db416de8365437db9b521b11b31193080196..a9bce6e41dda1cfd9f0a9da0a06c94e38550b5c7 100644
 --- a/packages/i18n/src/locales/id.json
 +++ b/packages/i18n/src/locales/id.json
-@@ -8665,6 +8665,14 @@
+@@ -8820,6 +8820,14 @@
        "label": "Push branch (git push)",
        "description": "Push commit ke branch agentes/{agent}/…: tidak pernah ke branch default, tanpa force push, tanpa tag. Menghapus branch dan push ke branch orang lain minta persetujuan dulu."
      },
@@ -2170,7 +2170,7 @@ index a526b839f6a99bba43690fe7e996cc6514b27c62..b0645ac6f37a650a5ebbce5ae0652a13
      "telegram_messages_read": {
        "label": "Baca pesan",
        "description": "Daftar obrolan bot dan baca apa yang orang tulis kepadanya atau di tempat ia berada."
-@@ -9593,6 +9601,9 @@
+@@ -9748,6 +9756,9 @@
        },
        "telegram": {
          "message": "Pesan ke bot Telegram"
@@ -2180,7 +2180,7 @@ index a526b839f6a99bba43690fe7e996cc6514b27c62..b0645ac6f37a650a5ebbce5ae0652a13
        }
      },
      "when": {
-@@ -14720,6 +14731,10 @@
+@@ -14987,6 +14998,10 @@
          "2": "Menjalankan query ke data untuk menjawab",
          "3": "Tidak pernah mengubah apa pun"
        },
@@ -2191,7 +2191,7 @@ index a526b839f6a99bba43690fe7e996cc6514b27c62..b0645ac6f37a650a5ebbce5ae0652a13
        "telegram": {
          "1": "Baca apa yang orang tulis ke bot",
          "2": "Kirim pesan dan file sebagai bot",
-@@ -14995,6 +15010,7 @@
+@@ -15262,6 +15277,7 @@
        "pinterest": "Pin, papan, dan analitik Pinterest.",
        "reddit": "Postingan, komentar, dan komunitas Reddit.",
        "whatsapp": "Pesan dan template WhatsApp Business.",
@@ -2199,7 +2199,7 @@ index a526b839f6a99bba43690fe7e996cc6514b27c62..b0645ac6f37a650a5ebbce5ae0652a13
        "telegram": "Bot Telegram milik Anda: obrolan, grup, dan kanalnya.",
        "x": "Postingan di akun X Anda: menulis, membaca sebutan, dan mencari.",
        "threads": "Postingan dan balasan di akun Threads Anda.",
-@@ -16252,6 +16268,13 @@
+@@ -16519,6 +16535,13 @@
        "token": "Token API",
        "steps": "Di Clarity, buka proyek Anda, lalu Settings › Data Export, dan pilih Generate new API token. Salin token dan tempel di sini. Setiap token membaca satu proyek. Clarity mengizinkan 10 pembacaan per hari per proyek."
      },
@@ -2214,10 +2214,10 @@ index a526b839f6a99bba43690fe7e996cc6514b27c62..b0645ac6f37a650a5ebbce5ae0652a13
        "token": "Token bot",
        "steps": "Di Telegram, buka @BotFather, kirim /newbot, pilih nama dan username yang berakhiran “bot”, lalu tempel token yang diberikannya di sini. Untuk membaca grup, tambahkan bot ke grup itu. Untuk memposting di kanal, jadikan admin di sana."
 diff --git a/packages/i18n/src/locales/id.source.json b/packages/i18n/src/locales/id.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/id.source.json
 +++ b/packages/i18n/src/locales/id.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2236,7 +2236,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2246,7 +2246,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2259,7 +2259,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2269,7 +2269,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2292,10 +2292,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/it.json b/packages/i18n/src/locales/it.json
-index 686ff173e36a32b4c7160b68d19f5973829a9a82..2d740f587b412f5c31e621ff7c9fb93c8af07bfa 100644
+index 74ef702f6037c39101dbfc43e8a9818b322072d7..ec0973b3caa799304ddfc91fbf0aa8354b5934ad 100644
 --- a/packages/i18n/src/locales/it.json
 +++ b/packages/i18n/src/locales/it.json
-@@ -9315,6 +9315,14 @@
+@@ -9476,6 +9476,14 @@
        "label": "Fare push di branch (git push)",
        "description": "Fare push di commit sui branch agentes/{agent}/…: mai sul branch predefinito, niente force push, niente tag. Eliminare branch e fare push sul branch di qualcun altro chiedono prima l'approvazione."
      },
@@ -2310,7 +2310,7 @@ index 686ff173e36a32b4c7160b68d19f5973829a9a82..2d740f587b412f5c31e621ff7c9fb93c
      "telegram_messages_read": {
        "label": "Leggere i messaggi",
        "description": "Elencare le chat del bot e leggere cosa gli hanno scritto o dove si trova."
-@@ -10273,6 +10281,9 @@
+@@ -10434,6 +10442,9 @@
        },
        "telegram": {
          "message": "Messaggio al bot di Telegram"
@@ -2320,7 +2320,7 @@ index 686ff173e36a32b4c7160b68d19f5973829a9a82..2d740f587b412f5c31e621ff7c9fb93c
        }
      },
      "when": {
-@@ -15834,6 +15845,10 @@
+@@ -16111,6 +16122,10 @@
          "2": "Interrogare i dati per rispondere",
          "3": "Non modifica mai nulla"
        },
@@ -2331,7 +2331,7 @@ index 686ff173e36a32b4c7160b68d19f5973829a9a82..2d740f587b412f5c31e621ff7c9fb93c
        "telegram": {
          "1": "Leggere cosa scrivono al bot",
          "2": "Inviare messaggi e file come bot",
-@@ -16117,6 +16132,7 @@
+@@ -16394,6 +16409,7 @@
        "pinterest": "Pin, bacheche e statistiche di Pinterest.",
        "reddit": "Post, commenti e community di Reddit.",
        "whatsapp": "Messaggi e modelli di WhatsApp Business.",
@@ -2339,7 +2339,7 @@ index 686ff173e36a32b4c7160b68d19f5973829a9a82..2d740f587b412f5c31e621ff7c9fb93c
        "telegram": "Un tuo bot di Telegram: le sue chat, i gruppi e i canali.",
        "x": "I post del tuo account X: scrivere, leggere le menzioni e cercare.",
        "threads": "Post e risposte sul tuo account Threads.",
-@@ -17416,6 +17432,13 @@
+@@ -17693,6 +17709,13 @@
        "token": "Token API",
        "steps": "In Clarity apri il progetto, poi Settings › Data Export, e scegli Generate new API token. Copia il token e incollalo qui. Ogni token legge un progetto. Clarity consente 10 letture al giorno per progetto."
      },
@@ -2354,10 +2354,10 @@ index 686ff173e36a32b4c7160b68d19f5973829a9a82..2d740f587b412f5c31e621ff7c9fb93c
        "token": "Token del bot",
        "steps": "In Telegram apri @BotFather, invia /newbot, scegli un nome e un username che finisca con “bot”, poi incolla qui il token che ti dà. Per leggere un gruppo aggiungi il bot. Per pubblicare in un canale rendilo admin."
 diff --git a/packages/i18n/src/locales/it.source.json b/packages/i18n/src/locales/it.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/it.source.json
 +++ b/packages/i18n/src/locales/it.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2376,7 +2376,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2386,7 +2386,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2399,7 +2399,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2409,7 +2409,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2432,10 +2432,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/ja.json b/packages/i18n/src/locales/ja.json
-index 0cc49ca5083f3a0384321a484d4947f78207a714..560730c6bea99535fa03b2ee3951afe364bdcee7 100644
+index 4aecd66430c78956e2ee52e3dec4e48cc7c913c9..145ec441389f98971a6dd3927467477595ad6044 100644
 --- a/packages/i18n/src/locales/ja.json
 +++ b/packages/i18n/src/locales/ja.json
-@@ -8632,6 +8632,14 @@
+@@ -8787,6 +8787,14 @@
        "label": "ブランチをプッシュ（git push）",
        "description": "agentes/{agent}/…ブランチにコミットをプッシュします。デフォルトブランチへのプッシュ、強制プッシュ、タグは行いません。ブランチの削除や他人のブランチへのプッシュは、先に承認を求めます。"
      },
@@ -2450,7 +2450,7 @@ index 0cc49ca5083f3a0384321a484d4947f78207a714..560730c6bea99535fa03b2ee3951afe3
      "telegram_messages_read": {
        "label": "メッセージを読む",
        "description": "ボットのチャットを一覧し、ボット宛てやボットがいる場所で書かれた内容を読みます。"
-@@ -9552,6 +9560,9 @@
+@@ -9707,6 +9715,9 @@
        },
        "telegram": {
          "message": "Telegramボットへのメッセージ"
@@ -2460,7 +2460,7 @@ index 0cc49ca5083f3a0384321a484d4947f78207a714..560730c6bea99535fa03b2ee3951afe3
        }
      },
      "when": {
-@@ -14663,6 +14674,10 @@
+@@ -14930,6 +14941,10 @@
          "2": "データにクエリして答える",
          "3": "何も変更しません"
        },
@@ -2471,7 +2471,7 @@ index 0cc49ca5083f3a0384321a484d4947f78207a714..560730c6bea99535fa03b2ee3951afe3
        "telegram": {
          "1": "ボット宛てのメッセージを読む",
          "2": "ボットとしてメッセージやファイルを送る",
-@@ -14938,6 +14953,7 @@
+@@ -15205,6 +15220,7 @@
        "pinterest": "Pinterestのピン、ボード、アナリティクス。",
        "reddit": "Redditの投稿、コメント、コミュニティ。",
        "whatsapp": "WhatsApp Businessのメッセージとテンプレート。",
@@ -2479,7 +2479,7 @@ index 0cc49ca5083f3a0384321a484d4947f78207a714..560730c6bea99535fa03b2ee3951afe3
        "telegram": "あなたのTelegramボット：そのチャット、グループ、チャンネル。",
        "x": "Xアカウントのポスト：投稿、メンションの確認、検索。",
        "threads": "Threadsアカウントの投稿と返信。",
-@@ -16195,6 +16211,13 @@
+@@ -16462,6 +16478,13 @@
        "token": "API トークン",
        "steps": "Clarity でプロジェクトを開き、Settings › Data Export で Generate new API token を選びます。トークンをコピーしてここに貼り付けてください。トークン 1 つで 1 つのプロジェクトを読めます。Clarity の読み取りは 1 プロジェクトにつき 1 日 10 回までです。"
      },
@@ -2494,10 +2494,10 @@ index 0cc49ca5083f3a0384321a484d4947f78207a714..560730c6bea99535fa03b2ee3951afe3
        "token": "ボットのトークン",
        "steps": "Telegramで@BotFatherを開き、/newbotを送信し、名前と「bot」で終わるユーザー名を決めて、表示されたトークンをここに貼り付けます。グループを読むにはボットを追加し、チャンネルに投稿するにはそこで管理者にします。"
 diff --git a/packages/i18n/src/locales/ja.source.json b/packages/i18n/src/locales/ja.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/ja.source.json
 +++ b/packages/i18n/src/locales/ja.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2516,7 +2516,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2526,7 +2526,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2539,7 +2539,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2549,7 +2549,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2572,10 +2572,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/ko.json b/packages/i18n/src/locales/ko.json
-index bccb671ea0d84919ed5fc7bd2b46404ac84acb69..c15ad6eedfbd51046f49f24b4488e293a1cb4204 100644
+index 78e01119aa468d41d6162694b7fad2a5bc5952a8..8c3e010da17e1e7348761097dc2d3f0b756381a0 100644
 --- a/packages/i18n/src/locales/ko.json
 +++ b/packages/i18n/src/locales/ko.json
-@@ -8629,6 +8629,14 @@
+@@ -8784,6 +8784,14 @@
        "label": "브랜치 푸시(git push)",
        "description": "agentes/{agent}/… 브랜치에 커밋을 푸시해요. 기본 브랜치에는 절대 푸시하지 않고, 강제 푸시와 태그도 없어요. 브랜치 삭제와 다른 사람의 브랜치에 푸시할 때는 먼저 승인을 요청해요."
      },
@@ -2590,7 +2590,7 @@ index bccb671ea0d84919ed5fc7bd2b46404ac84acb69..c15ad6eedfbd51046f49f24b4488e293
      "telegram_messages_read": {
        "label": "메시지 읽기",
        "description": "봇의 채팅을 나열하고, 사람들이 봇에게 또는 봇이 있는 곳에 쓴 내용을 읽습니다."
-@@ -9549,6 +9557,9 @@
+@@ -9704,6 +9712,9 @@
        },
        "telegram": {
          "message": "텔레그램 봇에게 온 메시지"
@@ -2600,7 +2600,7 @@ index bccb671ea0d84919ed5fc7bd2b46404ac84acb69..c15ad6eedfbd51046f49f24b4488e293
        }
      },
      "when": {
-@@ -14657,6 +14668,10 @@
+@@ -14924,6 +14935,10 @@
          "2": "데이터를 조회해 답변하기",
          "3": "아무것도 변경하지 않음"
        },
@@ -2611,7 +2611,7 @@ index bccb671ea0d84919ed5fc7bd2b46404ac84acb69..c15ad6eedfbd51046f49f24b4488e293
        "telegram": {
          "1": "사람들이 봇에게 쓴 내용 읽기",
          "2": "봇으로 메시지와 파일 보내기",
-@@ -14932,6 +14947,7 @@
+@@ -15199,6 +15214,7 @@
        "pinterest": "Pinterest 핀, 보드, 분석.",
        "reddit": "Reddit 게시물, 댓글, 커뮤니티.",
        "whatsapp": "WhatsApp Business 메시지와 템플릿.",
@@ -2619,7 +2619,7 @@ index bccb671ea0d84919ed5fc7bd2b46404ac84acb69..c15ad6eedfbd51046f49f24b4488e293
        "telegram": "내 텔레그램 봇: 채팅, 그룹, 채널.",
        "x": "내 X 계정의 게시물: 작성, 멘션 읽기, 검색.",
        "threads": "내 Threads 계정의 게시물과 답글.",
-@@ -16189,6 +16205,13 @@
+@@ -16456,6 +16472,13 @@
        "token": "API 토큰",
        "steps": "Clarity에서 프로젝트를 열고 Settings › Data Export로 이동해 Generate new API token을 선택하세요. 토큰을 복사해 여기에 붙여 넣으세요. 토큰 하나로 프로젝트 하나를 읽습니다. Clarity는 프로젝트당 하루 10회까지 읽을 수 있습니다."
      },
@@ -2634,10 +2634,10 @@ index bccb671ea0d84919ed5fc7bd2b46404ac84acb69..c15ad6eedfbd51046f49f24b4488e293
        "token": "봇 토큰",
        "steps": "텔레그램에서 @BotFather를 열고 /newbot을 보낸 뒤, 이름과 “bot”으로 끝나는 사용자 이름을 정하고 받은 토큰을 여기에 붙여 넣으세요. 그룹을 읽으려면 봇을 추가하고, 채널에 게시하려면 그곳의 관리자로 지정하세요."
 diff --git a/packages/i18n/src/locales/ko.source.json b/packages/i18n/src/locales/ko.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/ko.source.json
 +++ b/packages/i18n/src/locales/ko.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2656,7 +2656,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2666,7 +2666,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2679,7 +2679,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2689,7 +2689,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2712,10 +2712,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/nl.json b/packages/i18n/src/locales/nl.json
-index 9ce1f72699983f221ab85a68cf548d9e38a008b1..fa80af668f96cdec7cbccb90323150168aa249e2 100644
+index 3f55a96c31ecc5779de8bcbc1d61b26fb1d69007..6c1a5b7b9004984b8156ccc10bd05139919e0654 100644
 --- a/packages/i18n/src/locales/nl.json
 +++ b/packages/i18n/src/locales/nl.json
-@@ -9018,6 +9018,14 @@
+@@ -9176,6 +9176,14 @@
        "label": "Branches pushen (git push)",
        "description": "Commits pushen naar agentes/{agent}/…-branches: nooit naar de standaardbranch, geen force push, geen tags. Branches verwijderen en naar de branch van iemand anders pushen vragen eerst om goedkeuring."
      },
@@ -2730,7 +2730,7 @@ index 9ce1f72699983f221ab85a68cf548d9e38a008b1..fa80af668f96cdec7cbccb9032315016
      "telegram_messages_read": {
        "label": "Berichten lezen",
        "description": "De chats van de bot tonen en lezen wat mensen hem schreven of waar hij zit."
-@@ -9960,6 +9968,9 @@
+@@ -10118,6 +10126,9 @@
        },
        "telegram": {
          "message": "Bericht aan de Telegram-bot"
@@ -2740,7 +2740,7 @@ index 9ce1f72699983f221ab85a68cf548d9e38a008b1..fa80af668f96cdec7cbccb9032315016
        }
      },
      "when": {
-@@ -15330,6 +15341,10 @@
+@@ -15602,6 +15613,10 @@
          "2": "De data bevragen om te antwoorden",
          "3": "Wijzigt nooit iets"
        },
@@ -2751,7 +2751,7 @@ index 9ce1f72699983f221ab85a68cf548d9e38a008b1..fa80af668f96cdec7cbccb9032315016
        "telegram": {
          "1": "Lezen wat mensen de bot schrijven",
          "2": "Berichten en bestanden als de bot sturen",
-@@ -15609,6 +15624,7 @@
+@@ -15881,6 +15896,7 @@
        "pinterest": "Pins, borden en statistieken op Pinterest.",
        "reddit": "Posts, reacties en community's op Reddit.",
        "whatsapp": "Berichten en sjablonen van WhatsApp Business.",
@@ -2759,7 +2759,7 @@ index 9ce1f72699983f221ab85a68cf548d9e38a008b1..fa80af668f96cdec7cbccb9032315016
        "telegram": "Een eigen Telegram-bot: zijn chats, groepen en kanalen.",
        "x": "Posts op je X-account: schrijven, vermeldingen lezen en zoeken.",
        "threads": "Posts en reacties op je Threads-account.",
-@@ -16888,6 +16904,13 @@
+@@ -17160,6 +17176,13 @@
        "token": "API-token",
        "steps": "Open in Clarity je project, ga naar Settings › Data Export en kies Generate new API token. Kopieer het token en plak het hier. Elk token leest één project. Clarity staat 10 keer lezen per dag per project toe."
      },
@@ -2774,10 +2774,10 @@ index 9ce1f72699983f221ab85a68cf548d9e38a008b1..fa80af668f96cdec7cbccb9032315016
        "token": "Bottoken",
        "steps": "Open in Telegram @BotFather, stuur /newbot, kies een naam en een gebruikersnaam die op “bot” eindigt en plak hier de token die je krijgt. Om een groep te lezen, voeg je de bot toe. Om in een kanaal te posten, maak je hem daar admin."
 diff --git a/packages/i18n/src/locales/nl.source.json b/packages/i18n/src/locales/nl.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/nl.source.json
 +++ b/packages/i18n/src/locales/nl.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2796,7 +2796,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2806,7 +2806,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2819,7 +2819,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2829,7 +2829,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2852,10 +2852,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/pl.json b/packages/i18n/src/locales/pl.json
-index 9eb39e6aa41151cf0656d48f72895b15a8e7932e..fddba06b975c97e603b1819c8cb509f44eec2faf 100644
+index f376f6abfc70b7dcdfe3bf5b13e0338bafc0abac..82d02fa86bf5a6163364146e419653c955765bee 100644
 --- a/packages/i18n/src/locales/pl.json
 +++ b/packages/i18n/src/locales/pl.json
-@@ -9621,6 +9621,14 @@
+@@ -9785,6 +9785,14 @@
        "label": "Wypychanie gałęzi (git push)",
        "description": "Wypychanie commitów do gałęzi agentes/{agent}/…: nigdy do gałęzi domyślnej, bez force push, bez tagów. Usuwanie gałęzi i wypychanie do cudzej gałęzi najpierw wymaga zatwierdzenia."
      },
@@ -2870,7 +2870,7 @@ index 9eb39e6aa41151cf0656d48f72895b15a8e7932e..fddba06b975c97e603b1819c8cb509f4
      "telegram_messages_read": {
        "label": "Czytanie wiadomości",
        "description": "Lista czatów bota i odczyt tego, co ludzie do niego napisali lub tam, gdzie jest."
-@@ -10589,6 +10597,9 @@
+@@ -10753,6 +10761,9 @@
        },
        "telegram": {
          "message": "Wiadomość do bota w Telegramie"
@@ -2880,7 +2880,7 @@ index 9eb39e6aa41151cf0656d48f72895b15a8e7932e..fddba06b975c97e603b1819c8cb509f4
        }
      },
      "when": {
-@@ -16383,6 +16394,10 @@
+@@ -16665,6 +16676,10 @@
          "2": "Zapytania do danych, żeby odpowiedzieć",
          "3": "Nigdy niczego nie zmienia"
        },
@@ -2891,7 +2891,7 @@ index 9eb39e6aa41151cf0656d48f72895b15a8e7932e..fddba06b975c97e603b1819c8cb509f4
        "telegram": {
          "1": "Czytanie tego, co ludzie piszą do bota",
          "2": "Wysyłanie wiadomości i plików jako bot",
-@@ -16670,6 +16685,7 @@
+@@ -16952,6 +16967,7 @@
        "pinterest": "Piny, tablice i statystyki na Pintereście.",
        "reddit": "Posty, komentarze i społeczności na Reddicie.",
        "whatsapp": "Wiadomości i szablony WhatsApp Business.",
@@ -2899,7 +2899,7 @@ index 9eb39e6aa41151cf0656d48f72895b15a8e7932e..fddba06b975c97e603b1819c8cb509f4
        "telegram": "Twój bot w Telegramie: jego czaty, grupy i kanały.",
        "x": "Posty na Twoim koncie X: pisanie, czytanie wzmianek i wyszukiwanie.",
        "threads": "Posty i odpowiedzi na Twoim koncie Threads.",
-@@ -17993,6 +18009,13 @@
+@@ -18275,6 +18291,13 @@
        "token": "Token API",
        "steps": "W Clarity otwórz projekt, przejdź do Settings › Data Export i wybierz Generate new API token. Skopiuj token i wklej go tutaj. Każdy token odczytuje jeden projekt. Clarity pozwala na 10 odczytów dziennie na projekt."
      },
@@ -2914,10 +2914,10 @@ index 9eb39e6aa41151cf0656d48f72895b15a8e7932e..fddba06b975c97e603b1819c8cb509f4
        "token": "Token bota",
        "steps": "W Telegramie otwórz @BotFather, wyślij /newbot, wybierz nazwę i nazwę użytkownika kończącą się na „bot”, a potem wklej tu otrzymany token. Aby czytać grupę, dodaj do niej bota. Aby publikować na kanale, zrób go tam administratorem."
 diff --git a/packages/i18n/src/locales/pl.source.json b/packages/i18n/src/locales/pl.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/pl.source.json
 +++ b/packages/i18n/src/locales/pl.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -2936,7 +2936,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -2946,7 +2946,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -2959,7 +2959,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -2969,7 +2969,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -2992,10 +2992,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/ru.json b/packages/i18n/src/locales/ru.json
-index 0d51341a3ba7c8e8d0c892fc8dcfaf9a7534cf53..3fcd9be29a465dc30646388ac44ff01285100b12 100644
+index 6b2f1f0449ac381b7d42f46a76a14a30b1e2327f..ce7fb905b2063ed74ff4c7ba9c377a13084eecf1 100644
 --- a/packages/i18n/src/locales/ru.json
 +++ b/packages/i18n/src/locales/ru.json
-@@ -9576,6 +9576,14 @@
+@@ -9740,6 +9740,14 @@
        "label": "Отправлять ветки (git push)",
        "description": "Отправлять коммиты в ветки agentes/{agent}/…: никогда в основную ветку, без force push и без тегов. Удаление веток и отправка в чужую ветку сначала требуют одобрения."
      },
@@ -3010,7 +3010,7 @@ index 0d51341a3ba7c8e8d0c892fc8dcfaf9a7534cf53..3fcd9be29a465dc30646388ac44ff012
      "telegram_messages_read": {
        "label": "Читать сообщения",
        "description": "Показывать чаты бота и читать, что люди написали ему или там, где он есть."
-@@ -10552,6 +10560,9 @@
+@@ -10716,6 +10724,9 @@
        },
        "telegram": {
          "message": "Сообщение боту в Telegram"
@@ -3020,7 +3020,7 @@ index 0d51341a3ba7c8e8d0c892fc8dcfaf9a7534cf53..3fcd9be29a465dc30646388ac44ff012
        }
      },
      "when": {
-@@ -16322,6 +16333,10 @@
+@@ -16604,6 +16615,10 @@
          "2": "Делать запросы к данным, чтобы отвечать",
          "3": "Никогда ничего не меняет"
        },
@@ -3031,7 +3031,7 @@ index 0d51341a3ba7c8e8d0c892fc8dcfaf9a7534cf53..3fcd9be29a465dc30646388ac44ff012
        "telegram": {
          "1": "Читать, что люди пишут боту",
          "2": "Отправлять сообщения и файлы от имени бота",
-@@ -16609,6 +16624,7 @@
+@@ -16891,6 +16906,7 @@
        "pinterest": "Пины, доски и статистика в Pinterest.",
        "reddit": "Публикации, комментарии и сообщества Reddit.",
        "whatsapp": "Сообщения и шаблоны WhatsApp Business.",
@@ -3039,7 +3039,7 @@ index 0d51341a3ba7c8e8d0c892fc8dcfaf9a7534cf53..3fcd9be29a465dc30646388ac44ff012
        "telegram": "Ваш бот в Telegram: его чаты, группы и каналы.",
        "x": "Посты в вашем аккаунте X: писать, читать упоминания и искать.",
        "threads": "Посты и ответы в вашем аккаунте Threads.",
-@@ -17932,6 +17948,13 @@
+@@ -18214,6 +18230,13 @@
        "token": "API-токен",
        "steps": "В Clarity откройте проект, перейдите в Settings › Data Export и выберите Generate new API token. Скопируйте токен и вставьте его сюда. Каждый токен читает один проект. Clarity позволяет 10 чтений в день на проект."
      },
@@ -3054,10 +3054,10 @@ index 0d51341a3ba7c8e8d0c892fc8dcfaf9a7534cf53..3fcd9be29a465dc30646388ac44ff012
        "token": "Токен бота",
        "steps": "В Telegram откройте @BotFather, отправьте /newbot, выберите имя и имя пользователя, оканчивающееся на «bot», и вставьте сюда токен, который он даст. Чтобы читать группу, добавьте в неё бота. Чтобы публиковать в канале, сделайте его там админом."
 diff --git a/packages/i18n/src/locales/ru.source.json b/packages/i18n/src/locales/ru.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/ru.source.json
 +++ b/packages/i18n/src/locales/ru.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -3076,7 +3076,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -3086,7 +3086,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -3099,7 +3099,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -3109,7 +3109,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -3132,10 +3132,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/tr.json b/packages/i18n/src/locales/tr.json
-index 24fa18ea8eae255bb98e5fbdbdf1e4e532ef7957..2595383f9305fab23a51e3ce54961c2e7ac270e3 100644
+index 41eb953c59a0eac3be6e9b229f8d86690ec9b4c0..3ba8d3e2c577896ef083629d1f0e229381108aea 100644
 --- a/packages/i18n/src/locales/tr.json
 +++ b/packages/i18n/src/locales/tr.json
-@@ -8931,6 +8931,14 @@
+@@ -9089,6 +9089,14 @@
        "label": "Dal gönderme (git push)",
        "description": "agentes/{agent}/… dallarına commit gönderme: asla varsayılan dala değil, force push yok, etiket yok. Dal silmek ve başkasının dalına göndermek önce onay ister."
      },
@@ -3150,7 +3150,7 @@ index 24fa18ea8eae255bb98e5fbdbdf1e4e532ef7957..2595383f9305fab23a51e3ce54961c2e
      "telegram_messages_read": {
        "label": "Mesajları okuma",
        "description": "Botun sohbetlerini listeler, ona veya bulunduğu yerde yazılanları okur."
-@@ -9865,6 +9873,9 @@
+@@ -10023,6 +10031,9 @@
        },
        "telegram": {
          "message": "Telegram botuna mesaj"
@@ -3160,7 +3160,7 @@ index 24fa18ea8eae255bb98e5fbdbdf1e4e532ef7957..2595383f9305fab23a51e3ce54961c2e
        }
      },
      "when": {
-@@ -15190,6 +15201,10 @@
+@@ -15462,6 +15473,10 @@
          "2": "Yanıt vermek için verileri sorgular",
          "3": "Hiçbir şeyi değiştirmez"
        },
@@ -3171,7 +3171,7 @@ index 24fa18ea8eae255bb98e5fbdbdf1e4e532ef7957..2595383f9305fab23a51e3ce54961c2e
        "telegram": {
          "1": "İnsanların bota yazdıklarını okuma",
          "2": "Bot olarak mesaj ve dosya gönderme",
-@@ -15469,6 +15484,7 @@
+@@ -15741,6 +15756,7 @@
        "pinterest": "Pinterest pinleri, panoları ve analizleri.",
        "reddit": "Reddit gönderileri, yorumları ve toplulukları.",
        "whatsapp": "WhatsApp Business mesajları ve şablonları.",
@@ -3179,7 +3179,7 @@ index 24fa18ea8eae255bb98e5fbdbdf1e4e532ef7957..2595383f9305fab23a51e3ce54961c2e
        "telegram": "Size ait bir Telegram botu: sohbetleri, grupları ve kanalları.",
        "x": "X hesabınızdaki gönderiler: yazma, bahsetmeleri okuma ve arama.",
        "threads": "Threads hesabınızdaki gönderiler ve yanıtlar.",
-@@ -16748,6 +16764,13 @@
+@@ -17020,6 +17036,13 @@
        "token": "API belirteci",
        "steps": "Clarity’de projenizi açın, Settings › Data Export’a gidin ve Generate new API token’ı seçin. Belirteci kopyalayıp buraya yapıştırın. Her belirteç bir projeyi okur. Clarity proje başına günde 10 okumaya izin verir."
      },
@@ -3194,10 +3194,10 @@ index 24fa18ea8eae255bb98e5fbdbdf1e4e532ef7957..2595383f9305fab23a51e3ce54961c2e
        "token": "Bot token'ı",
        "steps": "Telegram'da @BotFather'ı açın, /newbot gönderin, bir ad ve “bot” ile biten bir kullanıcı adı seçin, sonra verdiği token'ı buraya yapıştırın. Bir grubu okumak için botu gruba ekleyin. Bir kanalda paylaşmak için orada yönetici yapın."
 diff --git a/packages/i18n/src/locales/tr.source.json b/packages/i18n/src/locales/tr.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/tr.source.json
 +++ b/packages/i18n/src/locales/tr.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -3216,7 +3216,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -3226,7 +3226,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -3239,7 +3239,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -3249,7 +3249,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -3272,10 +3272,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/locales/zh-Hans.json b/packages/i18n/src/locales/zh-Hans.json
-index 341a3623f0e123687a89715a4749d2ae95e89e9f..e4819a140ff1e0ce7ef39df590b7a9da86bc2131 100644
+index e5dc08d5de0331a4d7382e235c621f08d3b7c44d..dcba551a8e95b4fca30d33355cf683110e5b8271 100644
 --- a/packages/i18n/src/locales/zh-Hans.json
 +++ b/packages/i18n/src/locales/zh-Hans.json
-@@ -8669,6 +8669,14 @@
+@@ -8824,6 +8824,14 @@
        "label": "推送分支（git push）",
        "description": "将提交推送到 agentes/{agent}/… 分支：绝不推送到默认分支，不强制推送，不推送标签。删除分支和推送到他人的分支需要先审批。"
      },
@@ -3290,7 +3290,7 @@ index 341a3623f0e123687a89715a4749d2ae95e89e9f..e4819a140ff1e0ce7ef39df590b7a9da
      "telegram_messages_read": {
        "label": "读取消息",
        "description": "列出机器人的聊天，读取别人发给它或在它所在之处写的内容。"
-@@ -9595,6 +9603,9 @@
+@@ -9750,6 +9758,9 @@
        },
        "telegram": {
          "message": "发给 Telegram 机器人的消息"
@@ -3300,7 +3300,7 @@ index 341a3623f0e123687a89715a4749d2ae95e89e9f..e4819a140ff1e0ce7ef39df590b7a9da
        }
      },
      "when": {
-@@ -14732,6 +14743,10 @@
+@@ -14999,6 +15010,10 @@
          "2": "查询数据来回答问题",
          "3": "从不更改任何内容"
        },
@@ -3311,7 +3311,7 @@ index 341a3623f0e123687a89715a4749d2ae95e89e9f..e4819a140ff1e0ce7ef39df590b7a9da
        "telegram": {
          "1": "读取别人发给机器人的内容",
          "2": "以机器人身份发送消息和文件",
-@@ -15007,6 +15022,7 @@
+@@ -15274,6 +15289,7 @@
        "pinterest": "Pinterest 的 Pin 图、图板和数据分析。",
        "reddit": "Reddit 的帖子、评论和社区。",
        "whatsapp": "WhatsApp Business 消息和模板。",
@@ -3319,7 +3319,7 @@ index 341a3623f0e123687a89715a4749d2ae95e89e9f..e4819a140ff1e0ce7ef39df590b7a9da
        "telegram": "你自己的 Telegram 机器人：它的聊天、群组和频道。",
        "x": "你的 X 账号上的帖子：发帖、查看提及和搜索。",
        "threads": "你的 Threads 账号上的帖子和回复。",
-@@ -16264,6 +16280,13 @@
+@@ -16531,6 +16547,13 @@
        "token": "API 令牌",
        "steps": "在 Clarity 中打开你的项目，进入 Settings › Data Export，选择 Generate new API token。复制令牌并粘贴到这里。每个令牌读取一个项目。Clarity 每个项目每天最多允许读取 10 次。"
      },
@@ -3334,10 +3334,10 @@ index 341a3623f0e123687a89715a4749d2ae95e89e9f..e4819a140ff1e0ce7ef39df590b7a9da
        "token": "机器人令牌",
        "steps": "在 Telegram 中打开 @BotFather，发送 /newbot，取一个名字和以“bot”结尾的用户名，然后把它给你的令牌粘贴到这里。要读取群组，把机器人加进去。要在频道发帖，把它设为那里的管理员。"
 diff --git a/packages/i18n/src/locales/zh-Hans.source.json b/packages/i18n/src/locales/zh-Hans.source.json
-index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b9cb17d7b 100644
+index 0ed4339ab7b43c240ea1f66d7105763c134489c9..47fd5378450128dd32fa975f1fbbef2a6bb9ace6 100644
 --- a/packages/i18n/src/locales/zh-Hans.source.json
 +++ b/packages/i18n/src/locales/zh-Hans.source.json
-@@ -21746,6 +21746,18 @@
+@@ -22190,6 +22190,18 @@
    "scopes.github_git_write.description": {
      "value": "Push commits to agentes/{agent}/… branches: never to the default branch, no force push, no tags. Deleting branches and pushing to someone else's branch ask for approval first."
    },
@@ -3356,7 +3356,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "scopes.telegram_messages_read.label": {
      "value": "Read messages"
    },
-@@ -23940,6 +23952,9 @@
+@@ -24384,6 +24396,9 @@
    "routines.event.telegram.message": {
      "value": "Message to the Telegram bot"
    },
@@ -3366,7 +3366,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "routines.when.event": {
      "value": "When: {{event}}"
    },
-@@ -36896,6 +36911,12 @@
+@@ -37499,6 +37514,12 @@
    "connectors.can.database.3": {
      "value": "Never changes anything"
    },
@@ -3379,7 +3379,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.can.telegram.1": {
      "value": "Read what people write to the bot"
    },
-@@ -37487,6 +37508,9 @@
+@@ -38090,6 +38111,9 @@
    "connectors.descriptions.whatsapp": {
      "value": "WhatsApp Business messages and templates."
    },
@@ -3389,7 +3389,7 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
    "connectors.descriptions.telegram": {
      "value": "A Telegram bot of yours: its chats, groups and channels."
    },
-@@ -41093,6 +41117,21 @@
+@@ -41696,6 +41720,21 @@
    "connectFlow.clarity.steps": {
      "value": "In Clarity, open your project, then Settings › Data Export, and select Generate new API token. Copy the token and paste it here. Each token reads one project. Clarity allows 10 reads a day per project."
    },
@@ -3412,10 +3412,10 @@ index e9c084da51ad81807f2aeaa378fb3f1758ca9372..7bf11d16174311107d4b7a277a35054b
      "value": "Bot token"
    },
 diff --git a/packages/i18n/src/pt-BR.ts b/packages/i18n/src/pt-BR.ts
-index af68d0f7c5b91d42b61b622aa72861fb887c2c8a..ed46f4d32a61969b7ce1b6ab4f939944b9a8af3b 100644
+index 8bf3292cf1a3dd79bd59b937ffbad1acb7ef1a6b..101a0f5490720bc2b9e809e862e9560926895566 100644
 --- a/packages/i18n/src/pt-BR.ts
 +++ b/packages/i18n/src/pt-BR.ts
-@@ -9731,6 +9731,14 @@ export const ptBR = {
+@@ -9890,6 +9890,14 @@ export const ptBR = {
        description:
          "Enviar commits para branches agentes/{agente}/…: nunca na branch principal, sem force push, sem tags. Apagar branches e enviar para a branch de outra pessoa pedem aprovação antes.",
      },
@@ -3430,7 +3430,7 @@ index af68d0f7c5b91d42b61b622aa72861fb887c2c8a..ed46f4d32a61969b7ce1b6ab4f939944
      telegram_messages_read: {
        label: "Ler mensagens",
        description: "Listar as conversas do bot e ler o que as pessoas escreveram para ele ou onde ele está.",
-@@ -10669,6 +10677,7 @@ export const ptBR = {
+@@ -10828,6 +10836,7 @@ export const ptBR = {
        "issue.created": "Tarefa criada no agentes",
        "deploy.succeeded": "Deploy concluído",
        "telegram.message": "Mensagem para o bot do Telegram",
@@ -3438,7 +3438,7 @@ index af68d0f7c5b91d42b61b622aa72861fb887c2c8a..ed46f4d32a61969b7ce1b6ab4f939944
      },
      when: { event: "Quando: {{event}}" },
      /** A GitHub pull request routine's filters, under its event in the form. */
-@@ -16078,6 +16087,10 @@ export const ptBR = {
+@@ -16359,6 +16368,10 @@ export const ptBR = {
          ask: "Enviar mensagens sempre pede sua aprovação",
        },
        database: { "1": "Ver as tabelas", "2": "Consultar os dados para responder", "3": "Nunca altera nada" },
@@ -3449,7 +3449,7 @@ index af68d0f7c5b91d42b61b622aa72861fb887c2c8a..ed46f4d32a61969b7ce1b6ab4f939944
        telegram: {
          "1": "Ler o que as pessoas escrevem para o bot",
          "2": "Enviar mensagens e arquivos como o bot",
-@@ -16302,6 +16315,7 @@ export const ptBR = {
+@@ -16583,6 +16596,7 @@ export const ptBR = {
        pinterest: "Pins, pastas e métricas do Pinterest.",
        reddit: "Posts, comentários e comunidades do Reddit.",
        whatsapp: "Mensagens e modelos do WhatsApp Business.",
@@ -3457,7 +3457,7 @@ index af68d0f7c5b91d42b61b622aa72861fb887c2c8a..ed46f4d32a61969b7ce1b6ab4f939944
        telegram: "Um bot seu do Telegram: suas conversas, grupos e canais.",
        x: "Posts na sua conta do X: escrever, ler menções e buscar.",
        threads: "Posts e respostas na sua conta do Threads.",
-@@ -17595,6 +17609,14 @@ export const ptBR = {
+@@ -17876,6 +17890,14 @@ export const ptBR = {
        steps:
          "No Clarity, abra o projeto, vá em Settings › Data Export e escolha Generate new API token. Copie o token e cole aqui. Cada token lê um projeto. O Clarity permite 10 leituras por dia por projeto.",
      },

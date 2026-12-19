@@ -131,8 +131,7 @@ export interface AccountSwitch {
 
 /** Where `nextAccountPlan` landed: the plan on the next account, else how many accounts are all limited and the first reset. */
 export type NextAccount =
-  | { plan: BrainPlan; lentBy: string | null; lenderName?: string }
-  | { plan: null; chain: number; resetsAt?: string };
+  { plan: BrainPlan; lentBy: string | null; lenderName?: string } | { plan: null; chain: number; resetsAt?: string };
 
 type SeatRow = { id: string; email: string | null; providerOrgId: string | null };
 /** Two logins of one seat share its limits (`sameAccountWhere`): one email, in the same Claude organization when both know it. */

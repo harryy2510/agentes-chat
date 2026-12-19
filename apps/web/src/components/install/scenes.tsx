@@ -8,15 +8,7 @@ import { useTranslation } from "react-i18next";
  */
 
 export type SceneId =
-  | "macDrag"
-  | "macBlocked"
-  | "macSettings"
-  | "macConfirm"
-  | "winKeep"
-  | "winMore"
-  | "winRun"
-  | "linuxApt"
-  | "linuxOpen";
+  "macDrag" | "macBlocked" | "macSettings" | "macConfirm" | "winKeep" | "winMore" | "winRun" | "linuxApt" | "linuxOpen";
 
 /** A scene's natural size; boxes scale it (`FitScene`). */
 export const SCENE_W = 400;

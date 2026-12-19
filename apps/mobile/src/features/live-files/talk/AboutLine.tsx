@@ -121,7 +121,7 @@ function placeOf(
   a: Pick<ArtifactDetail, "channelId" | "threadId" | "audience" | "createdBy">,
   meId: string | null,
   nameOf: (who: ArtifactAuthor) => string,
-  t: (key: string, o?: Record<string, unknown>) => string,
+  t: { (key: string): string; (key: string, o: Record<string, unknown>): string },
 ): { words: string; href: ReturnType<typeof chatHref> | null } | null {
   if (!a.channelId) return null;
   const aud = a.audience;

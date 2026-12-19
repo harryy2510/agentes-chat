@@ -57,22 +57,22 @@
     "eval:brain-floor": "bun apps/server/scripts/brain-floor.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
-    "@types/bun": "^1.4.2",
+    "@biomejs/biome": "^2.6.10",
+    "@types/bun": "^1.4.5",
     "typescript": "^7.0.2"
   },
   "overrides": {
     "dompurify": "^3.5.1"
   },
   "patchedDependencies": {
-    "react-native-screens@4.30.0": "patches/react-native-screens@4.30.0.patch",
-    "@legendapp/list@3.9.2": "patches/@legendapp%2Flist@3.9.2.patch",
+    "react-native-screens@4.31.0": "patches/react-native-screens@4.31.0.patch",
+    "@legendapp/list@3.9.4": "patches/@legendapp%2Flist@3.9.4.patch",
     "react-native-pdf-light@3.2.1": "patches/react-native-pdf-light@3.2.1.patch",
-    "expo-notifications@58.1.5": "patches/expo-notifications@58.1.5.patch",
-    "expo-router@58.0.23": "patches/expo-router@58.0.23.patch",
-    "expo-widgets@58.0.29": "patches/expo-widgets@58.0.29.patch",
+    "expo-notifications@58.1.11": "patches/expo-notifications@58.1.11.patch",
+    "expo-router@58.0.35": "patches/expo-router@58.0.35.patch",
+    "expo-widgets@58.0.32": "patches/expo-widgets@58.0.32.patch",
     "@lodev09/react-native-true-sheet@4.1.0": "patches/@lodev09%2Freact-native-true-sheet@4.1.0.patch"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "license": "AGPL-3.0-only"
 }

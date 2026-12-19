@@ -91,16 +91,7 @@ import {
 const { artifacts, artifactVersions, channels, channelMembers } = schema;
 
 export type ArtifactKind =
-  | "document"
-  | "table"
-  | "diff"
-  | "html"
-  | "diagram"
-  | "file"
-  | "block"
-  | "poll"
-  | "choices"
-  | LiveArtifactKind;
+  "document" | "table" | "diff" | "html" | "diagram" | "file" | "block" | "poll" | "choices" | LiveArtifactKind;
 export const ARTIFACT_KINDS: readonly ArtifactKind[] = [
   "document",
   "table",
@@ -1110,12 +1101,7 @@ async function sharedByRole(db: Database, userId: string, orgId: string, roleIds
 export type AccessLevel = "none" | "view" | "edit";
 
 type EditsBy =
-  | "editorsLimited"
-  | "editorUserIds"
-  | "editorRoleIds"
-  | "conversationEdits"
-  | "createdByType"
-  | "createdById";
+  "editorsLimited" | "editorUserIds" | "editorRoleIds" | "conversationEdits" | "createdByType" | "createdById";
 
 /**
  * Whether a person who sees a file also changes it (ADR 0202): whoever sees it, unless its editors are limited; then

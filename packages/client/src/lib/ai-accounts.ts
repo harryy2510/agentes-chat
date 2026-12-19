@@ -414,8 +414,7 @@ export const lendable = (a: Pick<MachineAccount, "status" | "shared" | "usedBy">
 export type ExistingAct = "use" | "also" | "again" | "move" | "locked";
 
 export type ExistingAi<A extends MachineAccount = MachineAccount> =
-  | { kind: "account"; choice: AccountChoice<A>; act: ExistingAct }
-  | { kind: "key"; key: Credential };
+  { kind: "account"; choice: AccountChoice<A>; act: ExistingAct } | { kind: "key"; key: Credential };
 
 const EXISTING_RANK: Record<ExistingAct | "key", number> = { use: 0, also: 1, again: 1, move: 1, key: 2, locked: 3 };
 

@@ -5,16 +5,7 @@
 import type { SheetLocale } from "./locale";
 
 export type ErrorCode =
-  | "#NULL!"
-  | "#DIV/0!"
-  | "#VALUE!"
-  | "#REF!"
-  | "#NAME?"
-  | "#NUM!"
-  | "#N/A"
-  | "#CALC!"
-  | "#SPILL!"
-  | "#CYCLE!";
+  "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#CALC!" | "#SPILL!" | "#CYCLE!";
 
 export const ERROR_CODES: readonly ErrorCode[] = [
   "#NULL!",

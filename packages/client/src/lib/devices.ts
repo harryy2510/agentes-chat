@@ -1020,15 +1020,7 @@ export function iphoneSteps(
 
 /** How a device wait ended, or that it still waits. */
 export type DeviceWaitState =
-  | "waiting"
-  | "back"
-  | "retried"
-  | "stopped"
-  | "moved_on"
-  | "allowed"
-  | "denied"
-  | "gave_up"
-  | "left";
+  "waiting" | "back" | "retried" | "stopped" | "moved_on" | "allowed" | "denied" | "gave_up" | "left";
 
 const WAIT_STATES = new Set<string>([
   "waiting",

@@ -246,8 +246,7 @@ export async function removeAgentProxy(
 
 /** What a proxy test found: where agents come out, or why it didn't get through (in words for the apps). */
 export type ProxyTest =
-  | { ok: true; ip: string; country: string | null }
-  | { ok: false; reason: "unreachable" | "auth" | "refused" };
+  { ok: true; ip: string; country: string | null } | { ok: false; reason: "unreachable" | "auth" | "refused" };
 
 /**
  * Tests a proxy from this server: one request through it to a public address echo. `url` tests what a person typed

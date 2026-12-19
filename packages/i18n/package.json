@@ -29,6 +29,6 @@
   },
   "license": "AGPL-3.0-only",
   "devDependencies": {
-    "i18next": "^26.4.2"
+    "i18next": "^27.2.11"
   }
 }

@@ -92,8 +92,7 @@ const SENDING_KEY =
 export const costlyElement = (name: string) => COSTLY_WORDS.test(name);
 
 export type PersonAppsStatus =
-  | { available: true; machineId: string; machineName: string }
-  | { available: false; text: string };
+  { available: true; machineId: string; machineName: string } | { available: false; text: string };
 
 /**
  * Whether the agent may use the person's apps on its computer: a connected computer on `PERSON_APPS_PROTOCOL`

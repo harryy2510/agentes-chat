@@ -170,15 +170,7 @@ export function PlanBoxes({ items }: { items: { title: string; status: string }[
 }
 
 export type MissionStatusKey =
-  | "needsYou"
-  | "proposed"
-  | "working"
-  | "active"
-  | "paused"
-  | "awaitingClose"
-  | "readyToClose"
-  | "done"
-  | "canceled";
+  "needsYou" | "proposed" | "working" | "active" | "paused" | "awaitingClose" | "readyToClose" | "done" | "canceled";
 
 export function missionStatusKey(m: Pick<Mission, "status" | "runningTasks" | "pending" | "canAct">): MissionStatusKey {
   if (m.status === "done" || m.status === "canceled" || m.status === "proposed" || m.status === "paused") {

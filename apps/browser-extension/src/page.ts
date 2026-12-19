@@ -14,8 +14,7 @@ export type PageTask = {
   | { kind: "act"; command: OnTab; reviewed?: BrowserRisk; link?: string }
 );
 type PageResult =
-  | { ok: true; text: string; link?: string; risk?: BrowserRisk; glide?: number }
-  | { ok: false; text: string };
+  { ok: true; text: string; link?: string; risk?: BrowserRisk; glide?: number } | { ok: false; text: string };
 type Entry = { element: HTMLElement; fingerprint: string; submitter?: HTMLElement; review?: string };
 type PageState = {
   handle: string;

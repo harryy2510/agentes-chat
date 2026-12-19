@@ -15,14 +15,7 @@ import { daysBetween } from "@agenteschat/client/lib/format";
  */
 
 export type DriveType =
-  | "all"
-  | "documents"
-  | "spreadsheets"
-  | "presentations"
-  | "canvases"
-  | "images"
-  | "tables"
-  | "diffs";
+  "all" | "documents" | "spreadsheets" | "presentations" | "canvases" | "images" | "tables" | "diffs";
 /** The chips in their order: the live files (ADR 0196 §9) after documents, as the New menu lists them. */
 export const DRIVE_TYPES: DriveType[] = [
   "all",

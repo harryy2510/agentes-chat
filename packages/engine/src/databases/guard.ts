@@ -22,8 +22,7 @@ export interface SqlRules {
 }
 
 export type GuardResult =
-  | { ok: true; kind: "select" | "explain"; body: string; relations: RelationName[] }
-  | { ok: false; reason: string };
+  { ok: true; kind: "select" | "explain"; body: string; relations: RelationName[] } | { ok: false; reason: string };
 
 const BLOCKED_FUNCTIONS = new Set([
   "pg_sleep",
@@ -234,7 +233,7 @@ export async function guardSql(
   if (sqlText.length > 20_000) return { ok: false, reason: "The query is too long (at most 20,000 characters)." };
   let tree: { stmts?: { stmt: Node; stmt_location?: number; stmt_len?: number }[] };
   try {
-    tree = await parse(sqlText);
+    tree = (await parse(sqlText)) as typeof tree;
   } catch (error) {
     return { ok: false, reason: `Postgres can't parse this query: ${error instanceof Error ? error.message : error}` };
   }
@@ -450,7 +449,7 @@ export async function provenReadOnly(text: string): Promise<boolean> {
   if (!sqlText || sqlText.length > 20_000) return false;
   let tree: { stmts?: { stmt: Node; stmt_location?: number; stmt_len?: number }[] };
   try {
-    tree = await parse(sqlText);
+    tree = (await parse(sqlText)) as typeof tree;
   } catch {
     return false;
   }

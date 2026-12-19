@@ -1,8 +1,8 @@
 diff --git a/build/react-navigation/native-stack/views/NativeStackView.native.js b/build/react-navigation/native-stack/views/NativeStackView.native.js
-index 8de3043..11d6e5a 100644
+index a41e100..b96af2f 100644
 --- a/build/react-navigation/native-stack/views/NativeStackView.native.js
 +++ b/build/react-navigation/native-stack/views/NativeStackView.native.js
-@@ -95,7 +95,9 @@ function _interop_require_wildcard(obj, nodeInterop) {
+@@ -97,7 +97,9 @@ function _interop_require_wildcard(obj, nodeInterop) {
      }
      return newObj;
  }
@@ -11,7 +11,7 @@ index 8de3043..11d6e5a 100644
 +// out-of-order fix below (a height without the status bar gets it added) both start from 64.
 +const ANDROID_DEFAULT_HEADER_HEIGHT = 64;
  const useNativeDriver = _reactnative().Platform.OS !== 'web';
- const SceneView = ({ index, focused, route, descriptor, previousDescriptor, nextDescriptor, isPresentationModal, isPreloaded, isRemovalPrevented, onWillDisappear, onWillAppear, onAppear, onDisappear, onDismissed, onHeaderBackButtonClicked, onNativeDismissCancelled, onGestureCancel, onSheetDetentChanged })=>{
+ const SceneView = ({ index, focused, route, descriptor, previousDescriptor, nextDescriptor, isPresentationModal, hasModalBelow, isPreloaded, isRemovalPrevented, onWillDisappear, onWillAppear, onAppear, onDisappear, onDismissed, onHeaderBackButtonClicked, onNativeDismissCancelled, onGestureCancel, onSheetDetentChanged })=>{
      const { navigation, options, render } = descriptor;
 diff --git a/ios/LinkPreview/LinkPreviewNativeActionView.swift b/ios/LinkPreview/LinkPreviewNativeActionView.swift
 index 28b0c28..7ba8dc4 100644
@@ -33,10 +33,10 @@ index 28b0c28..7ba8dc4 100644
  
    func updateMenu() {
 diff --git a/ios/LinkPreview/LinkPreviewNativeView.swift b/ios/LinkPreview/LinkPreviewNativeView.swift
-index 1b7d9be178..9289d1fcb6 100644
+index 766f317..45487f1 100644
 --- a/ios/LinkPreview/LinkPreviewNativeView.swift
 +++ b/ios/LinkPreview/LinkPreviewNativeView.swift
-@@ -6,6 +6,7 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
+@@ -6,6 +6,7 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
  {
    private var preview: NativeLinkPreviewContentView?
    private var interaction: UIContextMenuInteraction?
@@ -44,7 +44,7 @@ index 1b7d9be178..9289d1fcb6 100644
    var directChild: UIView?
    var previewActivationPath: PreviewActivationPathPayload? {
      didSet {
-@@ -113,6 +114,11 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
+@@ -114,6 +115,11 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
      _ interaction: UIContextMenuInteraction,
      configurationForMenuAtLocation location: CGPoint
    ) -> UIContextMenuConfiguration? {
@@ -56,7 +56,7 @@ index 1b7d9be178..9289d1fcb6 100644
      cancelReactNativeTouches()
      linkPreviewNativeNavigation.beginInteraction()
      onWillPreviewOpen()
-@@ -132,6 +138,9 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
+@@ -133,6 +139,9 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
      configuration: UIContextMenuConfiguration,
      highlightPreviewForItemWithIdentifier identifier: any NSCopying
    ) -> UITargetedPreview? {
@@ -66,19 +66,22 @@ index 1b7d9be178..9289d1fcb6 100644
      if let superview, let directChild {
        let triggerView: UIView =
          (directChild as? LinkPreviewIndirectTriggerProtocol)?.indirectTrigger ?? directChild
-@@ -151,3 +160,11 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
-   func contextMenuInteraction(
-     _ interaction: UIContextMenuInteraction,
+@@ -152,6 +161,14 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
+     return nil
+   }
+ 
++  func contextMenuInteraction(
++    _ interaction: UIContextMenuInteraction,
 +    configuration: UIContextMenuConfiguration,
 +    dismissalPreviewForItemWithIdentifier identifier: any NSCopying
 +  ) -> UITargetedPreview? {
 +    return bubblePreview()
 +  }
 +
-+  func contextMenuInteraction(
-+    _ interaction: UIContextMenuInteraction,
+   func contextMenuInteraction(
+     _ interaction: UIContextMenuInteraction,
      willDisplayMenuFor configuration: UIContextMenuConfiguration,
-@@ -194,6 +211,46 @@ class NativeLinkPreviewView: RouterViewWithLogger, UIContextMenuInteractionDeleg
+@@ -198,6 +215,46 @@ class NativeLinkPreviewView: DisplayContentsView, UIContextMenuInteractionDelega
      }
    }
  

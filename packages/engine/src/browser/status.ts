@@ -7,12 +7,7 @@ import { type RunRef, toolMachineId } from "../right-hand-seats";
 
 /** Why the agent's browser isn't usable, as a code (for the app) and a sentence (for the agent). */
 export type BrowserUnavailable =
-  | "no_machine"
-  | "machine_removed"
-  | "outdated"
-  | "switched_off"
-  | "not_installed"
-  | "not_reported";
+  "no_machine" | "machine_removed" | "outdated" | "switched_off" | "not_installed" | "not_reported";
 
 export type AgentBrowserStatus =
   | {

@@ -15,12 +15,7 @@ const { routines, routineRuns, outbox, channels, channelMembers, organizationMem
 
 /** Why a routine paused itself (`routines.paused_reason`). */
 export type RoutinePausedReason =
-  | "creator_left"
-  | "creator_no_access"
-  | "agent_archived"
-  | "agent_not_in_channel"
-  | "audience"
-  | "failing";
+  "creator_left" | "creator_no_access" | "agent_archived" | "agent_not_in_channel" | "audience" | "failing";
 
 /** Failed runs in a row that pause a routine (`failing`). */
 export const ROUTINE_FATIGUE_LIMIT = 5;

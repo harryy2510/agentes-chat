@@ -158,8 +158,7 @@ export interface LiveActivityMessage {
 
 /** What opening a Live Activity's broadcast channel gave (ADR 0210 addendum of 2026-12-01). */
 export type LiveActivityChannelResult =
-  | { ok: true; channel: string }
-  | { ok: false; retryable: boolean; error: string };
+  { ok: true; channel: string } | { ok: false; retryable: boolean; error: string };
 
 /** The app a broadcast channel is opened for and the environment it lives in (ADR 0178): a channel stays in one. */
 export type ApnsTarget = { topic?: string; sandbox?: boolean };

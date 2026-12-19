@@ -88,12 +88,7 @@ export const noneFoundText = (
 
 /** What can go wrong with an address, in the words of `desktop.connect.*`. */
 export type ConnectProblem =
-  | ServerProblem
-  | "invalid"
-  | "http"
-  | "no-owner"
-  | "unreachable-here"
-  | "unreachable-tailnet";
+  ServerProblem | "invalid" | "http" | "no-owner" | "unreachable-here" | "unreachable-tailnet";
 
 /** Each problem's sentence (`desktop.connect.*`, each takes `{ host }`). */
 export const PROBLEM_TEXT: Record<ConnectProblem, string> = {

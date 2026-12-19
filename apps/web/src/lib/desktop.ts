@@ -397,14 +397,7 @@ export const THIS_DEVICE_SECTIONS: readonly ThisDeviceSection[] = ["overview", "
 
 /** What a section opens scrolled to (the app's allowlist, `checked()` in main_window.rs). */
 export type ThisDeviceFocus =
-  | "tools"
-  | "updates"
-  | "reach"
-  | "telemetry"
-  | "phone"
-  | "backups"
-  | "notifications"
-  | "servers";
+  "tools" | "updates" | "reach" | "telemetry" | "phone" | "backups" | "notifications" | "servers";
 
 /**
  * This computer's health as the app keeps it (`thisMacHealth`, ADR 0265 §2): how many of the things that keep agents

@@ -69,14 +69,7 @@ export interface DocToolbarProps {
 }
 
 export type TableAction =
-  | "rowAbove"
-  | "rowBelow"
-  | "columnLeft"
-  | "columnRight"
-  | "deleteRow"
-  | "deleteColumn"
-  | "header"
-  | "deleteTable";
+  "rowAbove" | "rowBelow" | "columnLeft" | "columnRight" | "deleteRow" | "deleteColumn" | "header" | "deleteTable";
 
 export const DOC_STYLES: readonly DocStyle[] = ["text", "h1", "h2", "h3", "quote", "code"];
 

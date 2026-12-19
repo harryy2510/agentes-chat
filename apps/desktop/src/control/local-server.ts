@@ -155,9 +155,7 @@ export type ServeProblem =
  * address throughout (ADR 0265 §5).
  */
 export type ReachStage =
-  | { stage: "checking" | "sharing" | "restarting" }
-  | { stage: "approve"; url: string }
-  | { stage: "done"; url: string };
+  { stage: "checking" | "sharing" | "restarting" } | { stage: "approve"; url: string } | { stage: "done"; url: string };
 export type ReachResult = { ok: true; url: string } | { ok: false; problem: ServeProblem };
 
 /**

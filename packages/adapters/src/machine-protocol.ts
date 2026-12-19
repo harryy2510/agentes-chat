@@ -2789,9 +2789,7 @@ export interface WireSecretBox {
 }
 /** `code` (site only): asked as a one-time code, so the runner may type it into a plain text field too. */
 export type WireSecretTarget =
-  | { kind: "env" }
-  | { kind: "file"; path: string }
-  | { kind: "site"; site: string; code?: true };
+  { kind: "env" } | { kind: "file"; path: string } | { kind: "site"; site: string; code?: true };
 
 /**
  * Secrets of the request's agent (ADR 0027): `keypair` makes the key for a
@@ -3269,8 +3267,7 @@ export interface BrainSteerRequest {
  * run runs now.
  */
 export type BrainSteerReply =
-  | { status: "accepted"; accepted: string[] }
-  | { status: "unsupported" | "no_turn"; reason?: string };
+  { status: "accepted"; accepted: string[] } | { status: "unsupported" | "no_turn"; reason?: string };
 
 /** Most messages and characters per message in one `brain.steer`. */
 export const STEER_LIMITS = { messages: 20, text: 100_000 } as const;

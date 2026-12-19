@@ -179,8 +179,7 @@ export function parseConnectLink(raw: string, opts: { allowHttp?: boolean | "loo
 export type ServerProblem = "unreachable" | "certificate" | "not-agentes" | "server-too-old" | "app-too-old";
 /** `server`: the address to use, or the one that failed (a server's own address can differ from the one typed). */
 export type ServerCheck =
-  | { ok: true; server: string; instance: Instance }
-  | { ok: false; server: string; problem: ServerProblem };
+  { ok: true; server: string; instance: Instance } | { ok: false; server: string; problem: ServerProblem };
 
 /** What `GET /api/instance` answered: an agentes.chat server these apps can use, or why not. */
 export function readInstance(server: string, body: unknown): ServerCheck {

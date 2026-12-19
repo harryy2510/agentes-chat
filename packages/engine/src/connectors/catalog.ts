@@ -39,16 +39,7 @@ export interface ConnectorTool {
 
 /** Catalog groups (the app translates them, `connectors.category.*`): development, product, docs, data (analytics), payments, sales, support, marketing, automation, social. */
 export type ConnectorCategory =
-  | "dev"
-  | "product"
-  | "docs"
-  | "data"
-  | "payments"
-  | "sales"
-  | "support"
-  | "marketing"
-  | "automation"
-  | "social";
+  "dev" | "product" | "docs" | "data" | "payments" | "sales" | "support" | "marketing" | "automation" | "social";
 
 export interface ConnectorDefinition {
   id: string;

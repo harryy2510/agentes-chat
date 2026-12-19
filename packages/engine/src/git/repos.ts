@@ -283,8 +283,7 @@ export function reposOfGithubCall(input: Record<string, unknown>): string[] | nu
 }
 
 export type GithubCallCheck =
-  | { ok: true; repo: string | null }
-  | { ok: false; repo: string | null; message: string; list: string[] };
+  { ok: true; repo: string | null } | { ok: false; repo: string | null; message: string; list: string[] };
 
 /** Checks a GitHub tool call against the agent's repositories (the Tool Gateway, before running or asking). */
 export async function checkGithubCall(

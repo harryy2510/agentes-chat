@@ -1055,16 +1055,7 @@ export function numberFormatPreset(nf: string | undefined, locale: SheetLocale):
 }
 
 export type FormatKind =
-  | "general"
-  | "number"
-  | "percent"
-  | "currency"
-  | "scientific"
-  | "fraction"
-  | "date"
-  | "time"
-  | "datetime"
-  | "text";
+  "general" | "number" | "percent" | "currency" | "scientific" | "fraction" | "date" | "time" | "datetime" | "text";
 
 const CURRENCY_SIGNS = /[$€£¥₩₹₺₽¢]|R\$|zł|Rp|kr|CHF/;
 

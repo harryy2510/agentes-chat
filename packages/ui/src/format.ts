@@ -6,15 +6,7 @@
  */
 
 export type FormatKind =
-  | "bold"
-  | "italic"
-  | "strike"
-  | "code"
-  | "codeBlock"
-  | "link"
-  | "bulletList"
-  | "numberedList"
-  | "quote";
+  "bold" | "italic" | "strike" | "code" | "codeBlock" | "link" | "bulletList" | "numberedList" | "quote";
 
 export const FORMAT_KINDS: FormatKind[] = [
   "bold",

@@ -236,17 +236,18 @@ html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focu
  * container's face into its own in dark.
  */
 :where(
-  .ac-dialog,
-  .ac-details,
-  .ac-card,
-  .ac-list,
-  .ac-menu,
-  .ac-toast,
-  .ac-glass,
-  .ac-composer,
-  .ac-approval,
-  .ac-alert
-) > * {
+    .ac-dialog,
+    .ac-details,
+    .ac-card,
+    .ac-list,
+    .ac-menu,
+    .ac-toast,
+    .ac-glass,
+    .ac-composer,
+    .ac-approval,
+    .ac-alert
+  )
+  > * {
   --raised: var(--raised-2);
   --surface-raised: var(--raised-2);
   --card-face-top: var(--raised-2);
@@ -3176,8 +3177,9 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
 /* On a one-line row's name, in its middle as the name is, however tall the lead beside them (a logo's tile) or the row
    (a select's option among described ones). A dropdown's row with no such lead is left as it is (below). */
 .ac-menu__item:not(:has(> .ac-menu__label > .ac-menu__desc)):not(
-  .ac-menu--dropdown:not(:has(.ac-menu__leading > .ac-avatar)) .ac-menu__item:not(:has(> .ac-menu__leading))
-) > .ac-menu__check {
+    .ac-menu--dropdown:not(:has(.ac-menu__leading > .ac-avatar)) .ac-menu__item:not(:has(> .ac-menu__leading))
+  )
+  > .ac-menu__check {
   align-self: center;
   margin-top: 0;
 }
@@ -3251,7 +3253,7 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
  * top.
  */
 :is(.ac-menu__item, .ac-search__option):has(> .ac-menu__label > .ac-menu__desc)
-> .ac-menu__leading:has(> .ac-icon, > .ac-brand--xs, > .ac-avatar--xs, > .ac-avatar--sm, > .ac-avatar-stack) {
+  > .ac-menu__leading:has(> .ac-icon, > .ac-brand--xs, > .ac-avatar--xs, > .ac-avatar--sm, > .ac-avatar-stack) {
   align-self: flex-start;
   /* Browsers without the lh unit: the option's 20px line. */
   translate: 0 calc(10px - var(--cap-mid) - 50%);
@@ -3289,7 +3291,7 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
 /* Every option of one list is one height: in a list where some say more under their name, one with nothing under it
    takes their room, its name in the middle. A list of people keeps its one-line rows. */
 :is(.ac-menu--select, .ac-tz__list):has(.ac-menu__desc):not(:has(.ac-menu__leading > :is(.ac-avatar, .ac-rolemark)))
-:is(.ac-menu__item, .ac-tz__option) {
+  :is(.ac-menu__item, .ac-tz__option) {
   min-height: calc(var(--menu-item-h) + 18px);
 }
 /*
@@ -3353,7 +3355,7 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
    as in a menu without faces, its glyph on the name's line. What that line says is the point of it, so it is never
    cut. */
 .ac-menu--dropdown:has(.ac-menu__leading > .ac-avatar)
-.ac-menu__item:not(:has(> .ac-menu__leading)):has(> .ac-menu__label > .ac-menu__desc) {
+  .ac-menu__item:not(:has(> .ac-menu__leading)):has(> .ac-menu__label > .ac-menu__desc) {
   align-items: flex-start;
   padding-block: calc((var(--menu-item-h) - 20px) / 2);
 }
@@ -9099,7 +9101,7 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
  * its corner round, and the next bubble's top corner round too.
  */
 .ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, .ac-msg__stamp, :empty))
-.ac-msg__text {
+  .ac-msg__text {
   border-bottom-right-radius: var(--own-cut);
 }
 .ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, .ac-msg__stamp, :empty))
@@ -13261,9 +13263,10 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
  * when its choices are wider.
  */
 .ac-toolbar[data-stack]:has(
-  > .ac-toolbar__filters > :only-child:not(.ac-filterbar, .ac-seg),
-  > .ac-toolbar__filters > .ac-filterbar:only-child > :only-child
-) > :is(.ac-toolbar__filters, .ac-toolbar__actions) {
+    > .ac-toolbar__filters > :only-child:not(.ac-filterbar, .ac-seg),
+    > .ac-toolbar__filters > .ac-filterbar:only-child > :only-child
+  )
+  > :is(.ac-toolbar__filters, .ac-toolbar__actions) {
   order: 1;
 }
 .ac-toolbar[data-stack]:has(> .ac-toolbar__actions):has(
@@ -14123,7 +14126,7 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
      tap leaves behind, or a tap on a control in the row, would put it on the text. A field one types in is :focus-visible
      after a tap too, so it doesn't count (`:read-write`). */
   .ac-msg:is(:hover, :focus-within):not(:has(:focus-visible:not(:read-write)))
-  .ac-msg__actions:not([data-open="true"], :has([aria-expanded="true"])) {
+    .ac-msg__actions:not([data-open="true"], :has([aria-expanded="true"])) {
     opacity: 0;
     pointer-events: none;
   }

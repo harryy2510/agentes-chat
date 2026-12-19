@@ -118,9 +118,7 @@ export const brainTool = (kind: MachineAccountKind): MachineToolName => (kind ==
  * from here (the workspace's own computer, or one with nobody behind it).
  */
 export type ToolOneClick =
-  | { kind: "allow" }
-  | { kind: "ask"; ownerId: string; ownerName: string }
-  | { kind: "outdated" };
+  { kind: "allow" } | { kind: "ask"; ownerId: string; ownerName: string } | { kind: "outdated" };
 export function toolOneClick(
   m: Pick<Machine, "kind" | "pairedBy" | "accessAllow"> | null | undefined,
   meId: string | null | undefined,

@@ -961,8 +961,7 @@ async function serviceAccountOf(deps: PluginDeps, row: Row): Promise<string | nu
 }
 
 type Checked =
-  | { ok: true; account: string | null }
-  | { ok: false; said?: string; need?: "invite" | "api"; apiLink?: string };
+  { ok: true; account: string | null } | { ok: false; said?: string; need?: "invite" | "api"; apiLink?: string };
 
 /** The account the program is signed in to now, as people know it, or why not. */
 async function checkAccount(deps: PluginDeps, row: Row): Promise<Checked> {

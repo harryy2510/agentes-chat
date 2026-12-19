@@ -71,9 +71,7 @@ import { loadHeadDoc } from "./store";
 
 /** An uploaded Office file as the apps draw it: a workbook or a deck in their views, a document as clean HTML. */
 export type OfficePreview =
-  | { kind: "workbook"; workbook: WorkbookData }
-  | { kind: "deck"; deck: DeckData }
-  | { kind: "document"; html: string };
+  { kind: "workbook"; workbook: WorkbookData } | { kind: "deck"; deck: DeckData } | { kind: "document"; html: string };
 
 /** What a live file downloads as (ADR 0198; a document's `.docx`, `.md` and PDF, ADR 0200). */
 export type LiveExportFormat = "xlsx" | "csv" | "pptx" | "pdf" | "docx" | "md";

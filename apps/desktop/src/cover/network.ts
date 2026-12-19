@@ -43,12 +43,7 @@ export function networkWords(fix: NetworkFix): { line: CoverKey; button: CoverKe
 }
 
 type CoverKey =
-  | "privateLine"
-  | "privateMissing"
-  | "privateTray"
-  | "privateElsewhere"
-  | "getTailscale"
-  | "openTailscale";
+  "privateLine" | "privateMissing" | "privateTray" | "privateElsewhere" | "getTailscale" | "openTailscale";
 
 /**
  * The cover's title: the workspace by name when the server has one for this account, else the server's words alone

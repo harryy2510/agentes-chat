@@ -68,15 +68,7 @@ export function recipientPage<T>(rows: readonly T[], pages: number) {
  * the search on top already starts one.
  */
 export type CreateItem =
-  | "agent"
-  | "channel"
-  | "task"
-  | "routine"
-  | "wiki"
-  | "spreadsheet"
-  | "slides"
-  | "canvas"
-  | "invite";
+  "agent" | "channel" | "task" | "routine" | "wiki" | "spreadsheet" | "slides" | "canvas" | "invite";
 
 const CREATE_ORDER: readonly CreateItem[] = [
   "agent",

@@ -193,7 +193,9 @@ export function registerRoutineHooks(api: OpenAPIHono, deps: AppDeps) {
       headers: c.req.raw.headers,
       read: (max) => readWebhookBytes(c.req.raw, max),
       method: c.req.method,
-      query: c.req.query(),
+      query: Object.fromEntries(
+        Object.entries(c.req.query()).filter((field): field is [string, string] => field[1] !== undefined),
+      ),
       rawQuery: new URL(c.req.url).search.slice(1),
     }).catch(async (error: unknown) => {
       // A failure on our side is no bad call: counted, a database blip would refuse every workspace behind the address.

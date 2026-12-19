@@ -2104,8 +2104,7 @@ const isRecordLike = (v: unknown): v is Record<string, unknown> => typeof v === 
 
 /** How a request ended, for an observer. */
 export type RequestOutcome =
-  | { ok: true; data: unknown }
-  | { ok: false; error: { code: MachineErrorCode; message: string } };
+  { ok: true; data: unknown } | { ok: false; error: { code: MachineErrorCode; message: string } };
 
 /** Sees every request start and end (the desktop app's jobs and the activity log). */
 export interface RequestObserver {

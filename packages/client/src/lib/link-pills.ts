@@ -3,15 +3,7 @@ import type { ConnectorDef } from "../api/types";
 import { siteName } from "./sites";
 
 export type LinkPillWord =
-  | "document"
-  | "spreadsheet"
-  | "presentation"
-  | "file"
-  | "folder"
-  | "customer"
-  | "payment"
-  | "invoice"
-  | "subscription";
+  "document" | "spreadsheet" | "presentation" | "file" | "folder" | "customer" | "payment" | "invoice" | "subscription";
 export type LinkPillKind = "pull" | "merge" | "issue";
 
 /** How a bare address of a known service shows in a message: its logo and a few words, all read from the address. */

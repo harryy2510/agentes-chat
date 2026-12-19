@@ -39,16 +39,7 @@ export interface PluginProgram {
  * asked for) and `ask` (something to do in the service, checked until it works).
  */
 export type PluginStep =
-  | "keys"
-  | "file"
-  | "token"
-  | "program"
-  | "configure"
-  | "scan"
-  | "signIn"
-  | "device"
-  | "ask"
-  | "check";
+  "keys" | "file" | "token" | "program" | "configure" | "scan" | "signIn" | "device" | "ask" | "check";
 
 /** What a person fills in at `keys`, `file` or `token`. */
 export interface PluginField {

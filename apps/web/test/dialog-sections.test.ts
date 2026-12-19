@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-// @ts-expect-error: @babel/core ships no types (the build's React compiler brings it), and the parse is walked untyped
 import { parseSync } from "@babel/core";
 import { sourceFiles } from "../../../packages/i18n/test/maker-words";
 

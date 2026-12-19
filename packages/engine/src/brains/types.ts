@@ -239,8 +239,7 @@ export interface SteerMessage {
  * turn isn't there (just ended, or not started yet).
  */
 export type SteerReply =
-  | { status: "accepted"; accepted: string[] }
-  | { status: "unsupported" | "no_turn"; reason?: string };
+  { status: "accepted"; accepted: string[] } | { status: "unsupported" | "no_turn"; reason?: string };
 
 export interface BrainIO {
   signal: AbortSignal;

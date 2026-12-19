@@ -26,18 +26,7 @@ import { albumHeight } from "./mosaic";
  * deck's slides, a Word document's page; an old table in the same grid), or only its card.
  */
 export type FileView =
-  | "image"
-  | "video"
-  | "audio"
-  | "markdown"
-  | "text"
-  | "pdf"
-  | "html"
-  | "live"
-  | "sheet"
-  | "deck"
-  | "word"
-  | "other";
+  "image" | "video" | "audio" | "markdown" | "text" | "pdf" | "html" | "live" | "sheet" | "deck" | "word" | "other";
 
 /** The word under the name ("Imagem", "PDF", "Documento"…): `mobile.files.type.<key>`. */
 export type FileTypeKey =

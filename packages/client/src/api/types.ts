@@ -2904,16 +2904,7 @@ export interface ScopeInfo {
 
 /** Catalog groups: Desenvolvimento, Produto, Docs, Pagamentos, Suporte, Marketing, Automação, Redes sociais. */
 export type ConnectorCategory =
-  | "dev"
-  | "product"
-  | "docs"
-  | "data"
-  | "payments"
-  | "sales"
-  | "support"
-  | "marketing"
-  | "automation"
-  | "social";
+  "dev" | "product" | "docs" | "data" | "payments" | "sales" | "support" | "marketing" | "automation" | "social";
 
 /** A connector agentes.chat knows (`GET /connectors/catalog`: ours and the one-click MCP servers, one per service). */
 export interface ConnectorDef {
@@ -3346,12 +3337,7 @@ export interface OrgSettings {
 
 /** `OrgSettings` the server works out itself, or sets through its own call: never in a PATCH. */
 export type ReadOnlyOrgSettings =
-  | "gifsAvailable"
-  | "agentMediaAvailable"
-  | "voiceAvailable"
-  | "speechState"
-  | "speechOwner"
-  | "approvalsLevel";
+  "gifsAvailable" | "agentMediaAvailable" | "voiceAvailable" | "speechState" | "speechOwner" | "approvalsLevel";
 
 /** Whether voice becomes text on this server (`OrgSettings.speechState`). */
 export type SpeechState = "ready" | "installing" | "none" | "failed";
@@ -5501,12 +5487,7 @@ export type RoutineState =
 
 /** Why the server paused a routine (the app says it, with its one-tap fix); null: a person paused it. */
 export type RoutinePausedReason =
-  | "creator_left"
-  | "creator_no_access"
-  | "agent_archived"
-  | "agent_not_in_channel"
-  | "audience"
-  | "failing";
+  "creator_left" | "creator_no_access" | "agent_archived" | "agent_not_in_channel" | "audience" | "failing";
 
 export interface Routine {
   id: string;
@@ -5730,8 +5711,7 @@ export type RoutinePatch = Partial<Omit<RoutineInput, "name">> & {
 
 /** Natural language → cron, in the workspace time zone (the backend decides). */
 export type ScheduleParse =
-  | { ok: true; cron: string; description: string; timezone: string }
-  | { ok: false; error: string };
+  { ok: true; cron: string; description: string; timezone: string } | { ok: false; error: string };
 
 export type Recurrence = "none" | "weekdays" | "weekly" | "monthly";
 
@@ -6499,14 +6479,7 @@ export interface MachinePause {
 
 /** A tool the person turns on or off on the machine. */
 export type MachineToolName =
-  | "claude"
-  | "codex"
-  | "cursor"
-  | "opencode"
-  | "grok"
-  | "antigravity"
-  | "devin"
-  | "commands";
+  "claude" | "codex" | "cursor" | "opencode" | "grok" | "antigravity" | "devin" | "commands";
 
 /** A folder allowed on the machine and the agents (ids) that may use it; empty: allowed, no agent yet. */
 export interface MachineFolderGrant {
@@ -6564,8 +6537,7 @@ export interface AgentProxies {
 
 /** Where agents come out through a proxy, or why the test didn't get through. */
 export type AgentProxyTest =
-  | { ok: true; ip: string; country: string | null }
-  | { ok: false; reason: "unreachable" | "auth" | "refused" };
+  { ok: true; ip: string; country: string | null } | { ok: false; reason: "unreachable" | "auth" | "refused" };
 
 /**
  * "Pedir para falar" (`talk_request`): a person asked to talk to an agent their message named that doesn't answer them
@@ -6992,10 +6964,7 @@ export interface WikiImportInput {
 
 /** What "Apagar" reaches: chosen pages, a folder with its subfolders, or one import (by id, or by vault for older ones). */
 export type WikiBulkTarget =
-  | { ids: string[] }
-  | { folder: string }
-  | { importId: string }
-  | { source: { type: string; name: string } };
+  { ids: string[] } | { folder: string } | { importId: string } | { source: { type: string; name: string } };
 
 /** Pages a bulk change couldn't reach, with the error code. */
 export type WikiBulkFailed = { id: string; title: string; code: string }[];
@@ -8147,13 +8116,7 @@ export interface AgentSetup {
 
 /** Why an agent can't take a setup. */
 export type AgentSetupReason =
-  | "not_allowed"
-  | "admins_only"
-  | "account_owner"
-  | "account_single"
-  | "other_computer"
-  | "model_missing"
-  | "failed";
+  "not_allowed" | "admins_only" | "account_owner" | "account_single" | "other_computer" | "model_missing" | "failed";
 
 /** What a setup does to one agent (in a preview, would do). */
 export interface AgentSetupResult {
@@ -9082,14 +9045,7 @@ export interface WaitingList {
  * the desktop app's banners. The inbox keeps everything either way.
  */
 export type NoticeCategory =
-  | "waiting"
-  | "replies"
-  | "mentions"
-  | "threads"
-  | "tasks"
-  | "routines"
-  | "computers"
-  | "reactions";
+  "waiting" | "replies" | "mentions" | "threads" | "tasks" | "routines" | "computers" | "reactions";
 
 export interface NoticePrefs {
   /** Every category, in the order the settings show them. */
@@ -9557,15 +9513,7 @@ export interface MailAccount {
 
 /** What can be turned on or off for a mailbox; each of the agents' email tools belongs to one. */
 export type MailActionName =
-  | "search"
-  | "read"
-  | "folders"
-  | "draft"
-  | "organize"
-  | "send"
-  | "reply"
-  | "forward"
-  | "delete";
+  "search" | "read" | "folders" | "draft" | "organize" | "send" | "reply" | "forward" | "delete";
 
 /** Why an IMAP mailbox didn't connect (`422 { error }`). */
 export type MailConnectError = "auth" | "imap_unreachable" | "smtp_unreachable" | "tls" | "blocked_host" | "unknown";
@@ -9767,12 +9715,7 @@ export interface BrowserHandoff {
 
 /** Why an agent can't use its browser now (codes for the app's own text). */
 export type BrowserUnavailableReason =
-  | "no_machine"
-  | "machine_removed"
-  | "outdated"
-  | "switched_off"
-  | "not_installed"
-  | "not_reported";
+  "no_machine" | "machine_removed" | "outdated" | "switched_off" | "not_installed" | "not_reported";
 
 /** `GET …/agents/{id}/browser`: whether its computer serves the browser, and the sites it may open. */
 export interface AgentBrowserSettings {
@@ -10237,8 +10180,7 @@ export interface CreatedPersonalToken {
 
 /** Who has a shared browser profile now (ADR 0110): an agent's run or a person in control. */
 export type BrowserProfileHolder =
-  | { type: "agent"; agentId: string; since: string }
-  | { type: "person"; userId: string; since: string };
+  { type: "agent"; agentId: string; since: string } | { type: "person"; userId: string; since: string };
 
 /** A browser profile (ADR 0110): named, shared logins on one computer that the agents granted it use. */
 export interface BrowserProfile {
@@ -10638,15 +10580,7 @@ export interface WifiPairing {
 }
 
 export type WifiPairFailure =
-  | "mdns_off"
-  | "same_wifi"
-  | "refused"
-  | "timed_out"
-  | "outdated"
-  | "adb_missing"
-  | "canceled"
-  | "failed"
-  | "update";
+  "mdns_off" | "same_wifi" | "refused" | "timed_out" | "outdated" | "adb_missing" | "canceled" | "failed" | "update";
 
 export interface ComputerDeviceInput {
   name?: string;

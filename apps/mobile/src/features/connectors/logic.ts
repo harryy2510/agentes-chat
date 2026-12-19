@@ -464,8 +464,7 @@ export const APP_RETURN_URL = "agenteschat://connectors/oauth";
  * agentes.chat GitHub app's install adds the installation (`installation_id`), finished with `…/github-app/complete`.
  */
 export type AuthAnswer =
-  | { kind: "code"; state: string; code: string; installationId?: number }
-  | { kind: "error"; error: string };
+  { kind: "code"; state: string; code: string; installationId?: number } | { kind: "error"; error: string };
 
 export function authAnswerOf(url: string): AuthAnswer | null {
   let parsed: URL;

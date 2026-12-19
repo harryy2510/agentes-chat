@@ -77,15 +77,7 @@ export const SCENE_COLOR: Record<PurposeKind, "violet" | "sky"> = { personal: "v
 
 /** What an answer's agents do, each said in a bubble over its face (ADR 0162). */
 export type PurposeActivity =
-  | "agenda"
-  | "home"
-  | "bills"
-  | "studies"
-  | "travel"
-  | "support"
-  | "finance"
-  | "reports"
-  | "sales";
+  "agenda" | "home" | "bills" | "studies" | "travel" | "support" | "finance" | "reports" | "sales";
 
 /**
  * Each activity's agent (its index in `SCENE_FACES`) and words (`onboarding.purpose.activities.<key>`), in the order

@@ -858,9 +858,7 @@ export async function refreshLiveActivity(deps: LiveActivityDeps, userId: string
 type Sending = { write: Partial<Device>; messages: LiveActivityMessage[]; release: string | null };
 
 type Plan =
-  | { kind: "none" }
-  | { kind: "later"; at: number }
-  | ({ kind: "start" | "update" | "done" | "end" | "drop" } & Sending);
+  { kind: "none" } | { kind: "later"; at: number } | ({ kind: "start" | "update" | "done" | "end" | "drop" } & Sending);
 
 /**
  * Whether what the person's activity would show may start one now (ADR 0210, addendum of 2026-12-07): a run of theirs

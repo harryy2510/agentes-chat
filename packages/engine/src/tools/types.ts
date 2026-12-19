@@ -331,8 +331,7 @@ export interface ToolDefinition {
  * `data` is kept in the run step (e.g. `deniedRepo` for "Liberar").
  */
 export type CallCheck =
-  | { ok: true; data?: Record<string, unknown> }
-  | { ok: false; message: string; data?: Record<string, unknown> };
+  { ok: true; data?: Record<string, unknown> } | { ok: false; message: string; data?: Record<string, unknown> };
 
 /**
  * What the Tool Gateway read of the run for this listing or call, handed to every source: a source that needs it

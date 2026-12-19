@@ -14,16 +14,7 @@
  * doesn't lead here, `approve=1` for the setup's "One click left", `hold=<step>` and `fail=<step>` for the setup's steps.
  */
 export type FirstStart =
-  | "welcome"
-  | "company"
-  | "install"
-  | "owner"
-  | "where"
-  | "net"
-  | "address"
-  | "programs"
-  | "setup"
-  | "done";
+  "welcome" | "company" | "install" | "owner" | "where" | "net" | "address" | "programs" | "setup" | "done";
 
 const STARTS: readonly FirstStart[] = [
   "welcome",
